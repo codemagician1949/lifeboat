@@ -12,7 +12,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "deploy": "stellar contract build && bun run scripts/deploy-testnet.ts",
     "demo:e2e": "bun run scripts/demo-e2e.ts",
-    "lifeboat": "bun run packages/cli/src/index.ts"
+    "lifeboat": "bun run packages/cli/src/index.ts",
+    "api": "bun run services/api/src/server.ts",
+    "services:e2e": "bun run scripts/services-e2e.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",

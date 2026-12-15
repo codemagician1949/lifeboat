@@ -29,3 +29,4 @@ test_snapshots/
 coverage/
 fuzz/artifacts/
 fuzz/corpus/
+*.sqlite*

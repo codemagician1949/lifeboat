@@ -3,15 +3,14 @@
  * the offline ML-DSA recovery key plus the owner's passkey.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
-import { Keypair } from "@stellar/stellar-sdk";
-import type { Chain } from "./chain.ts";
+import type { Chain, Source } from "./chain.ts";
 import { vaultDigest, type GuardianKey, type SoftPasskey } from "./crypto.ts";
 import * as sv from "./scval.ts";
 
 const SIG_TTL_LEDGERS = 500;
 
 export class VaultClient {
-  constructor(readonly chain: Chain, readonly id: string, readonly submitter: Keypair) {}
+  constructor(readonly chain: Chain, readonly id: string, readonly submitter: Source) {}
 
   private read<T>(fn: string, args: Parameters<Chain["read"]>[3] = []) {
     return this.chain.read(this.submitter.publicKey(), this.id, fn, args) as Promise<T>;

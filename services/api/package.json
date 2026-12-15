@@ -1,0 +1,15 @@
+{
+  "name": "@lifeboat/api",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "start": "bun run src/server.ts" },
+  "dependencies": {
+    "@lifeboat/sdk": "workspace:*",
+    "@lifeboat/relayer": "workspace:*",
+    "@lifeboat/indexer": "workspace:*",
+    "@lifeboat/alerts": "workspace:*",
+    "@lifeboat/keeper": "workspace:*",
+    "@lifeboat/copilot": "workspace:*",
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

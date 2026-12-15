@@ -26,7 +26,37 @@ export const TESTNET = {
 };
 
 /** Signs the auth payload for `account`; returns the `signature` ScVal. */
-export type AccountSigner = { account: string; sign: (payload: Uint8Array) => xdr.ScVal };
+export type AccountSigner = { account: string; sign: (payload: Uint8Array) => xdr.ScVal | Promise<xdr.ScVal> };
+
+/**
+ * A remote fee payer (services/relayer). The client signs only the Soroban
+ * auth entries for its own account; the relayer is the transaction source,
+ * pays the fee and never sees a user key.
+ */
+export class Relay {
+  constructor(readonly url: string, private readonly pk: string) {}
+  static async connect(url: string): Promise<Relay> {
+    const r = await fetch(`${url}/relay/info`);
+    if (!r.ok) throw new Error(`relayer unavailable: ${r.status}`);
+    return new Relay(url, ((await r.json()) as { publicKey: string }).publicKey);
+  }
+  publicKey() {
+    return this.pk;
+  }
+  async submit(contract: string, fn: string, args: xdr.ScVal[], auth: xdr.SorobanAuthorizationEntry[]): Promise<InvokeResult> {
+    const r = await fetch(`${this.url}/relay`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ contract, fn, args: args.map((a) => a.toXDR("base64")), auth: auth.map((a) => a.toXDR("base64")) }),
+    });
+    const body = (await r.json()) as InvokeResult & { error?: string; detail?: string; returnXdr?: string };
+    if (!r.ok) throw new ContractError(body.error ?? `relay failed: ${r.status}`, body.detail);
+    return { ...body, returnValue: body.returnXdr ? scValToNative(xdr.ScVal.fromXDR(body.returnXdr, "base64")) : undefined };
+  }
+}
+
+/** Who pays and submits: a local key (scripts, CLI) or a relayer (apps). */
+export type Source = Keypair | Relay;
 
 export interface InvokeResult {
   hash: string;
@@ -81,16 +111,20 @@ export class Chain {
     return rv ? scValToNative(rv) : undefined;
   }
 
-  async invoke(
-    source: Keypair,
-    contract: string,
-    fn: string,
-    args: xdr.ScVal[],
-    signers: AccountSigner[] = [],
-  ): Promise<InvokeResult> {
+  async invoke(source: Source, contract: string, fn: string, args: xdr.ScVal[], signers: AccountSigner[] = []): Promise<InvokeResult> {
     const op = (auth?: xdr.SorobanAuthorizationEntry[]) =>
       Operation.invokeContractFunction({ contract, function: fn, args, ...(auth ? { auth } : {}) });
+    if (source instanceof Relay) {
+      const { auth } = await this.prepare(source.publicKey(), op, signers, fn);
+      return source.submit(contract, fn, args, auth);
+    }
     return this.submitOp(source, op, signers, fn);
+  }
+
+  /** Relayer side: submit a call whose auth entries the client already signed. */
+  async invokeSigned(source: Keypair, contract: string, fn: string, args: xdr.ScVal[], auth: xdr.SorobanAuthorizationEntry[]) {
+    const op = () => Operation.invokeContractFunction({ contract, function: fn, args, auth });
+    return this.submitOp(source, op, [], fn, true);
   }
 
   async uploadWasm(source: Keypair, wasm: Uint8Array): Promise<Uint8Array> {
@@ -118,20 +152,21 @@ export class Chain {
   }
 
   /** Simulates `fn` with custom-account auth signed by `signers`; throws on any failure. Nothing is submitted. */
-  async simulateWithAuth(source: Keypair, contract: string, fn: string, args: xdr.ScVal[], signers: AccountSigner[] = []) {
+  async simulateWithAuth(source: Source, contract: string, fn: string, args: xdr.ScVal[], signers: AccountSigner[] = []) {
     const op = (auth?: xdr.SorobanAuthorizationEntry[]) =>
       Operation.invokeContractFunction({ contract, function: fn, args, ...(auth ? { auth } : {}) });
-    const { sim } = await this.prepare(source, op, signers, fn);
+    const { sim } = await this.prepare(source.publicKey(), op, signers, fn);
     return sim.result?.retval ? scValToNative(sim.result.retval) : undefined;
   }
 
   private async prepare(
-    source: Keypair,
+    source: string,
     op: (auth?: xdr.SorobanAuthorizationEntry[]) => xdr.Operation,
     signers: AccountSigner[],
     label: string,
+    presigned = false,
   ) {
-    let account = await this.server.getAccount(source.publicKey());
+    let account = await this.server.getAccount(source);
     let tx = this.build(account, op());
     let sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) {
@@ -139,7 +174,8 @@ export class Chain {
     }
 
     const entries = sim.result?.auth ?? [];
-    const needsCustom = entries.some((e) => e.credentials.type !== "sorobanCredentialsSourceAccount");
+    let auth: xdr.SorobanAuthorizationEntry[] = entries;
+    const needsCustom = !presigned && entries.some((e) => e.credentials.type !== "sorobanCredentialsSourceAccount");
     if (needsCustom) {
       const expiry = sim.latestLedger + 120;
       const signed: xdr.SorobanAuthorizationEntry[] = [];
@@ -153,7 +189,7 @@ export class Chain {
           try {
             done = await authorizeEntry(
               e,
-              async (_preimage, payload) => ({ signatureScVal: s.sign(payload), address: s.account }),
+              async (_preimage, payload) => ({ signatureScVal: await s.sign(payload), address: s.account }),
               expiry,
               this.passphrase,
               s.account,
@@ -166,7 +202,8 @@ export class Chain {
         if (!done) throw new Error("no signer for an auth entry of " + label);
         signed.push(done);
       }
-      account = await this.server.getAccount(source.publicKey());
+      auth = signed;
+      account = await this.server.getAccount(source);
       tx = this.build(account, op(signed));
       sim = await this.server.simulateTransaction(tx);
       if (rpc.Api.isSimulationError(sim)) {
@@ -175,7 +212,7 @@ export class Chain {
       }
     }
 
-    return { tx, sim };
+    return { tx, sim, auth };
   }
 
   private async submitOp(
@@ -183,8 +220,9 @@ export class Chain {
     op: (auth?: xdr.SorobanAuthorizationEntry[]) => xdr.Operation,
     signers: AccountSigner[],
     label: string,
+    presigned = false,
   ): Promise<InvokeResult> {
-    const { tx, sim } = await this.prepare(source, op, signers, label);
+    const { tx, sim } = await this.prepare(source.publicKey(), op, signers, label, presigned);
     const ready = rpc.assembleTransaction(tx, sim).build();
     ready.sign(source);
     const sent = await this.server.sendTransaction(ready);

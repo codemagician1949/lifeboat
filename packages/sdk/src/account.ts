@@ -7,9 +7,8 @@
  *   await acct.veto(guardianKey, id);                           // ML-DSA-65
  *   await acct.rescue(guardianKey, [usdc, xlm]);                // only to the vault
  */
-import { Keypair } from "@stellar/stellar-sdk";
-import type { AccountSigner, Chain, InvokeResult } from "./chain.ts";
-import { ownerDigest, type Ed25519Key, type GuardianKey, type SoftPasskey, actionDigest } from "./crypto.ts";
+import type { AccountSigner, Chain, InvokeResult, Source } from "./chain.ts";
+import { ownerDigest, type Ed25519Key, type GuardianKey, actionDigest } from "./crypto.ts";
 import * as sv from "./scval.ts";
 
 /** Contract error codes (lifeboat-common `Error`). */
@@ -60,14 +59,23 @@ export interface PendingTransfer {
 }
 
 /** An owner key that can authorize account calls (via `__check_auth`). */
-export type OwnerKeyHandle = { index: number } & ({ passkey: SoftPasskey } | { ed25519: Ed25519Key });
+export interface PasskeySigner {
+  readonly publicKey: Uint8Array;
+  sign(digest: Uint8Array): sv.WebAuthnSigData | Promise<sv.WebAuthnSigData>;
+}
+export interface Ed25519Signer {
+  readonly publicKey: Uint8Array;
+  sign(msg: Uint8Array): Uint8Array | Promise<Uint8Array>;
+}
+/** An owner key: its index in `config.owners` and a signer (SoftPasskey, a browser passkey, an Ed25519 device key). */
+export type OwnerKeyHandle = { index: number } & ({ passkey: PasskeySigner } | { ed25519: Ed25519Signer });
 
 export function ownerSigner(account: string, key: OwnerKeyHandle): AccountSigner {
   return {
     account,
-    sign: (payload) => {
+    sign: async (payload) => {
       const d = ownerDigest(account, payload);
-      return sv.ownerSignature(key.index, "passkey" in key ? { passkey: key.passkey.sign(d) } : { ed25519: key.ed25519.sign(d) });
+      return sv.ownerSignature(key.index, "passkey" in key ? { passkey: await key.passkey.sign(d) } : { ed25519: await key.ed25519.sign(d) });
     },
   };
 }
@@ -79,7 +87,7 @@ export class LifeboatClient {
     readonly chain: Chain,
     readonly id: string,
     /** Pays fees and submits; never holds user keys (a relayer in production). */
-    readonly submitter: Keypair,
+    readonly submitter: Source,
   ) {}
 
   private read<T>(fn: string, args: Parameters<Chain["read"]>[3] = []): Promise<T> {

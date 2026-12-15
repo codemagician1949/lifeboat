@@ -1,0 +1,185 @@
+/**
+ * Relayer: sponsors fees for Lifeboat accounts. The client signs the Soroban
+ * auth entry for its own contract account (passkey); the relayer is only the
+ * transaction source. It never sees or holds a user key, so the worst a
+ * compromised relayer can do is refuse to sponsor.
+ *
+ * Why not a fee-bump: a fee-bump wraps a transaction already signed by a
+ * G-account. Lifeboat users are contract (C-) accounts with no G key, so the
+ * relayer is the source account, the standard pattern for contract accounts.
+ *
+ * Policy (default deny): it relays only
+ *   - factory.deploy                         (new Lifeboats)
+ *   - any function of a Lifeboat account     (Wasm hash checked on-chain)
+ *   - a SAC transfer *from* a Lifeboat       (the account's own __check_auth decides)
+ *   - any function of a Lifeboat vault       (Wasm hash checked on-chain)
+ * with per-account and per-IP rate limits.
+ */
+import { Address, Keypair, rpc, xdr } from "@stellar/stellar-sdk";
+import { Chain, contractErrorName, scval as sv } from "@lifeboat/sdk";
+
+export interface Deployments {
+  factory: string;
+  vault: string;
+  decoy: string;
+  account: string;
+  priceGuard: string;
+  assets: Record<string, string>;
+  wasm: Record<string, string>;
+}
+
+export interface RelayRequest {
+  contract: string;
+  fn: string;
+  args: string[]; // base64 ScVal
+  auth: string[]; // base64 SorobanAuthorizationEntry
+}
+
+class RateLimiter {
+  private hits = new Map<string, number[]>();
+  constructor(private readonly max: number, private readonly windowMs: number) {}
+  allow(key: string): boolean {
+    const now = Date.now();
+    const list = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    if (list.length >= this.max) return false;
+    list.push(now);
+    this.hits.set(key, list);
+    return true;
+  }
+}
+
+export class RelayError extends Error {
+  constructor(readonly status: number, message: string, readonly detail?: string) {
+    super(message);
+  }
+}
+
+export class Relayer {
+  private kinds = new Map<string, "account" | "vault" | "other">();
+  private perAccount = new RateLimiter(60, 60 * 60 * 1000);
+  private perIp = new RateLimiter(200, 60 * 60 * 1000);
+  private faucetIp = new RateLimiter(5, 60 * 60 * 1000);
+  private fauceted = new Set<string>();
+  /** Accounts the relayer has seen (deployed or used): the indexer follows them. */
+  readonly onAccount = new Set<(id: string) => void>();
+
+  constructor(readonly chain: Chain, readonly key: Keypair, readonly d: Deployments) {}
+
+  publicKey() {
+    return this.key.publicKey();
+  }
+
+  /** "account" | "vault" by the contract's on-chain Wasm hash (cached). */
+  async kind(contract: string): Promise<"account" | "vault" | "other"> {
+    const hit = this.kinds.get(contract);
+    if (hit) return hit;
+    let k: "account" | "vault" | "other" = "other";
+    try {
+      const e = await this.chain.server.getContractData(contract, xdr.ScVal.scvLedgerKeyContractInstance(), rpc.Durability.Persistent);
+      const hash = JSON.stringify(e.val).match(/"executable":\{"wasm":"([0-9a-f]{64})"\}/)?.[1];
+      if (hash === this.d.wasm.lifeboat_account) k = "account";
+      else if (hash === this.d.wasm.lifeboat_vault) k = "vault";
+    } catch {
+      k = "other";
+    }
+    this.kinds.set(contract, k);
+    return k;
+  }
+
+  /** Which Lifeboat this call is "for" (for rate limits), or throws if not allowed. */
+  private async allowed(r: RelayRequest, args: xdr.ScVal[]): Promise<string> {
+    if (r.contract === this.d.factory) {
+      if (r.fn !== "deploy") throw new RelayError(403, "only factory.deploy is sponsored");
+      return this.d.factory;
+    }
+    const k = await this.kind(r.contract);
+    if (k === "account" || k === "vault") return r.contract;
+    if (Object.values(this.d.assets).includes(r.contract) && r.fn === "transfer" && args[0]) {
+      const from = Address.fromScVal(args[0]).toString();
+      if ((await this.kind(from)) === "account") return from;
+    }
+    throw new RelayError(403, "the relayer only sponsors Lifeboat calls");
+  }
+
+  async relay(r: RelayRequest, ip: string) {
+    if (!r || typeof r.contract !== "string" || typeof r.fn !== "string" || !Array.isArray(r.args) || !Array.isArray(r.auth)) {
+      throw new RelayError(400, "bad request");
+    }
+    if (r.args.length > 16 || r.auth.length > 4) throw new RelayError(400, "too many args");
+    let args: xdr.ScVal[], auth: xdr.SorobanAuthorizationEntry[];
+    try {
+      args = r.args.map((a) => xdr.ScVal.fromXDR(a, "base64"));
+      auth = r.auth.map((a) => xdr.SorobanAuthorizationEntry.fromXDR(a, "base64"));
+    } catch {
+      throw new RelayError(400, "args/auth are not valid XDR");
+    }
+    // The relayer must never be asked to authorize anything itself: a
+    // source-account credential would be signed by the relayer's own key.
+    if (auth.some((a) => a.credentials.type === "sorobanCredentialsSourceAccount")) {
+      throw new RelayError(400, "source-account auth is never sponsored; sign with the account's own credentials");
+    }
+    const subject = await this.allowed(r, args);
+    if (!this.perIp.allow(ip)) throw new RelayError(429, "rate limit (ip)");
+    if (!this.perAccount.allow(subject)) throw new RelayError(429, "rate limit (account)");
+    try {
+      const res = await this.chain.invokeSigned(this.key, r.contract, r.fn, args, auth);
+      if (r.contract === this.d.factory && typeof res.returnValue === "string") {
+        this.kinds.set(res.returnValue, "account");
+        for (const f of this.onAccount) f(res.returnValue);
+      } else if ((await this.kind(r.contract)) === "account") for (const f of this.onAccount) f(r.contract);
+      const rv = res.returnValue;
+      return {
+        hash: res.hash,
+        ledger: res.ledger,
+        instructions: res.instructions,
+        fee: res.fee,
+        returnXdr: rv === undefined ? undefined : nativeXdr(rv),
+      };
+    } catch (e) {
+      const err = e as { message: string; detail?: string };
+      throw new RelayError(422, contractErrorName(e) ?? err.message, err.detail);
+    }
+  }
+
+  /**
+   * Practice mode only (testnet): top up a freshly deployed Lifeboat once,
+   * so judges and new users can try every flow with fake money.
+   */
+  async faucet(account: string, ip: string, amountXlm = 250n) {
+    if (!this.chain.passphrase.startsWith("Test SDF")) throw new RelayError(403, "faucet is testnet-only");
+    if ((await this.kind(account)) !== "account") throw new RelayError(403, "not a Lifeboat account");
+    if (this.fauceted.has(account)) throw new RelayError(429, "already topped up");
+    if (!this.faucetIp.allow(ip)) throw new RelayError(429, "rate limit (faucet)");
+    this.fauceted.add(account);
+    const XLM = this.d.assets.XLM!;
+    const r = await this.chain.invoke(this.key, XLM, "transfer", [
+      sv.addr(this.key.publicKey()),
+      sv.addr(account),
+      sv.i128(amountXlm * 10_000_000n),
+    ]);
+    for (const f of this.onAccount) f(account);
+    return { hash: r.hash, amount: amountXlm.toString() };
+  }
+
+  /** Keeps the sponsor funded on testnet: friendbot tops up a fresh account and merges it in. */
+  async ensureFunded(minXlm = 2_000n) {
+    if (!this.chain.passphrase.startsWith("Test SDF")) return;
+    await this.chain.fund(this.key.publicKey());
+    const XLM = this.d.assets.XLM!;
+    const bal = BigInt((await this.chain.read(this.key.publicKey(), XLM, "balance", [sv.addr(this.key.publicKey())])) as bigint);
+    if (bal >= minXlm * 10_000_000n) return;
+    const helper = Keypair.random();
+    await this.chain.fund(helper.publicKey());
+    await this.chain.invoke(helper, XLM, "transfer", [sv.addr(helper.publicKey()), sv.addr(this.key.publicKey()), sv.i128(9_900n * 10_000_000n)]);
+  }
+}
+
+/** Encodes a native return value (address string, bigint id, ...) back to ScVal XDR. */
+function nativeXdr(v: unknown): string {
+  let val: xdr.ScVal;
+  if (typeof v === "string" && /^[CG][A-Z2-7]{55}$/.test(v)) val = sv.addr(v);
+  else if (typeof v === "bigint") val = sv.u64(v);
+  else if (typeof v === "boolean") val = sv.bool(v);
+  else val = xdr.ScVal.scvVoid();
+  return val.toXDR("base64");
+}
