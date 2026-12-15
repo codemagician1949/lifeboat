@@ -1,0 +1,31 @@
+# Rust
+target/
+**/*.rs.bk
+# Node / Bun
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+# Env & secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+# Local data
+*.sqlite
+*.sqlite-journal
+*.db
+.lifeboat/
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+# Stellar CLI local config
+.stellar/
+# Test / tool output
+test_snapshots/
+coverage/
+fuzz/artifacts/
+fuzz/corpus/

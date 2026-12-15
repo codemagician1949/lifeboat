@@ -1,0 +1,62 @@
+# VERSIONS.md — pinned toolchain
+
+Checked against crates.io / npm / GitHub on 2026-12-15. Network: Stellar **testnet, Protocol 30 ("Bell")**.
+
+## Toolchain
+
+| Tool | Version | Notes |
+|---|---|---|
+| rustc / cargo | 1.97.1 | soroban-sdk 30 needs ≥ 1.91 |
+| Wasm target | `wasm32v1-none` | target used by `stellar contract build` |
+| stellar-cli | 30.0.1 | soroban-sdk 30 contracts **must** be built with cli ≥ 30.0.0 |
+| bun | 1.4.2 | |
+| node | 25.6.0 | used only by tools that need it |
+
+## Contracts (Rust)
+
+| Crate | Version | Why |
+|---|---|---|
+| `soroban-sdk` | **30.0.0** | First SDK with `ml_dsa_{44,65,87}_verify` (CAP-87) and muxed contract addresses (CAP-84) |
+| `stellar-accounts` (OpenZeppelin) | git `OpenZeppelin/stellar-contracts` @ **`a3725b841f2209cb686e7597258b71e852c928f1`** | The merge commit of PR #1021 ("Bump soroban-sdk to 30.0.0", merged 2026-12-14). The newest crates.io release (0.8.0) is still on soroban-sdk ^28, which can't link with sdk 30. MIT licensed. **We use only its WebAuthn verifier** (`verifiers::webauthn::verify` + `WebAuthnSigData`). Move to the crates.io release once one is published on sdk 30. |
+| `fips204` (dev only) | 0.5.1 | Makes ML-DSA-65 keys and signatures in tests. The same crate Starseal uses for its tests |
+| `p256` (dev only) | 0.13.2 | Software passkey (secp256r1) for tests. Same version as OZ's dev-dependency |
+| `ed25519-dalek` (dev only) | 2.1.1 | Freeze-only key signatures in tests |
+| `proptest` (dev only) | 1.x | Property tests for the invariants (CLAUDE.md §6) |
+
+## Deviation from the CLAUDE.md §4 default (recorded as required)
+
+CLAUDE.md §4 says to build on the OZ smart account and its policies. We build **our own `CustomAccountInterface`** and reuse only OZ's WebAuthn verifier and wire format. Reasons:
+
+1. Lifeboat's rules depend on account-wide state that OZ's per-context-rule policies don't model:
+   - freeze;
+   - **two** USD-denominated rolling 24h buckets across *all* tokens, priced by an oracle;
+   - contacts with a 24h activation;
+   - default-deny for every context, plus the approve rules.
+
+   OZ's `spending_limit` policy is per-token, counted in ledgers, and capped at 815 history entries.
+2. The guardian paths (veto, rescue, freeze, early approval) are explicit contract calls signed with ML-DSA-65 and a replay-proof digest (CLAUDE.md §5.1). They aren't `__check_auth` signers.
+3. Default deny is easier to audit and to fuzz when the whole decision lives in one function.
+
+The owner's passkey signatures use **OZ's audited WebAuthn verification** unchanged, so wallets and the Smart Account Kit can produce them the same way.
+
+## Off-chain (TypeScript)
+
+| Package | Version |
+|---|---|
+| `@stellar/stellar-sdk` | 17.5.0 |
+| `@noble/post-quantum` | 0.8.0 (pinned once the cross-language test vectors match) |
+| `@noble/hashes` | 2.5.0 |
+| `@noble/curves` | for the software passkey in scripts |
+| `@openzeppelin/relayer-plugin-channels` | 0.21.1 |
+
+## External contracts on testnet (read-only use)
+
+| What | Contract ID |
+|---|---|
+| Reflector CEX/DEX feed (XLM, USDC, EURC; 14 decimals; 300 s) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
+| Reflector FX feed (EUR) | `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` |
+| RedStone multi-feed adapter (XLM, USDC; 8 decimals; ms timestamps) | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
+| Chainlink data-feeds proxy | `CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4` |
+| Circle CCTP CctpForwarder | `CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ` |
+
+See `docs/VERIFY.md` for how each was checked.
