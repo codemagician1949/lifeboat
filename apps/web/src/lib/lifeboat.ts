@@ -1,0 +1,243 @@
+/**
+ * The app's connection to Lifeboat: config from the backend, a Chain for
+ * simulation, the relayer as fee payer, and the wallet kept on this device.
+ */
+import {
+  Chain,
+  Ed25519Key,
+  GuardianKey,
+  LifeboatClient,
+  Relay,
+  VaultClient,
+  deployDigest,
+  scval as sv,
+  DEFAULT_LIMITS,
+  USD,
+  type OwnerKeyHandle,
+  type PendingTransfer,
+  type Status,
+} from "@lifeboat/sdk";
+import { Keypair } from "@stellar/stellar-sdk";
+import { createPasskey, hex, passkeySigner, passkeysAvailable, unhex, type StoredPasskey } from "./passkey";
+
+import { API, type Config } from "./api";
+export { API, type Config } from "./api";
+export { usePoll } from "./hooks";
+
+let envP: Promise<{ cfg: Config; chain: Chain; relay: Relay }> | null = null;
+export function env() {
+  envP ??= (async () => {
+    const r = await fetch(`${API}/config`);
+    if (!r.ok) throw new Error("Lifeboat backend unavailable");
+    const cfg = (await r.json()) as Config;
+    return { cfg, chain: new Chain(cfg.rpcUrl, cfg.passphrase), relay: new Relay(API, cfg.relayer) };
+  })();
+  envP.catch(() => (envP = null));
+  return envP;
+}
+
+export async function api<T = any>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch(API + path, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error ?? `request failed (${r.status})`);
+  return j as T;
+}
+
+// ---- the wallet on this device -------------------------------------------------------
+
+export interface Wallet {
+  v: 1;
+  createdAt: string;
+  account: string;
+  vault: string;
+  decoy: string;
+  passkey: StoredPasskey;
+  guardianSeed: string; // practice: this device also plays the guardian
+  recoverySeed: string; // the Recovery Kit (shown once; kept here only in practice mode)
+  freezeSeed: string; // freeze-only key
+  decoySeed: string; // decoy owner (device key)
+  decoyGuardianSeed: string;
+  pinHash: string;
+  duressHash: string;
+  instantCapUsd: number;
+  txs: Record<string, string>;
+}
+
+const KEY = "lifeboat.wallet.v1";
+export const loadWallet = (): Wallet | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "null");
+  } catch {
+    return null;
+  }
+};
+export const saveWallet = (w: Wallet) => localStorage.setItem(KEY, JSON.stringify(w));
+export const clearWallet = () => localStorage.removeItem(KEY);
+
+export async function pinHash(pin: string, salt: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`lifeboat-pin:${salt}:${pin}`));
+  return hex(new Uint8Array(d));
+}
+
+const seed = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+
+export interface Session {
+  mode: "owner" | "decoy";
+  account: string;
+  vault: string;
+  owner: OwnerKeyHandle;
+  guardian: GuardianKey;
+  instantCapUsd: number;
+}
+
+const gcache = new Map<string, GuardianKey>();
+const guardianFrom = (s: string) => {
+  let g = gcache.get(s);
+  if (!g) gcache.set(s, (g = new GuardianKey(unhex(s))));
+  return g;
+};
+
+export function sessionFor(w: Wallet, mode: "owner" | "decoy"): Session {
+  return mode === "owner"
+    ? { mode, account: w.account, vault: w.vault, owner: { index: 0, passkey: passkeySigner(w.passkey) }, guardian: guardianFrom(w.guardianSeed), instantCapUsd: w.instantCapUsd }
+    : { mode, account: w.decoy, vault: "", owner: { index: 0, ed25519: new Ed25519Key(unhex(w.decoySeed)) }, guardian: guardianFrom(w.decoyGuardianSeed), instantCapUsd: 25 };
+}
+
+export const guardianKey = guardianFrom;
+export const freezeKey = (w: Wallet) => new Ed25519Key(unhex(w.freezeSeed));
+
+// ---- onboarding: deploy everything ------------------------------------------------------
+
+export type Step = "passkey" | "keys" | "vault" | "sign" | "deploy" | "decoy" | "fund" | "done";
+
+export async function createLifeboat(
+  opts: { name: string; instantCapUsd: number; pin: string; duressPin: string; passkey?: StoredPasskey },
+  onStep: (s: Step, info?: string) => void,
+): Promise<Wallet> {
+  const { cfg, chain, relay } = await env();
+  onStep("passkey");
+  const passkey: StoredPasskey =
+    opts.passkey ?? (passkeysAvailable() ? await createPasskey(opts.name) : { kind: "soft", secret: seed() });
+  const owner = passkeySigner(passkey);
+
+  onStep("keys");
+  const w: Partial<Wallet> = {
+    v: 1,
+    createdAt: new Date().toISOString(),
+    passkey,
+    guardianSeed: seed(),
+    recoverySeed: seed(),
+    freezeSeed: seed(),
+    decoySeed: seed(),
+    decoyGuardianSeed: seed(),
+    instantCapUsd: opts.instantCapUsd,
+    txs: {},
+  };
+  const guardian = guardianFrom(w.guardianSeed!);
+  const recovery = guardianFrom(w.recoverySeed!);
+  await new Promise((r) => setTimeout(r, 50));
+
+  onStep("vault");
+  const v = await api<{ id: string; hash: string }>("/vault", {
+    config: sv
+      .vaultConfig({ owner: { passkey: owner.publicKey }, recoveryKey: recovery.keyHash, guardians: [guardian.keyHash], recoveryWithGuardian: false, heir: null })
+      .toXDR("base64"),
+  });
+  w.vault = v.id;
+  w.txs!.vault = v.hash;
+
+  const limits = { ...DEFAULT_LIMITS, instantCap: BigInt(opts.instantCapUsd) * USD, contactCap: BigInt(opts.instantCapUsd * 5) * USD };
+  const config: sv.Config = {
+    owners: [{ passkey: owner.publicKey }],
+    guardians: [guardian.keyHash],
+    freezeKey: freezeKey(w as Wallet).publicKey,
+    vault: v.id,
+    heir: null,
+    priceGuard: cfg.priceGuard,
+    limits,
+  };
+  onStep("sign");
+  const digest = deployDigest(chain.passphrase, cfg.factory, config);
+  const proof = await owner.sign(digest);
+  onStep("deploy");
+  const dep = await chain.invoke(relay, cfg.factory, "deploy", [sv.config(config), sv.ownerProof({ passkey: proof })]);
+  w.account = dep.returnValue as string;
+  w.txs!.deploy = dep.hash;
+  // The app's pre-funding check: the deployed config is exactly what was signed.
+  const onchain = (await new LifeboatClient(chain, w.account, relay).config()) as { vault: string; guardians: unknown[] };
+  if (onchain.vault !== v.id || onchain.guardians.length !== 1) throw new Error("Deployed config does not match what you signed. Not funding it.");
+
+  onStep("decoy");
+  const decoyOwner = new Ed25519Key(unhex(w.decoySeed!));
+  const decoyCfg: sv.Config = {
+    owners: [{ ed25519: decoyOwner.publicKey }],
+    guardians: [guardianFrom(w.decoyGuardianSeed!).keyHash],
+    freezeKey: null,
+    vault: Keypair.random().publicKey(), // the decoy's own "vault": a plain address, unlinked to the real one
+    heir: null,
+    priceGuard: cfg.priceGuard,
+    limits: { ...DEFAULT_LIMITS, instantCap: 25n * USD, contactCap: 25n * USD },
+  };
+  const dd = deployDigest(chain.passphrase, cfg.factory, decoyCfg);
+  const decoy = await chain.invoke(relay, cfg.factory, "deploy", [sv.config(decoyCfg), sv.ownerProof({ ed25519: decoyOwner.sign(dd) })]);
+  w.decoy = decoy.returnValue as string;
+  w.txs!.decoy = decoy.hash;
+
+  onStep("fund");
+  const f1 = await api<{ hash: string }>("/faucet", { account: w.account, amount: 250 });
+  const f2 = await api<{ hash: string }>("/faucet", { account: w.decoy, amount: 60 });
+  w.txs!.fund = f1.hash;
+  w.txs!.fundDecoy = f2.hash;
+
+  w.pinHash = await pinHash(opts.pin, w.account);
+  w.duressHash = await pinHash(opts.duressPin, w.account);
+  saveWallet(w as Wallet);
+  onStep("done");
+  return w as Wallet;
+}
+
+// ---- reads -------------------------------------------------------------------------------
+
+export interface Snapshot {
+  status: Status;
+  pending: PendingTransfer[];
+  balance: bigint;
+  balanceUsd: number | null;
+  priceUsd: number | null;
+}
+
+export async function snapshot(account: string): Promise<Snapshot> {
+  const { cfg, chain, relay } = await env();
+  const c = new LifeboatClient(chain, account, relay);
+  const [status, pending, balance, price] = await Promise.all([
+    c.status(),
+    c.pending(),
+    chain.read(cfg.relayer, cfg.assets.XLM, "balance", [sv.addr(account)]) as Promise<bigint>,
+    chain.read(cfg.relayer, cfg.priceGuard, "price", [sv.addr(cfg.assets.XLM)]) as Promise<bigint | null>,
+  ]);
+  const p = price == null ? null : Number(price) / 1e7;
+  return { status, pending, balance: BigInt(balance), priceUsd: p, balanceUsd: p == null ? null : (Number(balance) / 1e7) * p };
+}
+
+export async function client(account: string) {
+  const { chain, relay } = await env();
+  return new LifeboatClient(chain, account, relay);
+}
+
+export async function vaultClient(id: string) {
+  const { chain, relay } = await env();
+  return new VaultClient(chain, id, relay);
+}
+
+export interface HistoryEvent {
+  id: string;
+  ledger: number;
+  at: string;
+  contract: string;
+  name: string;
+  topics: unknown[];
+  data: Record<string, unknown>;
+  tx: string;
+}
+
+export const xlmFor = (usd: number, priceUsd: number) => BigInt(Math.round((usd / priceUsd) * 1e7));

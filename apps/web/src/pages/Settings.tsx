@@ -1,0 +1,206 @@
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Bell, Bot, Clock, Loader2, RotateCcw, ShieldCheck, Siren, Snowflake, TrendingDown, UserPlus, Vault } from "lucide-react";
+import { toast } from "sonner";
+import { scval as sv } from "@lifeboat/sdk";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { api, client, env, guardianKey, vaultClient, xlmFor, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { passkeySigner } from "@/lib/passkey";
+import { explorer, short, usd, xlm } from "@/lib/format";
+import { friendlyError } from "@/lib/errors";
+
+type RawLimits = Record<"instant_cap" | "contact_cap" | "tier1_max" | "tier2_max" | "delay1" | "delay2" | "delay3" | "two_guardian_above", bigint>;
+const toLimits = (l: RawLimits): sv.Limits => ({
+  instantCap: BigInt(l.instant_cap),
+  contactCap: BigInt(l.contact_cap),
+  tier1Max: BigInt(l.tier1_max),
+  tier2Max: BigInt(l.tier2_max),
+  delay1: BigInt(l.delay1),
+  delay2: BigInt(l.delay2),
+  delay3: BigInt(l.delay3),
+  twoGuardianAbove: BigInt(l.two_guardian_above),
+});
+
+function Row({ icon: Icon, title, desc, children, tone = "safe" }: { icon: typeof Clock; title: string; desc: string; children?: React.ReactNode; tone?: "safe" | "wait" | "danger" }) {
+  const cls = { safe: "text-safe bg-safe/10 ring-safe/25", wait: "text-wait bg-wait/10 ring-wait/25", danger: "text-danger bg-danger/10 ring-danger/25" }[tone];
+  return (
+    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass rounded-3xl p-5">
+      <div className="flex gap-4">
+        <div className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${cls}`}>
+          <Icon className="size-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">{title}</div>
+          <div className="mt-0.5 text-sm text-muted-foreground">{desc}</div>
+          {children && <div className="mt-4">{children}</div>}
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+export default function Settings({ session, wallet, snap, refresh, onReset }: { session: Session; wallet: Wallet; snap?: Snapshot; refresh: () => void; onReset: () => void }) {
+  const [limits, setLimits] = useState<sv.Limits | null>(null);
+  const [cap, setCap] = useState("");
+  const [contact, setContact] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [vaultBal, setVaultBal] = useState<bigint | null>(null);
+  const [keeper, setKeeper] = useState(false);
+  const [bot, setBot] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const c = await client(session.account);
+      const cfg = (await c.config()) as { limits: RawLimits };
+      setLimits(toLimits(cfg.limits));
+      const e = await env();
+      setBot(e.cfg.telegramBot);
+      if (session.vault) setVaultBal(BigInt((await e.chain.read(e.cfg.relayer, e.cfg.assets.XLM, "balance", [sv.addr(session.vault)])) as bigint));
+    })().catch(() => {});
+  }, [session.account, session.vault, snap?.status.frozen, snap?.balance]);
+
+  const run = async (key: string, fn: () => Promise<{ hash: string }>, ok: string) => {
+    setBusy(key);
+    try {
+      const r = await fn();
+      toast.success(ok, { action: { label: "Explorer", onClick: () => window.open(explorer(r.hash)) } });
+      refresh();
+    } catch (e) {
+      toast.error(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const capUsd = limits ? Number(limits.instantCap) / 1e7 : session.instantCapUsd;
+  const newCap = Number(cap);
+
+  return (
+    <div className="space-y-4 pb-6">
+      <div>
+        <h2 className="font-display text-3xl">Rules</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Tighten instantly, loosen slowly. Anything that weakens your protection waits and your guardian can veto it.</p>
+      </div>
+
+      {snap?.status.frozen && session.mode === "owner" && (
+        <Row icon={Snowflake} tone="danger" title="Unfreeze" desc="Needs your passkey plus a guardian signature. Early release stays blocked for 24h afterwards.">
+          <Button
+            className="w-full"
+            disabled={busy === "unfreeze"}
+            onClick={() => run("unfreeze", async () => (await client(session.account)).unfreeze(session.guardian, session.owner), "Unfrozen with your guardian.")}
+          >
+            {busy === "unfreeze" && <Loader2 className="animate-spin" />} Unfreeze with guardian
+          </Button>
+        </Row>
+      )}
+
+      <Row icon={TrendingDown} title={`Instant limit: ${usd(capUsd, 0)} a day`} desc="Lowering it takes effect now. Raising it waits 48 hours.">
+        <div className="flex gap-2">
+          <Input inputMode="decimal" placeholder={`New limit, e.g. ${Math.max(1, Math.floor(capUsd / 2))}`} value={cap} onChange={(e) => setCap(e.target.value.replace(/[^0-9.]/g, ""))} className="h-10 rounded-xl" />
+          <Button
+            className="h-10 shrink-0 rounded-xl"
+            disabled={!limits || !(newCap > 0) || !!busy}
+            onClick={() => {
+              const l = { ...limits!, instantCap: BigInt(Math.round(newCap * 1e7)) };
+              if (newCap <= capUsd) return run("cap", async () => (await client(session.account)).tighten(session.owner, l), `Instant limit is now ${usd(newCap, 0)}. Effective immediately.`);
+              return run("cap", async () => (await client(session.account)).propose(session.owner, { type: "SetLimits", limits: l }), `Raising to ${usd(newCap, 0)} takes effect in 48h. Your guardian was notified.`);
+            }}
+          >
+            {busy === "cap" ? <Loader2 className="animate-spin" /> : newCap > capUsd ? <Clock /> : <ShieldCheck />}
+            {newCap > capUsd ? "Propose (48h)" : "Tighten now"}
+          </Button>
+        </div>
+      </Row>
+
+      <Row icon={UserPlus} tone="wait" title="Add a trusted contact" desc={`Contacts get a higher instant limit after a 24h wait. Your guardian is told and can veto.`}>
+        <div className="flex gap-2">
+          <Input placeholder="G… address" value={contact} onChange={(e) => setContact(e.target.value.trim())} className="h-10 rounded-xl font-mono text-xs" />
+          <Button
+            variant="secondary"
+            className="h-10 shrink-0 rounded-xl"
+            disabled={!/^[GC][A-Z2-7]{55}$/.test(contact) || !!busy}
+            onClick={() => run("contact", async () => (await client(session.account)).propose(session.owner, { type: "AddContact", contact }), "Contact proposed. Active in 24h unless vetoed.")}
+          >
+            {busy === "contact" && <Loader2 className="animate-spin" />} Propose
+          </Button>
+        </div>
+      </Row>
+
+      {session.mode === "owner" && (
+        <Row icon={Vault} title="Your vault" desc={`Rescues land here, and only here. It opens with your passkey plus your offline recovery key. ${short(session.vault, 6)}`}>
+          <div className="flex items-center justify-between rounded-2xl bg-black/20 p-3">
+            <div>
+              <div className="text-xs text-muted-foreground">In the vault</div>
+              <div className="font-display text-2xl tabular">{vaultBal == null ? "…" : `${xlm(vaultBal)} XLM`}</div>
+            </div>
+            <Button
+              variant="outline"
+              disabled={!vaultBal || !!busy}
+              onClick={() =>
+                run(
+                  "vault",
+                  async () => (await vaultClient(session.vault)).withdraw(guardianKey(wallet.recoverySeed), passkeySigner(wallet.passkey), (await env()).cfg.assets.XLM, session.account, vaultBal!),
+                  "Withdrawn from the vault with two keys.",
+                )
+              }
+            >
+              {busy === "vault" && <Loader2 className="animate-spin" />} Withdraw
+            </Button>
+          </div>
+          <div className="mt-2 text-[11px] text-muted-foreground">Practice mode keeps the recovery key on this device so you can try it. Real use keeps it on paper.</div>
+        </Row>
+      )}
+
+      <Row icon={Bot} title="Auto-execute when the wait ends" desc="The keeper calls execute() for you. It can't skip the wait, a veto or a freeze.">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">{keeper ? "On" : "Off"}</span>
+          <Switch
+            checked={keeper}
+            onCheckedChange={async (v: boolean) => {
+              try {
+                await api(`/keeper/${v ? "optin" : "optout"}`, { account: session.account });
+                setKeeper(v);
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          />
+        </div>
+      </Row>
+
+      <Row icon={Bell} title="Alerts on every device" desc="Every queued transfer, rule change and freeze goes to your guardians and your own other devices.">
+        <div className="rounded-xl bg-black/20 p-3 font-mono text-xs">
+          /watch {session.account}
+        </div>
+        <div className="mt-2 text-[11px] text-muted-foreground">
+          {bot ? (
+            <>Send it to <a className="text-safe" href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">@{bot}</a> on Telegram.</>
+          ) : (
+            "Send it to the Lifeboat Telegram bot (when the backend runs with a bot token)."
+          )}
+        </div>
+      </Row>
+
+      {session.mode === "owner" && (
+        <Row icon={Siren} tone="danger" title="Duress PIN" desc="Lock the app and enter your duress PIN to see what a robber sees: a real decoy wallet. Meanwhile the real one freezes silently.">
+          <div className="text-xs text-muted-foreground">Decoy: {short(wallet.decoy, 6)} · instant-only, small balance</div>
+        </Row>
+      )}
+
+      <div className="pt-2">
+        <Button
+          variant="ghost"
+          className="w-full text-muted-foreground"
+          onClick={() => {
+            if (confirm("Forget this practice wallet on this device? The testnet contracts stay on-chain.")) onReset();
+          }}
+        >
+          <RotateCcw /> Reset practice mode
+        </Button>
+        {snap?.priceUsd && <div className="mt-2 text-center text-[11px] text-muted-foreground">XLM {usd(snap.priceUsd, 4)} from the price guard · {String(xlmFor(1, snap.priceUsd) / 10_000_000n)} XLM ≈ $1</div>}
+      </div>
+    </div>
+  );
+}
