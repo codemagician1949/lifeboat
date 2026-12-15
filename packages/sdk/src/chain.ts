@@ -110,12 +110,20 @@ export class Chain {
       .build();
   }
 
-  private async submitOp(
+  /** Simulates `fn` with custom-account auth signed by `signers`; throws on any failure. Nothing is submitted. */
+  async simulateWithAuth(source: Keypair, contract: string, fn: string, args: xdr.ScVal[], signers: AccountSigner[] = []) {
+    const op = (auth?: xdr.SorobanAuthorizationEntry[]) =>
+      Operation.invokeContractFunction({ contract, function: fn, args, ...(auth ? { auth } : {}) });
+    const { sim } = await this.prepare(source, op, signers, fn);
+    return sim.result?.retval ? scValToNative(sim.result.retval) : undefined;
+  }
+
+  private async prepare(
     source: Keypair,
     op: (auth?: xdr.SorobanAuthorizationEntry[]) => xdr.Operation,
     signers: AccountSigner[],
     label: string,
-  ): Promise<InvokeResult> {
+  ) {
     let account = await this.server.getAccount(source.publicKey());
     let tx = this.build(account, op());
     let sim = await this.server.simulateTransaction(tx);
@@ -155,6 +163,16 @@ export class Chain {
       if (rpc.Api.isSimulationError(sim)) throw new ContractError(`${label} failed in simulation (with auth)`, sim.error);
     }
 
+    return { tx, sim };
+  }
+
+  private async submitOp(
+    source: Keypair,
+    op: (auth?: xdr.SorobanAuthorizationEntry[]) => xdr.Operation,
+    signers: AccountSigner[],
+    label: string,
+  ): Promise<InvokeResult> {
+    const { tx, sim } = await this.prepare(source, op, signers, label);
     const ready = rpc.assembleTransaction(tx, sim).build();
     ready.sign(source);
     const sent = await this.server.sendTransaction(ready);
