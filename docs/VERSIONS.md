@@ -60,3 +60,18 @@ The owner's passkey signatures use **OZ's audited WebAuthn verification** unchan
 | Circle CCTP CctpForwarder | `CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ` |
 
 See `docs/VERIFY.md` for how each was checked.
+
+## Web app and deployment (added 2026-12-16)
+
+| Package | Version | Note |
+|---|---|---|
+| React | 19 | **Deviation:** CLAUDE.md §4 says React 18. The current Vite + shadcn templates target 19; nothing we use needs 18 |
+| Vite | 8.4 | |
+| Tailwind CSS | 4 (`@tailwindcss/vite`) | |
+| shadcn/ui | style `base-nova` (Base UI primitives) | |
+| framer-motion | 15 | |
+| TypeScript | 7.0 | `baseUrl` removed in TS 7; we use `paths` only |
+| `@anthropic-ai/sdk` | 1.21.0 | Copilot; server-side refusal fallback enabled |
+| `playwright-core` | 1.66.0 | browser e2e with Chrome's virtual WebAuthn authenticator |
+
+Hosting: API on Railway (Dockerfile, `oven/bun:1.4.2-slim`, SQLite on a volume); web on Vercel (static build).

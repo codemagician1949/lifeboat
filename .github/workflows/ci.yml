@@ -1,0 +1,33 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32v1-none, components: "rustfmt, clippy" }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      # the factory tests import the account Wasm
+      - name: Install stellar-cli 30.0.1
+        run: |
+          curl -sSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin stellar
+          stellar --version
+      - run: stellar contract build --package lifeboat-account
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: Wasm size check (account < 128 KiB)
+        run: |
+          s=$(stat -c%s target/wasm32v1-none/release/lifeboat_account.wasm); echo "lifeboat_account.wasm $s bytes"; [ "$s" -lt 131072 ]
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun x tsc -p tsconfig.json --noEmit
+      - run: bun run build
+        working-directory: apps/web

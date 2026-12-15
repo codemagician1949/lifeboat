@@ -815,11 +815,10 @@ fn unfreeze_with_owner_and_guardian_is_instant() {
     let s = Setup::new(1);
     s.env.mock_all_auths();
     s.acct.freeze(&FreezeAuth::Owner);
-    assert_eq!(
+    assert!(
         s.acct
             .try_unfreeze(&s.gsig(0, GuardianAction::Freeze))
             .is_err(),
-        true,
         "wrong action"
     );
     s.acct.unfreeze(&s.gsig(0, GuardianAction::Unfreeze));

@@ -16,7 +16,9 @@
     "api": "bun run services/api/src/server.ts",
     "services:e2e": "bun run scripts/services-e2e.ts",
     "web:e2e": "bun run scripts/web-e2e.ts",
-    "web": "bun --cwd apps/web run dev"
+    "web": "bun --cwd apps/web run dev",
+    "demo": "bun run scripts/demo.ts",
+    "verify": "bun run scripts/verify.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",
