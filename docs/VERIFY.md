@@ -264,3 +264,24 @@ The shared ("nido-mldsa-v1") format [sources: [Starseal README](https://github.c
 6. Check `@noble/post-quantum` 0.8.0 against the Starseal test vectors.
 
 Throwaway research identity: `lb-research` (testnet only) was created in the stellar-cli key store, outside the repo, for read-only simulations. It is not a project key.
+
+---
+
+## Gate result (2026-12-15, testnet): **PASSED**
+
+`bun run gate` (`scripts/gate.ts`) results, all on testnet. The full record is in `deployments/testnet-gate.json`.
+
+| Step | Tx | CPU instructions (simulated) |
+|---|---|---|
+| Deploy price-guard (XLM = median of Reflector + RedStone) | [124c7023…](https://stellar.expert/explorer/testnet/tx/124c7023a92d1ce1f64aabd4c9055ec71cf3d45b17fe98d45c699c9c8c97cce7) | — |
+| Deploy account (passkey owner, 1 ML-DSA-65 guardian) | [7a2a0795…](https://stellar.expert/explorer/testnet/tx/7a2a07957458df2429710b2cc3c8e7516877f9ec1b034d9c866d43696860b076) | — |
+| Instant transfer, 10 XLM: passkey → `__check_auth` → price guard → 2 oracles | [bf71e522…](https://stellar.expert/explorer/testnet/tx/bf71e5226f1535d17d10fe878a209746fd8506948fff2225461853ab4cde65e3) | 7,871,929 |
+| Over-cap instant transfer (1,500 XLM ≈ $177) | refused in simulation by `__check_auth` | — |
+| Queue 1,500 XLM (24h tier) | [4efad4d8…](https://stellar.expert/explorer/testnet/tx/4efad4d80bcbabe91215a62ee1193495a53398c494e33afb1c5df6f8284dfc5b) | — |
+| **Guardian veto (ML-DSA-65)** | [874e4686…](https://stellar.expert/explorer/testnet/tx/874e4686a4f7c44ed32e080418e088091e1c7ef10f501cf142d36a522d5ef73a) | 4,388,074 |
+| **Guardian rescue → vault (all 1,990 XLM)** | [47d67eff…](https://stellar.expert/explorer/testnet/tx/47d67eff66136566a33bd866224dcdf305c9d3ad311e6b11bca80970ab2c9242) | 4,503,229 |
+
+- The SDK's TypeScript `actionDigest` matched the contract's `action_digest` byte for byte on testnet.
+- The ML-DSA-65 signatures came from `@noble/post-quantum` 0.8.0 (pure, context `nido-mldsa-v1`) and were verified by the CAP-87 host function. That is cross-implementation interop: the Rust tests sign with `fips204`.
+- Local test budget: guardian veto ≈ 2.98M CPU; `__check_auth` (passkey + transfer + price) ≈ 3.47M CPU.
+- **Conclusion: V1 holds in practice. ML-DSA-65 stays on every guardian path, and the passkey fallback isn't needed.**

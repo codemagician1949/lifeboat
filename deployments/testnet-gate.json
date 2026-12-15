@@ -1,0 +1,50 @@
+{
+  "network": "testnet",
+  "ranAt": "2026-12-15T17:42:15.580Z",
+  "priceGuard": "CBZEZKS4CEXXK6NMH2L4I5VXPNJR2R4ZZHUSCG6O2LM2LG7D3LQ4OBO6",
+  "account": "CDPGI2APPLBTLVZZLIJBPY5PWTK24Z2C4XPANMFEFF4KPN5QZDFKSZXS",
+  "vault": "GAJTZ2ZVY3UGCQB4PS42XECXFXPIEXVZI5OOKMLM2PDWGDHDBNCZQJZP",
+  "wasm": {
+    "price_guard": "a1023e2edffea54dab61fe8ef65784ad04db6a8da043af4b0e95d1a6a2ae1762",
+    "lifeboat_account": "6c5200d8d35f9f62f418b679afcf2a8250f35c0cacced95ac8f471897e70e07c"
+  },
+  "xlmPriceUsd7": "1178808",
+  "steps": {
+    "deploy price-guard": {
+      "hash": "124c7023a92d1ce1f64aabd4c9055ec71cf3d45b17fe98d45c699c9c8c97cce7",
+      "url": "https://stellar.expert/explorer/testnet/tx/124c7023a92d1ce1f64aabd4c9055ec71cf3d45b17fe98d45c699c9c8c97cce7",
+      "contract": "CBZEZKS4CEXXK6NMH2L4I5VXPNJR2R4ZZHUSCG6O2LM2LG7D3LQ4OBO6"
+    },
+    "deploy account": {
+      "hash": "7a2a07957458df2429710b2cc3c8e7516877f9ec1b034d9c866d43696860b076",
+      "url": "https://stellar.expert/explorer/testnet/tx/7a2a07957458df2429710b2cc3c8e7516877f9ec1b034d9c866d43696860b076",
+      "contract": "CDPGI2APPLBTLVZZLIJBPY5PWTK24Z2C4XPANMFEFF4KPN5QZDFKSZXS"
+    },
+    "fund account": {
+      "hash": "ae331a7dc929037fe184dd6258599513cb120e5460606b329a1c9ee61661c851",
+      "url": "https://stellar.expert/explorer/testnet/tx/ae331a7dc929037fe184dd6258599513cb120e5460606b329a1c9ee61661c851"
+    },
+    "instant transfer": {
+      "hash": "bf71e5226f1535d17d10fe878a209746fd8506948fff2225461853ab4cde65e3",
+      "url": "https://stellar.expert/explorer/testnet/tx/bf71e5226f1535d17d10fe878a209746fd8506948fff2225461853ab4cde65e3",
+      "instructions": 7871929
+    },
+    "over-cap refused": true,
+    "queue 1,500 XLM": {
+      "hash": "4efad4d80bcbabe91215a62ee1193495a53398c494e33afb1c5df6f8284dfc5b",
+      "url": "https://stellar.expert/explorer/testnet/tx/4efad4d80bcbabe91215a62ee1193495a53398c494e33afb1c5df6f8284dfc5b",
+      "id": "1"
+    },
+    "GATE guardian veto": {
+      "hash": "874e4686a4f7c44ed32e080418e088091e1c7ef10f501cf142d36a522d5ef73a",
+      "url": "https://stellar.expert/explorer/testnet/tx/874e4686a4f7c44ed32e080418e088091e1c7ef10f501cf142d36a522d5ef73a",
+      "instructions": 4388074
+    },
+    "GATE rescue to vault": {
+      "hash": "47d67eff66136566a33bd866224dcdf305c9d3ad311e6b11bca80970ab2c9242",
+      "url": "https://stellar.expert/explorer/testnet/tx/47d67eff66136566a33bd866224dcdf305c9d3ad311e6b11bca80970ab2c9242",
+      "instructions": 4503229,
+      "vaultGainedStroops": "19900000000"
+    }
+  }
+}
