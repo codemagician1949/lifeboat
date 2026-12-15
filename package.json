@@ -1,11 +1,16 @@
 {
   "name": "lifeboat",
   "private": true,
-  "workspaces": ["packages/*", "services/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
   "scripts": {
     "gate": "bun run scripts/gate.ts",
     "test": "bun test",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "deploy": "stellar contract build && bun run scripts/deploy-testnet.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",

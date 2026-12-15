@@ -276,3 +276,60 @@ export const priceGuardArgs = (maxAge: bigint, maxSpreadBps: number, assets: Ass
     ),
   ),
 ];
+
+// ---- owner proof (factory deploy, vault approvals) -------------------------------
+
+export const ownerProof = (proof: OwnerProof) =>
+  "passkey" in proof
+    ? variant(
+        "Passkey",
+        struct({
+          authenticator_data: bytes(proof.passkey.authenticatorData),
+          client_data: bytes(proof.passkey.clientData),
+          signature: bytes(proof.passkey.signature),
+        }),
+      )
+    : variant("Ed25519", bytes(proof.ed25519));
+
+// ---- vault --------------------------------------------------------------------------
+
+export interface VaultConfig {
+  owner: OwnerKey;
+  recoveryKey: Uint8Array; // sha256(ML-DSA-65 recovery public key)
+  guardians: Uint8Array[];
+  recoveryWithGuardian: boolean;
+  heir: string | null;
+}
+
+export const vaultConfig = (v: VaultConfig) =>
+  struct({
+    guardians: vec(v.guardians.map(bytes)),
+    heir: opt(v.heir, addr),
+    owner: ownerKey(v.owner),
+    recovery_key: bytes(v.recoveryKey),
+    recovery_with_guardian: bool(v.recoveryWithGuardian),
+  });
+
+export type VaultAction =
+  | { type: "Withdraw"; asset: string; to: string; amount: bigint }
+  | { type: "SetHeir"; heir: string | null }
+  | { type: "Heartbeat" }
+  | { type: "StartInheritance" }
+  | { type: "VetoInheritance" }
+  | { type: "InheritNow"; assets: string[] };
+
+export function vaultAction(a: VaultAction): xdr.ScVal {
+  switch (a.type) {
+    case "Withdraw":
+      return variant("Withdraw", addr(a.asset), addr(a.to), i128(a.amount));
+    case "SetHeir":
+      return variant("SetHeir", opt(a.heir, addr));
+    case "InheritNow":
+      return variant("InheritNow", vec(a.assets.map(addr)));
+    default:
+      return variant(a.type);
+  }
+}
+
+export const ownerApproval = (proof: OwnerProof, nonce: bigint, expiryLedger: number) =>
+  struct({ expiry_ledger: u32(expiryLedger), nonce: u64(nonce), proof: ownerProof(proof) });

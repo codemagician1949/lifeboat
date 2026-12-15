@@ -59,6 +59,35 @@ export function actionDigest(
   );
 }
 
+export const VAULT_DOMAIN = new TextEncoder().encode("LIFEBOAT-VAULT-v1");
+export const DEPLOY_DOMAIN = new TextEncoder().encode("LIFEBOAT-DEPLOY-v1");
+
+/** Vault digest: same layout as the account's, with the vault domain. */
+export function vaultDigest(passphrase: string, vault: string, action: sv.VaultAction, nonce: bigint, expiryLedger: number): Uint8Array {
+  return sha256(
+    concat(
+      VAULT_DOMAIN,
+      networkId(passphrase),
+      new Uint8Array(new Address(vault).toScVal().toXDR()),
+      new Uint8Array(sv.vaultAction(action).toXDR()),
+      be64(nonce),
+      be32(expiryLedger),
+    ),
+  );
+}
+
+/** Factory deploy digest: sha256("LIFEBOAT-DEPLOY-v1" || network_id || XDR(factory) || sha256(XDR(config))). */
+export function deployDigest(passphrase: string, factory: string, config: sv.Config): Uint8Array {
+  return sha256(
+    concat(
+      DEPLOY_DOMAIN,
+      networkId(passphrase),
+      new Uint8Array(new Address(factory).toScVal().toXDR()),
+      sha256(new Uint8Array(sv.config(config).toXDR())),
+    ),
+  );
+}
+
 /** sha256(XDR(OwnerAuthPreimage { account, signature_payload })) */
 export function ownerDigest(account: string, signaturePayload: Uint8Array): Uint8Array {
   const pre = sv.struct({ account: sv.addr(account), signature_payload: sv.bytes(signaturePayload) });
