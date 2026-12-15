@@ -30,3 +30,4 @@ coverage/
 fuzz/artifacts/
 fuzz/corpus/
 *.sqlite*
+.vercel/

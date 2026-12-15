@@ -1,0 +1,11 @@
+**/node_modules
+target
+contracts
+fuzz
+apps/web/dist
+apps/web/src
+docs
+.git
+**/*.sqlite*
+.env
+.env.*
