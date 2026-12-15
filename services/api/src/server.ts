@@ -6,6 +6,7 @@
  *   GET  /config                      network, contract ids, relayer key
  *   GET  /relay/info  POST /relay     fee sponsorship (no user keys)
  *   POST /faucet                      practice mode top-up (testnet only)
+ *   POST /vault                       deploy a user's own two-key vault (fee only)
  *   POST /track                       follow a Lifeboat in the indexer
  *   GET  /status/:a /pending/:a /spent/:a           live reads
  *   GET  /history/:a /alerts/:a /stats              indexed
@@ -116,6 +117,7 @@ async function route(req: Request, ip: string): Promise<Response> {
         priceGuard: d.priceGuard,
         assets: d.assets,
         demo: { account: d.account, decoy: d.decoy },
+        people: d.people,
         accountWasm: d.wasm.lifeboat_account,
         telegramBot: process.env.TELEGRAM_BOT_NAME ?? null,
       });
@@ -125,7 +127,14 @@ async function route(req: Request, ip: string): Promise<Response> {
       return json(await relayer.relay(body as any, ip));
     case "POST /faucet":
       if (!isAccount(body.account)) return json({ error: "account required" }, 400);
-      return json(await relayer.faucet(body.account, ip));
+      return json(await relayer.faucet(body.account, ip, body.amount ? BigInt(Math.floor(Number(body.amount))) : 250n));
+    case "POST /vault":
+      if (typeof body.config !== "string") return json({ error: "config required" }, 400);
+      {
+        const v = await relayer.deployVault(body.config, ip);
+        indexer.track(v.id, "vault");
+        return json(v);
+      }
     case "POST /track":
       if (!isAccount(body.account) || (await relayer.kind(body.account)) !== "account") return json({ error: "not a Lifeboat account" }, 400);
       indexer.track(body.account, "account");

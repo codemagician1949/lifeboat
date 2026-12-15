@@ -4,7 +4,8 @@
  */
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { Chain, Source } from "./chain.ts";
-import { vaultDigest, type GuardianKey, type SoftPasskey } from "./crypto.ts";
+import { vaultDigest, type GuardianKey } from "./crypto.ts";
+import type { PasskeySigner } from "./account.ts";
 import * as sv from "./scval.ts";
 
 const SIG_TTL_LEDGERS = 500;
@@ -27,7 +28,7 @@ export class VaultClient {
   }
 
   /** Withdraw `amount` of `asset` to `to`: recovery key + owner passkey. */
-  async withdraw(recovery: GuardianKey, owner: SoftPasskey, asset: string, to: string, amount: bigint) {
+  async withdraw(recovery: GuardianKey, owner: PasskeySigner, asset: string, to: string, amount: bigint) {
     const action: sv.VaultAction = { type: "Withdraw", asset, to, amount };
     const expiry = (await this.chain.latestLedger()) + SIG_TTL_LEDGERS;
     const rNonce = await this.nextNonce(recovery.keyHash);
@@ -38,7 +39,7 @@ export class VaultClient {
       nonce: rNonce,
       expiryLedger: expiry,
     };
-    const oProof = owner.sign(vaultDigest(this.chain.passphrase, this.id, action, oNonce, expiry));
+    const oProof = await owner.sign(vaultDigest(this.chain.passphrase, this.id, action, oNonce, expiry));
     return this.chain.invoke(this.submitter, this.id, "withdraw", [
       sv.addr(asset),
       sv.addr(to),

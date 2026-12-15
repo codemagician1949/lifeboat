@@ -241,7 +241,7 @@ export class Chain {
       if (got.status === rpc.Api.GetTransactionStatus.FAILED) {
         throw new ContractError(`${label} failed on-chain (${sent.hash})`, got.resultXdr?.toXDR("base64"));
       }
-      await Bun.sleep(1000);
+      await new Promise((r) => setTimeout(r, 1000));
     }
     throw new Error(`${label}: timed out waiting for ${sent.hash}`);
   }

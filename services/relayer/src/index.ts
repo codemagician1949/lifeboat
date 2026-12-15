@@ -142,10 +142,33 @@ export class Relayer {
   }
 
   /**
+   * Deploys a user's vault (the Lifeboat vault Wasm, with the user's own
+   * config: owner passkey + offline recovery key). The relayer gains no
+   * authority over it; it only pays the fee.
+   */
+  async deployVault(configXdr: string, ip: string) {
+    if (!this.faucetIp.allow(`vault:${ip}`)) throw new RelayError(429, "rate limit (vault)");
+    let cfg: xdr.ScVal;
+    try {
+      cfg = xdr.ScVal.fromXDR(configXdr, "base64");
+    } catch {
+      throw new RelayError(400, "config is not valid XDR");
+    }
+    try {
+      const r = await this.chain.deploy(this.key, Buffer.from(this.d.wasm.lifeboat_vault!, "hex"), [cfg]);
+      this.kinds.set(r.id, "vault");
+      return { id: r.id, hash: r.hash };
+    } catch (e) {
+      throw new RelayError(422, contractErrorName(e) ?? (e as Error).message);
+    }
+  }
+
+  /**
    * Practice mode only (testnet): top up a freshly deployed Lifeboat once,
    * so judges and new users can try every flow with fake money.
    */
-  async faucet(account: string, ip: string, amountXlm = 250n) {
+  async faucet(account: string, ip: string, requested = 250n) {
+    const amountXlm = requested < 10n ? 10n : requested > 250n ? 250n : requested;
     if (!this.chain.passphrase.startsWith("Test SDF")) throw new RelayError(403, "faucet is testnet-only");
     if ((await this.kind(account)) !== "account") throw new RelayError(403, "not a Lifeboat account");
     if (this.fauceted.has(account)) throw new RelayError(429, "already topped up");
