@@ -1,0 +1,21 @@
+[package]
+name = "lifeboat-account"
+description = "Lifeboat smart account: instant cap, undo window, guardian veto/freeze/rescue (ML-DSA-65), vault-only rescue."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+stellar-accounts = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+test-utils = { workspace = true }
+price-guard = { workspace = true }
+proptest = { workspace = true }

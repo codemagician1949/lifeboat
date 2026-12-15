@@ -1,0 +1,18 @@
+[package]
+name = "price-guard"
+description = "Immutable multi-oracle USD price guard for Lifeboat: refuse means wait."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+test-utils = { workspace = true }

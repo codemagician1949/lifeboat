@@ -1,0 +1,20 @@
+[package]
+name = "test-utils"
+description = "Mock oracles and test signers (ML-DSA-65 guardians, software passkeys, Ed25519) for Lifeboat tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+stellar-accounts = { workspace = true }
+fips204 = { workspace = true }
+p256 = { workspace = true }
+ed25519-dalek = { workspace = true }
+base64 = { workspace = true }
+sha2 = "0.10"
