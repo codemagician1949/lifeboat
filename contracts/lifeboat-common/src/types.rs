@@ -333,3 +333,50 @@ pub enum Error {
     NoClaim = 74,
     ClaimExists = 75,
 }
+
+// ---- vault ----------------------------------------------------------------------
+
+/// The vault: where rescues land. Never controlled by the phone alone.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VaultConfig {
+    /// The owner's passkey (or other owner key).
+    pub owner: OwnerKey,
+    /// `sha256` of the offline ML-DSA-65 recovery key (printed in the Recovery Kit).
+    pub recovery_key: BytesN<32>,
+    /// Guardians (key hashes) for the optional recovery+guardian path and inheritance.
+    pub guardians: Vec<BytesN<32>>,
+    /// If true, recovery key + one guardian may also withdraw (no owner).
+    pub recovery_with_guardian: bool,
+    /// The only address inheritance can pay.
+    pub heir: Option<Address>,
+}
+
+/// Every action a vault signer can sign (part of the signed digest).
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VaultAction {
+    Withdraw(Address, Address, i128),
+    SetHeir(Option<Address>),
+    Heartbeat,
+    StartInheritance,
+    VetoInheritance,
+    InheritNow(Vec<Address>),
+}
+
+/// An owner-key approval of a vault action (nonce + expiry stop replays).
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct OwnerApproval {
+    pub proof: OwnerProof,
+    pub nonce: u64,
+    pub expiry_ledger: u32,
+}
+
+/// The second key of a two-key vault withdrawal.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub enum SecondKey {
+    Owner(OwnerApproval),
+    Guardian(GuardianSig),
+}

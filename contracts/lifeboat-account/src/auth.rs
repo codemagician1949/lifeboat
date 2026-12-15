@@ -24,11 +24,10 @@ use soroban_sdk::{
     xdr::ToXdr,
     Address, BytesN, Env, MuxedAddress, TryFromVal, Val, Vec,
 };
-use stellar_accounts::verifiers::webauthn;
 
 use crate::policy::Ring;
 use crate::storage::{self, Bucket};
-use crate::types::{Config, Error, OwnerAuthPreimage, OwnerKey, OwnerProof, OwnerSignature};
+use crate::types::{Config, Error, OwnerAuthPreimage, OwnerSignature};
 
 #[allow(dead_code)]
 #[contractclient(name = "PriceGuardClient")]
@@ -54,18 +53,7 @@ pub fn owner_digest(e: &Env, signature_payload: &BytesN<32>) -> BytesN<32> {
 /// Verifies an owner signature. Traps on a bad signature.
 pub fn verify_owner(e: &Env, cfg: &Config, payload: &BytesN<32>, sig: &OwnerSignature) -> Result<(), Error> {
     let key = cfg.owners.get(sig.key).ok_or(Error::UnknownOwnerKey)?;
-    let digest = owner_digest(e, payload);
-    match (key, &sig.proof) {
-        (OwnerKey::Passkey(pk), OwnerProof::Passkey(data)) => {
-            webauthn::verify(e, &digest.into(), &pk, data);
-            Ok(())
-        }
-        (OwnerKey::Ed25519(pk), OwnerProof::Ed25519(s)) => {
-            e.crypto().ed25519_verify(&pk, &digest.into(), s);
-            Ok(())
-        }
-        _ => Err(Error::WrongProofType),
-    }
+    lifeboat_common::owner::verify(e, &key, &owner_digest(e, payload), &sig.proof)
 }
 
 /// Lazily loaded rolling buckets, written back once at the end.

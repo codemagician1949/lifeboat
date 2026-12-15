@@ -1261,10 +1261,39 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 name = "lifeboat-account"
 version = "0.1.0"
 dependencies = [
+ "lifeboat-common",
  "price-guard",
  "proptest",
  "soroban-sdk",
  "stellar-accounts",
+ "test-utils",
+]
+
+[[package]]
+name = "lifeboat-common"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "lifeboat-factory"
+version = "0.1.0"
+dependencies = [
+ "lifeboat-common",
+ "price-guard",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
+name = "lifeboat-vault"
+version = "0.1.0"
+dependencies = [
+ "lifeboat-common",
+ "soroban-sdk",
  "test-utils",
 ]
 

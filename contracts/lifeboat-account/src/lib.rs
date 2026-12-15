@@ -21,9 +21,8 @@
 mod auth;
 mod events;
 pub mod guardian;
-pub mod policy;
 pub mod storage;
-pub mod types;
+pub use lifeboat_common::{policy, types};
 
 #[cfg(test)]
 mod test;

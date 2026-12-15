@@ -1,0 +1,20 @@
+[package]
+name = "lifeboat-factory"
+description = "Deterministic Lifeboat account deployer. Needs the owner's signature over the full config; keeps no authority afterwards."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+lifeboat-common = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+test-utils = { workspace = true }
+price-guard = { workspace = true }
