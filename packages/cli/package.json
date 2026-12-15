@@ -1,0 +1,14 @@
+{
+  "name": "@lifeboat/cli",
+  "version": "0.1.0",
+  "description": "lifeboat CLI: guardian signing (online or air-gapped), status, queue, testnet setup",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "lifeboat": "src/index.ts" },
+  "dependencies": {
+    "@lifeboat/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "17.5.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": { "@types/qrcode": "^1.5.5" }
+}
