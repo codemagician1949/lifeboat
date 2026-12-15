@@ -27,6 +27,8 @@ pub mod types;
 
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod test_props;
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
