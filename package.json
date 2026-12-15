@@ -10,7 +10,8 @@
     "gate": "bun run scripts/gate.ts",
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "deploy": "stellar contract build && bun run scripts/deploy-testnet.ts"
+    "deploy": "stellar contract build && bun run scripts/deploy-testnet.ts",
+    "demo:e2e": "bun run scripts/demo-e2e.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",

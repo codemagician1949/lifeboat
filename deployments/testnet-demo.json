@@ -1,0 +1,159 @@
+{
+  "network": "testnet",
+  "ranAt": "2026-12-15T22:14:41.537Z",
+  "seconds": 131,
+  "account": "CDH6CVOUQQB56VN72ZVRQAXT67VJR3QY3YDP3ZM2LQG7ABA7UVUZWYKH",
+  "vault": "CDKHTSYVDRAC5LOKOJCUUUB37VVKNZ2YDXLAJBYTKE2EQXGUTE4DUJS5",
+  "decoy": "CDQ5GNQUMQMBDFKQJ7WEGIHLOHPTZFW5SBERLC3GZNOLWS4WEMFRB244",
+  "xlmUsd": "0.118402",
+  "scenes": [
+    {
+      "scene": "Onboard: factory deploys Mum's Lifeboat from her passkey-signed config",
+      "result": "PASS",
+      "tx": "0493ce0f497279d1944a28b68b6e7f375bda5870f02dfbe07865b04edc307159",
+      "link": "https://stellar.expert/explorer/testnet/tx/0493ce0f497279d1944a28b68b6e7f375bda5870f02dfbe07865b04edc307159",
+      "instructions": 6240525,
+      "note": "CDH6CVOUQQB56VN72ZVRQAXT67VJR3QY3YDP3ZM2LQG7ABA7UVUZWYKH"
+    },
+    {
+      "scene": "Receive: Tunde tops up Mum's Lifeboat",
+      "result": "PASS",
+      "tx": "bde75fb711a60372a93abf9b7e77b8186cef7ebe4a9da85e74b0f574fe5c3ddc",
+      "link": "https://stellar.expert/explorer/testnet/tx/bde75fb711a60372a93abf9b7e77b8186cef7ebe4a9da85e74b0f574fe5c3ddc",
+      "instructions": 242286,
+      "note": "2255.92 XLM (~$260)"
+    },
+    {
+      "scene": "Coffee ($5) is instant",
+      "result": "PASS",
+      "tx": "82f59c576c5317af9f726de3c4a77feb959f075ac6225823015cf99126a25f27",
+      "link": "https://stellar.expert/explorer/testnet/tx/82f59c576c5317af9f726de3c4a77feb959f075ac6225823015cf99126a25f27",
+      "instructions": 7905958
+    },
+    {
+      "scene": "Thief tries $150 instantly",
+      "result": "PASS",
+      "note": "refused by the contract with OverInstantCap"
+    },
+    {
+      "scene": "…so it is queued and waits 24h",
+      "result": "PASS",
+      "tx": "8cadfe44b3a401786e3796402d6d6fe356ca2cd5947f307d3f58a27749960f0c",
+      "link": "https://stellar.expert/explorer/testnet/tx/8cadfe44b3a401786e3796402d6d6fe356ca2cd5947f307d3f58a27749960f0c",
+      "instructions": 8368630,
+      "note": "transfer #1"
+    },
+    {
+      "scene": "Nobody can execute it early",
+      "result": "PASS",
+      "note": "refused by the contract with TooEarly"
+    },
+    {
+      "scene": "Tunde (guardian) vetoes it with ML-DSA-65",
+      "result": "PASS",
+      "tx": "a1f8f7d4f0e7141acc61e0c0332e1609aa9d3aac48adf745826c6db01b562816",
+      "link": "https://stellar.expert/explorer/testnet/tx/a1f8f7d4f0e7141acc61e0c0332e1609aa9d3aac48adf745826c6db01b562816",
+      "instructions": 4396319,
+      "note": "4,396,319 CPU instructions"
+    },
+    {
+      "scene": "Thief proposes himself as a contact: waits 24h",
+      "result": "PASS",
+      "tx": "2849f2af5719652f6e381f543a62e925d4db5abcfebd81510174d385e0ea31da",
+      "link": "https://stellar.expert/explorer/testnet/tx/2849f2af5719652f6e381f543a62e925d4db5abcfebd81510174d385e0ea31da",
+      "instructions": 5879917,
+      "note": "proposal #1"
+    },
+    {
+      "scene": "…and cannot apply it early",
+      "result": "PASS",
+      "note": "refused by the contract with TooEarly"
+    },
+    {
+      "scene": "Guardian vetoes the contact proposal",
+      "result": "PASS",
+      "tx": "410a2a1c2e6603324d34dcf253c4f72d6145ec69770018b46879c38434caee96",
+      "link": "https://stellar.expert/explorer/testnet/tx/410a2a1c2e6603324d34dcf253c4f72d6145ec69770018b46879c38434caee96",
+      "instructions": 4596450
+    },
+    {
+      "scene": "Tighten instantly: instant cap $100 → $50",
+      "result": "PASS",
+      "tx": "4ee5f8025de596a05e40d781a34d953844a267951c1de983738e55019949037b",
+      "link": "https://stellar.expert/explorer/testnet/tx/4ee5f8025de596a05e40d781a34d953844a267951c1de983738e55019949037b",
+      "instructions": 5754546
+    },
+    {
+      "scene": "Loosening is never instant",
+      "result": "PASS",
+      "note": "refused by the contract with NotTightening"
+    },
+    {
+      "scene": "Urgent rent ($120): guardian releases it early, same recipient and amount",
+      "result": "PASS",
+      "tx": "0570c749f128c95e3ca4772877988b25d7b77678d2c3523a33d2230138b5089a",
+      "link": "https://stellar.expert/explorer/testnet/tx/0570c749f128c95e3ca4772877988b25d7b77678d2c3523a33d2230138b5089a",
+      "instructions": 4754769
+    },
+    {
+      "scene": "Duress PIN: the decoy wallet really pays the robber a small amount",
+      "result": "PASS",
+      "tx": "335b3f7a151d9e4080f9fb20dee741e052f174e5ace78234f3e59d1aacdd170c",
+      "link": "https://stellar.expert/explorer/testnet/tx/335b3f7a151d9e4080f9fb20dee741e052f174e5ace78234f3e59d1aacdd170c",
+      "instructions": 7878197,
+      "note": "16.89 XLM"
+    },
+    {
+      "scene": "…while the freeze-only key silently freezes the real Lifeboat",
+      "result": "PASS",
+      "tx": "29605c1418119f3b0b62f487c93c8a4565c62c64827c25cf7e60b086873e4bec",
+      "link": "https://stellar.expert/explorer/testnet/tx/29605c1418119f3b0b62f487c93c8a4565c62c64827c25cf7e60b086873e4bec",
+      "instructions": 2036045
+    },
+    {
+      "scene": "Frozen: even a coffee is refused",
+      "result": "PASS",
+      "note": "refused by the contract with Frozen"
+    },
+    {
+      "scene": "Guardian rescues everything to Mum's vault (the only place it can go)",
+      "result": "PASS",
+      "tx": "0f9cc29fb9c66b1c1675a5fe3364cad4a25faee342473ead35d59959ed82e148",
+      "link": "https://stellar.expert/explorer/testnet/tx/0f9cc29fb9c66b1c1675a5fe3364cad4a25faee342473ead35d59959ed82e148",
+      "instructions": 4413227,
+      "note": "1200.19 XLM"
+    },
+    {
+      "scene": "Vault withdrawal with two keys (recovery key + passkey) back to Mum's Lifeboat",
+      "result": "PASS",
+      "tx": "8c785df5776901c095e9db1a78bc7930cf9457467ed1f4d3e06e924eb7cf2122",
+      "link": "https://stellar.expert/explorer/testnet/tx/8c785df5776901c095e9db1a78bc7930cf9457467ed1f4d3e06e924eb7cf2122",
+      "instructions": 7880750,
+      "note": "1199.19 XLM"
+    },
+    {
+      "scene": "Unfreeze: Mum's passkey plus a guardian",
+      "result": "PASS",
+      "tx": "9ed24db5a7a773779161d0d08e518584fad2e8b915814289635e390a36662dae",
+      "link": "https://stellar.expert/explorer/testnet/tx/9ed24db5a7a773779161d0d08e518584fad2e8b915814289635e390a36662dae",
+      "instructions": 9414386
+    },
+    {
+      "scene": "Forced unfreeze, then 'approve it now!': blocked for 24h",
+      "result": "PASS",
+      "note": "refused by the contract with EarlyApprovalBlocked"
+    },
+    {
+      "scene": "Mum cancels the pressured transfer",
+      "result": "PASS",
+      "tx": "07ce38f9cfbad38ef3076cc01ddb233885c855b35990d58ca93ea512bd26fbeb",
+      "link": "https://stellar.expert/explorer/testnet/tx/07ce38f9cfbad38ef3076cc01ddb233885c855b35990d58ca93ea512bd26fbeb",
+      "instructions": 5873197
+    },
+    {
+      "scene": "A key that isn't a guardian cannot rescue",
+      "result": "PASS",
+      "note": "refused by the contract with UnknownGuardian"
+    }
+  ]
+}

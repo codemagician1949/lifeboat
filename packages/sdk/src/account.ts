@@ -28,7 +28,9 @@ export const ERRORS: Record<number, string> = {
 /** Turns "Error(Contract, #21)" in a simulation/host error into "OverInstantCap". */
 export function contractErrorName(err: unknown): string | undefined {
   const text = `${(err as { message?: string })?.message ?? ""} ${(err as { detail?: string })?.detail ?? ""} ${String(err)}`;
-  const m = text.match(/Error\(Contract, #(\d+)\)/);
+  // The innermost (last) contract error is the account's own reason.
+  const all = [...text.matchAll(/Error\(Contract, #(\d+)\)/g)];
+  const m = all[all.length - 1];
   return m ? (ERRORS[Number(m[1])] ?? `#${m[1]}`) : undefined;
 }
 

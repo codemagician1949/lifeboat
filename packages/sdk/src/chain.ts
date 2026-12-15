@@ -44,6 +44,13 @@ export class ContractError extends Error {
   }
 }
 
+
+/** Contract error codes found in diagnostic events (a failed `__check_auth` surfaces only as Error(Auth, InvalidAction)). */
+export function contractErrorsIn(events: unknown[] | undefined): string[] {
+  const text = JSON.stringify(events ?? [], (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+  return [...new Set([...text.matchAll(/"error":\{"contract":(\d+)\}/g)].map((m) => `Error(Contract, #${m[1]})`))];
+}
+
 export class Chain {
   readonly server: rpc.Server;
   constructor(readonly rpcUrl = TESTNET.rpcUrl, readonly passphrase = TESTNET.passphrase) {
@@ -127,7 +134,9 @@ export class Chain {
     let account = await this.server.getAccount(source.publicKey());
     let tx = this.build(account, op());
     let sim = await this.server.simulateTransaction(tx);
-    if (rpc.Api.isSimulationError(sim)) throw new ContractError(`${label} failed in simulation`, sim.error);
+    if (rpc.Api.isSimulationError(sim)) {
+      throw new ContractError(`${label} failed in simulation`, [sim.error, ...contractErrorsIn(sim.events)].join(" | "));
+    }
 
     const entries = sim.result?.auth ?? [];
     const needsCustom = entries.some((e) => e.credentials.type !== "sorobanCredentialsSourceAccount");
@@ -160,7 +169,10 @@ export class Chain {
       account = await this.server.getAccount(source.publicKey());
       tx = this.build(account, op(signed));
       sim = await this.server.simulateTransaction(tx);
-      if (rpc.Api.isSimulationError(sim)) throw new ContractError(`${label} failed in simulation (with auth)`, sim.error);
+      if (rpc.Api.isSimulationError(sim)) {
+        const codes = contractErrorsIn(sim.events);
+        throw new ContractError(`${label} failed in simulation (with auth)`, [sim.error, ...codes].join(" | "));
+      }
     }
 
     return { tx, sim };
