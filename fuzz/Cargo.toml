@@ -1,0 +1,32 @@
+[package]
+name = "lifeboat-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+lifeboat-account = { path = "../contracts/lifeboat-account" }
+price-guard = { path = "../contracts/price-guard" }
+test-utils = { path = "../contracts/test-utils" }
+
+[[bin]]
+name = "check_auth_contexts"
+path = "fuzz_targets/check_auth_contexts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "check_auth_signature"
+path = "fuzz_targets/check_auth_signature.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
