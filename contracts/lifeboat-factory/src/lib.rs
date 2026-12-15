@@ -16,8 +16,13 @@
 //! deploys: it has no admin functions, and accounts never reference it.
 #![no_std]
 
-use lifeboat_common::{owner, types::{Config, Error, OwnerProof}};
-use soroban_sdk::{contract, contractevent, contractimpl, contracttype, xdr::ToXdr, Address, Bytes, BytesN, Env};
+use lifeboat_common::{
+    owner,
+    types::{Config, Error, OwnerProof},
+};
+use soroban_sdk::{
+    contract, contractevent, contractimpl, contracttype, xdr::ToXdr, Address, Bytes, BytesN, Env,
+};
 
 pub const DOMAIN: &[u8; 18] = b"LIFEBOAT-DEPLOY-v1";
 
@@ -67,7 +72,9 @@ impl LifeboatFactory {
 
     /// The address `deploy(config, ..)` will produce.
     pub fn address_for(e: Env, config: Config) -> Result<Address, Error> {
-        Ok(e.deployer().with_current_contract(salt(&e, &config)?).deployed_address())
+        Ok(e.deployer()
+            .with_current_contract(salt(&e, &config)?)
+            .deployed_address())
     }
 
     /// Deploys an account with `config`. Traps unless `owner_proof` is the
@@ -78,8 +85,18 @@ impl LifeboatFactory {
         let digest = Self::deploy_digest(e.clone(), config.clone());
         owner::verify(&e, &first, &digest, &owner_proof)?;
         let wasm: BytesN<32> = e.storage().instance().get(&Key::AccountWasm).expect("wasm");
-        let account = e.deployer().with_current_contract(salt(&e, &config)?).deploy_contract(soroban_sdk::ContractExecutable::Wasm(wasm), (config.clone(),));
-        AccountDeployed { account: account.clone(), config_hash: config_hash(&e, &config) }.publish(&e);
+        let account = e
+            .deployer()
+            .with_current_contract(salt(&e, &config)?)
+            .deploy_contract(
+                soroban_sdk::ContractExecutable::Wasm(wasm),
+                (config.clone(),),
+            );
+        AccountDeployed {
+            account: account.clone(),
+            config_hash: config_hash(&e, &config),
+        }
+        .publish(&e);
         Ok(account)
     }
 

@@ -29,14 +29,42 @@ fn setup() -> S {
     env.cost_estimate().budget().reset_unlimited();
     let wasm = env.deployer().upload_contract_wasm(account::WASM);
     let fid = env.register(LifeboatFactory, (wasm,));
-    let guard = env.register(PriceGuard, (Settings { max_age: 600, max_spread_bps: 200 }, vec![&env, (Address::generate(&env), AssetConfig { decimals: 7, sources: vec![&env, Source::Fixed(10_000_000)], min_sources: 1 })]));
-    S { f: LifeboatFactoryClient::new(&env, &fid), env, victim: Passkey::from_seed([9; 32]), attacker: Passkey::from_seed([4; 32]), guard }
+    let guard = env.register(
+        PriceGuard,
+        (
+            Settings {
+                max_age: 600,
+                max_spread_bps: 200,
+            },
+            vec![
+                &env,
+                (
+                    Address::generate(&env),
+                    AssetConfig {
+                        decimals: 7,
+                        sources: vec![&env, Source::Fixed(10_000_000)],
+                        min_sources: 1,
+                    },
+                ),
+            ],
+        ),
+    );
+    S {
+        f: LifeboatFactoryClient::new(&env, &fid),
+        env,
+        victim: Passkey::from_seed([9; 32]),
+        attacker: Passkey::from_seed([4; 32]),
+        guard,
+    }
 }
 
 fn config(s: &S, owner: &Passkey, vault: &Address, guardian_seed: u8) -> Config {
     Config {
         owners: vec![&s.env, OwnerKey::Passkey(owner.public_key(&s.env))],
-        guardians: vec![&s.env, Guardian::from_seed([guardian_seed; 32]).key_hash(&s.env)],
+        guardians: vec![
+            &s.env,
+            Guardian::from_seed([guardian_seed; 32]).key_hash(&s.env),
+        ],
         freeze_key: None,
         vault: vault.clone(),
         heir: None,
@@ -70,13 +98,22 @@ fn front_running_with_victims_key_and_attackers_config_fails() {
     // Attacker: the victim's public key as owner, but the attacker's vault and guardian.
     let evil = config(&s, &s.victim, &Address::generate(&s.env), 99);
     // 1) the attacker can't produce the victim's signature over the evil config
-    assert!(s.f.try_deploy(&evil, &sign(&s, &s.attacker, &evil)).is_err());
+    assert!(s
+        .f
+        .try_deploy(&evil, &sign(&s, &s.attacker, &evil))
+        .is_err());
     // 2) and even a different config maps to a different address
     assert_ne!(s.f.address_for(&evil), victim_addr);
     // 3) a signature over the victim's config can't be reused for the evil one
-    assert!(s.f.try_deploy(&evil, &sign(&s, &s.victim, &victim_cfg)).is_err());
+    assert!(s
+        .f
+        .try_deploy(&evil, &sign(&s, &s.victim, &victim_cfg))
+        .is_err());
     // The victim still gets their account.
-    assert_eq!(s.f.deploy(&victim_cfg, &sign(&s, &s.victim, &victim_cfg)), victim_addr);
+    assert_eq!(
+        s.f.deploy(&victim_cfg, &sign(&s, &s.victim, &victim_cfg)),
+        victim_addr
+    );
 }
 
 #[test]
@@ -92,7 +129,12 @@ fn factory_has_no_authority_over_deployed_accounts() {
     let change = account::AdminChange::SetVault(new_vault.clone());
     s.env.mock_auths(&[MockAuth {
         address: &s.f.address,
-        invoke: &MockAuthInvoke { contract: &a, fn_name: "propose", args: (change.clone(),).into_val(&s.env), sub_invokes: &[] },
+        invoke: &MockAuthInvoke {
+            contract: &a,
+            fn_name: "propose",
+            args: (change.clone(),).into_val(&s.env),
+            sub_invokes: &[],
+        },
     }]);
     assert!(acct.try_propose(&change).is_err());
     assert_eq!(acct.config().vault, vault);

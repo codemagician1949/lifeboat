@@ -29,7 +29,12 @@ pub const DOMAIN: &[u8; 11] = b"LIFEBOAT-v1";
 pub const ML_DSA_CONTEXT: &[u8; 13] = b"nido-mldsa-v1";
 
 /// The 32-byte digest a guardian or the freeze key signs.
-pub fn action_digest(e: &Env, action: &GuardianAction, nonce: u64, expiry_ledger: u32) -> BytesN<32> {
+pub fn action_digest(
+    e: &Env,
+    action: &GuardianAction,
+    nonce: u64,
+    expiry_ledger: u32,
+) -> BytesN<32> {
     let mut msg = Bytes::from_array(e, DOMAIN);
     msg.extend_from_array(&e.ledger().network_id().to_array());
     msg.append(&e.current_contract_address().to_xdr(e));
@@ -51,7 +56,12 @@ fn check_fresh(e: &Env, who: &BytesN<32>, nonce: u64, expiry_ledger: u32) -> Res
 
 /// Verifies one guardian signature over `action` and consumes its nonce.
 /// Returns the guardian's key hash. Traps if the ML-DSA signature is invalid.
-pub fn verify(e: &Env, guardians: &Vec<BytesN<32>>, action: &GuardianAction, sig: &GuardianSig) -> Result<BytesN<32>, Error> {
+pub fn verify(
+    e: &Env,
+    guardians: &Vec<BytesN<32>>,
+    action: &GuardianAction,
+    sig: &GuardianSig,
+) -> Result<BytesN<32>, Error> {
     let pk: Bytes = sig.public_key.clone().into();
     let who: BytesN<32> = e.crypto().sha256(&pk).into();
     if !guardians.contains(&who) {
@@ -95,7 +105,8 @@ pub fn verify_many(
 pub fn verify_freeze_key(e: &Env, key: &BytesN<32>, sig: &FreezeKeySig) -> Result<(), Error> {
     check_fresh(e, key, sig.nonce, sig.expiry_ledger)?;
     let digest = action_digest(e, &GuardianAction::Freeze, sig.nonce, sig.expiry_ledger);
-    e.crypto().ed25519_verify(key, &digest.into(), &sig.signature);
+    e.crypto()
+        .ed25519_verify(key, &digest.into(), &sig.signature);
     storage::set_nonce(e, key, sig.nonce);
     Ok(())
 }

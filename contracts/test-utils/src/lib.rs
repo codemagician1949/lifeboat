@@ -50,7 +50,9 @@ impl MockSep40 {
         env.storage().instance().set(&MockKey::Decimals, &decimals);
     }
     pub fn set_price(env: Env, asset: OracleAsset, price: i128, timestamp: u64) {
-        env.storage().instance().set(&MockKey::Price(asset), &PriceData { price, timestamp });
+        env.storage()
+            .instance()
+            .set(&MockKey::Price(asset), &PriceData { price, timestamp });
     }
     pub fn clear_price(env: Env, asset: OracleAsset) {
         env.storage().instance().remove(&MockKey::Price(asset));
@@ -68,7 +70,12 @@ impl MockSep40 {
         env.storage().instance().get(&MockKey::Price(asset))
     }
     fn maybe_panic(env: &Env) {
-        if env.storage().instance().get(&MockKey::Panic).unwrap_or(false) {
+        if env
+            .storage()
+            .instance()
+            .get(&MockKey::Panic)
+            .unwrap_or(false)
+        {
             panic!("oracle down");
         }
     }
@@ -105,7 +112,10 @@ impl MockRedStone {
         env.storage().instance().set(&RsKey::Feed(feed_id), &d);
     }
     pub fn read_price_data_for_feed(env: Env, feed_id: String) -> RedStonePriceData {
-        env.storage().instance().get(&RsKey::Feed(feed_id)).expect("feed missing")
+        env.storage()
+            .instance()
+            .get(&RsKey::Feed(feed_id))
+            .expect("feed missing")
     }
 }
 
@@ -122,7 +132,10 @@ pub struct Guardian {
 impl Guardian {
     pub fn from_seed(seed: [u8; 32]) -> Self {
         let (pk, sk) = ml_dsa_65::KG::keygen_from_seed(&seed);
-        Guardian { pk: pk.into_bytes(), sk }
+        Guardian {
+            pk: pk.into_bytes(),
+            sk,
+        }
     }
 
     pub fn public_key(&self, env: &Env) -> BytesN<1952> {
@@ -131,12 +144,16 @@ impl Guardian {
 
     /// `sha256(public_key)`, the guardian's on-chain identity.
     pub fn key_hash(&self, env: &Env) -> BytesN<32> {
-        env.crypto().sha256(&Bytes::from_array(env, &self.pk)).into()
+        env.crypto()
+            .sha256(&Bytes::from_array(env, &self.pk))
+            .into()
     }
 
     /// Signs a 32-byte digest (deterministic, context `nido-mldsa-v1`).
     pub fn sign_digest(&self, digest: &[u8; 32]) -> [u8; 3309] {
-        self.sk.try_sign_with_seed(&[0u8; 32], digest, ML_DSA_CONTEXT).expect("sign")
+        self.sk
+            .try_sign_with_seed(&[0u8; 32], digest, ML_DSA_CONTEXT)
+            .expect("sign")
     }
 }
 
@@ -148,7 +165,9 @@ pub struct Ed25519Key {
 
 impl Ed25519Key {
     pub fn from_seed(seed: [u8; 32]) -> Self {
-        Ed25519Key { sk: ed25519_dalek::SigningKey::from_bytes(&seed) }
+        Ed25519Key {
+            sk: ed25519_dalek::SigningKey::from_bytes(&seed),
+        }
     }
     pub fn public_key(&self, env: &Env) -> BytesN<32> {
         BytesN::from_array(env, &self.sk.verifying_key().to_bytes())
@@ -167,7 +186,9 @@ pub struct Passkey {
 
 impl Passkey {
     pub fn from_seed(seed: [u8; 32]) -> Self {
-        Passkey { sk: p256::ecdsa::SigningKey::from_bytes(&seed.into()).expect("valid scalar") }
+        Passkey {
+            sk: p256::ecdsa::SigningKey::from_bytes(&seed.into()).expect("valid scalar"),
+        }
     }
 
     /// 65-byte uncompressed SEC-1 public key.

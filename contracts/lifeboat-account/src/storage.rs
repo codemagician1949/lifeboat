@@ -70,7 +70,9 @@ pub fn bump_instance(e: &Env) {
 }
 
 fn bump(e: &Env, k: &Key) {
-    e.storage().persistent().extend_ttl(k, BUMP_WHEN_BELOW, BUMP_TO);
+    e.storage()
+        .persistent()
+        .extend_ttl(k, BUMP_WHEN_BELOW, BUMP_TO);
 }
 
 fn put<V: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(e: &Env, k: &Key, v: &V) {
@@ -89,7 +91,10 @@ fn get<V: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(e: &Env, k: &Key) -> O
 // ---- instance -------------------------------------------------------------
 
 pub fn config(e: &Env) -> Config {
-    e.storage().instance().get(&Key::Config).expect("initialized")
+    e.storage()
+        .instance()
+        .get(&Key::Config)
+        .expect("initialized")
 }
 
 pub fn set_config(e: &Env, c: &Config) {
@@ -106,7 +111,9 @@ pub fn freeze_changed_at(e: &Env) -> Option<u64> {
 
 pub fn set_frozen(e: &Env, frozen: bool) {
     e.storage().instance().set(&Key::Frozen, &frozen);
-    e.storage().instance().set(&Key::FreezeChangedAt, &e.ledger().timestamp());
+    e.storage()
+        .instance()
+        .set(&Key::FreezeChangedAt, &e.ledger().timestamp());
 }
 
 pub fn last_activity(e: &Env) -> u64 {
@@ -114,7 +121,9 @@ pub fn last_activity(e: &Env) -> u64 {
 }
 
 pub fn touch_activity(e: &Env) {
-    e.storage().instance().set(&Key::LastActivity, &e.ledger().timestamp());
+    e.storage()
+        .instance()
+        .set(&Key::LastActivity, &e.ledger().timestamp());
 }
 
 fn next_id(e: &Env, k: &Key) -> u64 {

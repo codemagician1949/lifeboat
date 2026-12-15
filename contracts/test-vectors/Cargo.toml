@@ -1,0 +1,19 @@
+[package]
+name = "test-vectors"
+description = "Shared Rust/TypeScript test vectors: every digest the SDK builds must equal the contract's, byte for byte."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+lifeboat-account = { workspace = true }
+lifeboat-common = { workspace = true }
+lifeboat-vault = { path = "../lifeboat-vault" }
+lifeboat-factory = { path = "../lifeboat-factory" }
+test-utils = { workspace = true }

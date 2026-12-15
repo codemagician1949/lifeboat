@@ -2276,6 +2276,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-vectors"
+version = "0.1.0"
+dependencies = [
+ "lifeboat-account",
+ "lifeboat-common",
+ "lifeboat-factory",
+ "lifeboat-vault",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"

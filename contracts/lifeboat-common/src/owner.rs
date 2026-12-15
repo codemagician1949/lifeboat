@@ -12,7 +12,12 @@ use crate::types::{Error, OwnerKey, OwnerProof};
 /// - Ed25519: a plain signature over the digest.
 ///
 /// Traps on a bad signature; returns `WrongProofType` on a key/proof mismatch.
-pub fn verify(e: &Env, key: &OwnerKey, digest: &BytesN<32>, proof: &OwnerProof) -> Result<(), Error> {
+pub fn verify(
+    e: &Env,
+    key: &OwnerKey,
+    digest: &BytesN<32>,
+    proof: &OwnerProof,
+) -> Result<(), Error> {
     match (key, proof) {
         (OwnerKey::Passkey(pk), OwnerProof::Passkey(data)) => {
             webauthn::verify(e, &digest.clone().into(), pk, data);

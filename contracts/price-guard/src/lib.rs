@@ -163,14 +163,24 @@ impl PriceGuard {
         let mut list = Vec::new(&env);
         for (asset, cfg) in assets.iter() {
             assert!(cfg.decimals <= 18, "decimals");
-            assert!(!cfg.sources.is_empty() && cfg.sources.len() as usize <= MAX_SOURCES, "sources");
-            assert!(cfg.min_sources >= 1 && cfg.min_sources <= cfg.sources.len(), "min_sources");
-            env.storage().instance().set(&Key::Asset(asset.clone()), &cfg);
+            assert!(
+                !cfg.sources.is_empty() && cfg.sources.len() as usize <= MAX_SOURCES,
+                "sources"
+            );
+            assert!(
+                cfg.min_sources >= 1 && cfg.min_sources <= cfg.sources.len(),
+                "min_sources"
+            );
+            env.storage()
+                .instance()
+                .set(&Key::Asset(asset.clone()), &cfg);
             list.push_back(asset);
         }
         env.storage().instance().set(&Key::Settings, &settings);
         env.storage().instance().set(&Key::Assets, &list);
-        env.storage().instance().extend_ttl(17_280 * 90, 17_280 * 120);
+        env.storage()
+            .instance()
+            .extend_ttl(17_280 * 90, 17_280 * 120);
     }
 
     /// USD value (7 decimals) of `amount` base units of `asset`, or `None`
@@ -188,7 +198,9 @@ impl PriceGuard {
 
     /// USD price of one whole token (7 decimals), or `None` if refused.
     pub fn price(env: Env, asset: Address) -> Option<i128> {
-        env.storage().instance().extend_ttl(17_280 * 90, 17_280 * 120);
+        env.storage()
+            .instance()
+            .extend_ttl(17_280 * 90, 17_280 * 120);
         let settings: Settings = env.storage().instance().get(&Key::Settings)?;
         let cfg: AssetConfig = env.storage().instance().get(&Key::Asset(asset))?;
         let mut buf = [0i128; MAX_SOURCES];
@@ -206,11 +218,17 @@ impl PriceGuard {
     }
 
     pub fn settings(env: Env) -> Settings {
-        env.storage().instance().get(&Key::Settings).expect("settings")
+        env.storage()
+            .instance()
+            .get(&Key::Settings)
+            .expect("settings")
     }
 
     pub fn assets(env: Env) -> Vec<Address> {
-        env.storage().instance().get(&Key::Assets).unwrap_or(Vec::new(&env))
+        env.storage()
+            .instance()
+            .get(&Key::Assets)
+            .unwrap_or(Vec::new(&env))
     }
 
     pub fn asset_config(env: Env, asset: Address) -> Option<AssetConfig> {
@@ -231,7 +249,9 @@ fn read_source(env: &Env, src: &Source, max_age: u64) -> Option<i128> {
         Source::ReflectorSymbol(oracle, sym) => {
             read_sep40(env, oracle, OracleAsset::Other(sym.clone()), max_age)
         }
-        Source::ReflectorAsset(oracle, a) => read_sep40(env, oracle, OracleAsset::Stellar(a.clone()), max_age),
+        Source::ReflectorAsset(oracle, a) => {
+            read_sep40(env, oracle, OracleAsset::Stellar(a.clone()), max_age)
+        }
         Source::RedStone(adapter, feed, decimals) => {
             let c = RedStoneClient::new(env, adapter);
             let d = c.try_read_price_data_for_feed(feed).ok()?.ok()?;

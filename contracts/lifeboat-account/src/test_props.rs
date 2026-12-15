@@ -21,9 +21,15 @@ use crate::types::*;
 #[derive(Clone, Debug)]
 enum Act {
     /// Owner signs an instant transfer of `usd` dollars to recipient `r`.
-    Instant { usd: u32, r: usize },
+    Instant {
+        usd: u32,
+        r: usize,
+    },
     /// Owner queues `usd` dollars to recipient `r`.
-    Queue { usd: u32, r: usize },
+    Queue {
+        usd: u32,
+        r: usize,
+    },
     Execute(usize),
     Cancel(usize),
     Veto(usize),
@@ -63,7 +69,10 @@ struct Model {
 
 fn window_sum(log: &[(u64, i128)], now: u64) -> i128 {
     let h = now / HOUR;
-    log.iter().filter(|(t, _)| h - t / HOUR < 24).map(|(_, u)| u).sum()
+    log.iter()
+        .filter(|(t, _)| h - t / HOUR < 24)
+        .map(|(_, u)| u)
+        .sum()
 }
 
 proptest! {

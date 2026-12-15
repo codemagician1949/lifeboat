@@ -22,6 +22,7 @@ mod auth;
 mod events;
 pub mod guardian;
 pub mod storage;
+pub use auth::owner_digest;
 pub use lifeboat_common::{policy, types};
 
 #[cfg(test)]
@@ -107,12 +108,25 @@ fn new_proposal(e: &Env, change: AdminChange, proposer: Proposer) -> Result<u64,
     let t = now(e);
     let apply_after = t + admin_delay(&change);
     let by_guardian = matches!(proposer, Proposer::Guardian(_));
-    let p = Proposal { id, change: change.clone(), proposer, created_at: t, apply_after, status: ProposalStatus::Pending };
+    let p = Proposal {
+        id,
+        change: change.clone(),
+        proposer,
+        created_at: t,
+        apply_after,
+        status: ProposalStatus::Pending,
+    };
     if !storage::open_proposal(e, id) {
         return Err(Error::TooManyOpen);
     }
     storage::set_proposal(e, &p);
-    events::AdminProposed { id, change, by_guardian, apply_after }.publish(e);
+    events::AdminProposed {
+        id,
+        change,
+        by_guardian,
+        apply_after,
+    }
+    .publish(e);
     Ok(id)
 }
 
@@ -120,11 +134,17 @@ fn validate_change(e: &Env, cfg: &Config, change: &AdminChange) -> Result<(), Er
     match change {
         AdminChange::SetLimits(l) if !l.p().is_valid() => Err(Error::InvalidLimits),
         AdminChange::AddGuardian(h) if cfg.guardians.contains(h) => Err(Error::DuplicateGuardian),
-        AdminChange::AddGuardian(_) if cfg.guardians.len() >= MAX_GUARDIANS => Err(Error::TooManyGuardians),
+        AdminChange::AddGuardian(_) if cfg.guardians.len() >= MAX_GUARDIANS => {
+            Err(Error::TooManyGuardians)
+        }
         AdminChange::RemoveGuardian(h) if !cfg.guardians.contains(h) => Err(Error::UnknownGuardian),
         AdminChange::RemoveGuardian(_) if cfg.guardians.len() <= 1 => Err(Error::LastGuardian),
-        AdminChange::AddSchedule(s) if s.amount <= 0 || s.interval < DAY => Err(Error::InvalidAmount),
-        AdminChange::Recovery(owners) if owners.is_empty() || owners.len() > MAX_OWNERS => Err(Error::InvalidConfig),
+        AdminChange::AddSchedule(s) if s.amount <= 0 || s.interval < DAY => {
+            Err(Error::InvalidAmount)
+        }
+        AdminChange::Recovery(owners) if owners.is_empty() || owners.len() > MAX_OWNERS => {
+            Err(Error::InvalidConfig)
+        }
         AdminChange::Unfreeze if !storage::is_frozen(e) => Err(Error::NotFrozen),
         _ => Ok(()),
     }
@@ -176,7 +196,15 @@ impl LifeboatAccount {
             return Err(Error::TooManyOpen);
         }
         storage::set_transfer(&e, &tr);
-        events::Queued { id, asset, to, amount, usd, executable_after: tr.executable_after }.publish(&e);
+        events::Queued {
+            id,
+            asset,
+            to,
+            amount,
+            usd,
+            executable_after: tr.executable_after,
+        }
+        .publish(&e);
         Ok(id)
     }
 
@@ -202,7 +230,14 @@ impl LifeboatAccount {
         storage::set_transfer(&e, &tr);
         storage::close_transfer(&e, id);
         pay(&e, &tr.asset, &tr.to, tr.amount);
-        events::Executed { id, asset: tr.asset, to: tr.to, amount: tr.amount, early: false }.publish(&e);
+        events::Executed {
+            id,
+            asset: tr.asset,
+            to: tr.to,
+            amount: tr.amount,
+            early: false,
+        }
+        .publish(&e);
         Ok(())
     }
 
@@ -246,13 +281,26 @@ impl LifeboatAccount {
             return Err(Error::Expired);
         }
         let needed = cfg.limits.p().guardians_for_early_release(tr.usd);
-        let who = guardian::verify_many(&e, &cfg.guardians, &GuardianAction::Approve(id), &sigs, needed)?;
+        let who = guardian::verify_many(
+            &e,
+            &cfg.guardians,
+            &GuardianAction::Approve(id),
+            &sigs,
+            needed,
+        )?;
         tr.status = TransferStatus::Executed;
         storage::set_transfer(&e, &tr);
         storage::close_transfer(&e, id);
         pay(&e, &tr.asset, &tr.to, tr.amount);
         events::EarlyApproved { id, guardians: who }.publish(&e);
-        events::Executed { id, asset: tr.asset, to: tr.to, amount: tr.amount, early: true }.publish(&e);
+        events::Executed {
+            id,
+            asset: tr.asset,
+            to: tr.to,
+            amount: tr.amount,
+            early: true,
+        }
+        .publish(&e);
         Ok(())
     }
 
@@ -295,7 +343,10 @@ impl LifeboatAccount {
         let cfg = storage::config(&e);
         guardian::verify(&e, &cfg.guardians, &GuardianAction::Unfreeze, &sig)?;
         storage::set_frozen(&e, false);
-        events::Unfrozen { with_guardian: true }.publish(&e);
+        events::Unfrozen {
+            with_guardian: true,
+        }
+        .publish(&e);
         Ok(())
     }
 
@@ -304,13 +355,23 @@ impl LifeboatAccount {
     pub fn rescue(e: Env, sig: GuardianSig, assets: Vec<Address>) -> Result<(), Error> {
         storage::bump_instance(&e);
         let cfg = storage::config(&e);
-        guardian::verify(&e, &cfg.guardians, &GuardianAction::Rescue(assets.clone()), &sig)?;
+        guardian::verify(
+            &e,
+            &cfg.guardians,
+            &GuardianAction::Rescue(assets.clone()),
+            &sig,
+        )?;
         let me = e.current_contract_address();
         for asset in assets.iter() {
             let bal = TokenClient::new(&e, &asset).balance(&me);
             if bal > 0 {
                 pay(&e, &asset, &cfg.vault, bal);
-                events::Rescued { asset, amount: bal, vault: cfg.vault.clone() }.publish(&e);
+                events::Rescued {
+                    asset,
+                    amount: bal,
+                    vault: cfg.vault.clone(),
+                }
+                .publish(&e);
             }
         }
         if !storage::is_frozen(&e) {
@@ -345,7 +406,12 @@ impl LifeboatAccount {
         let cfg = storage::config(&e);
         let change = AdminChange::Recovery(owners.clone());
         validate_change(&e, &cfg, &change)?;
-        let who = guardian::verify(&e, &cfg.guardians, &GuardianAction::ProposeRecovery(owners), &sig)?;
+        let who = guardian::verify(
+            &e,
+            &cfg.guardians,
+            &GuardianAction::ProposeRecovery(owners),
+            &sig,
+        )?;
         new_proposal(&e, change, Proposer::Guardian(who))
     }
 
@@ -365,7 +431,9 @@ impl LifeboatAccount {
         let p = storage::proposal(&e, id).ok_or(Error::NoSuchProposal)?;
         let who = guardian::verify(&e, &cfg.guardians, &GuardianAction::VetoAdmin(id), &sig)?;
         match &p.change {
-            AdminChange::RemoveGuardian(h) if *h == who => return Err(Error::GuardianCannotVetoOwnRemoval),
+            AdminChange::RemoveGuardian(h) if *h == who => {
+                return Err(Error::GuardianCannotVetoOwnRemoval)
+            }
             AdminChange::Recovery(_) => return Err(Error::WrongProposer),
             _ => {}
         }
@@ -401,7 +469,10 @@ impl LifeboatAccount {
             AdminChange::AddContact(a) => storage::add_contact(&e, &a),
             AdminChange::AddGuardian(h) => cfg.guardians.push_back(h),
             AdminChange::RemoveGuardian(h) => {
-                let i = cfg.guardians.first_index_of(&h).ok_or(Error::UnknownGuardian)?;
+                let i = cfg
+                    .guardians
+                    .first_index_of(&h)
+                    .ok_or(Error::UnknownGuardian)?;
                 cfg.guardians.remove(i);
             }
             AdminChange::SetVault(a) => cfg.vault = a,
@@ -414,19 +485,35 @@ impl LifeboatAccount {
                 if !storage::open_schedule(&e, sid) {
                     return Err(Error::TooManyOpen);
                 }
-                storage::set_schedule(&e, &Schedule { id: sid, spec, next_due: now(&e) });
+                storage::set_schedule(
+                    &e,
+                    &Schedule {
+                        id: sid,
+                        spec,
+                        next_due: now(&e),
+                    },
+                );
             }
             AdminChange::Upgrade(hash) => {
                 let sig = upgrade_approval.ok_or(Error::UpgradeNeedsGuardian)?;
-                guardian::verify(&e, &cfg.guardians, &GuardianAction::ApproveUpgrade(id), &sig)?;
+                guardian::verify(
+                    &e,
+                    &cfg.guardians,
+                    &GuardianAction::ApproveUpgrade(id),
+                    &sig,
+                )?;
                 events::AdminApplied { id }.publish(&e);
-                e.deployer().update_current_contract(soroban_sdk::ContractExecutable::Wasm(hash));
+                e.deployer()
+                    .update_current_contract(soroban_sdk::ContractExecutable::Wasm(hash));
                 return Ok(());
             }
             AdminChange::Recovery(owners) => cfg.owners = owners,
             AdminChange::Unfreeze => {
                 storage::set_frozen(&e, false);
-                events::Unfrozen { with_guardian: false }.publish(&e);
+                events::Unfrozen {
+                    with_guardian: false,
+                }
+                .publish(&e);
             }
         }
         storage::set_config(&e, &cfg);
@@ -505,10 +592,20 @@ impl LifeboatAccount {
             return Err(Error::NotDue);
         }
         let next = s.next_due.saturating_add(s.spec.interval);
-        s.next_due = if next > t { next } else { t.saturating_add(s.spec.interval) };
+        s.next_due = if next > t {
+            next
+        } else {
+            t.saturating_add(s.spec.interval)
+        };
         storage::set_schedule(&e, &s);
         pay(&e, &s.spec.asset, &s.spec.to, s.spec.amount);
-        events::ScheduledPaid { id, asset: s.spec.asset, to: s.spec.to, amount: s.spec.amount }.publish(&e);
+        events::ScheduledPaid {
+            id,
+            asset: s.spec.asset,
+            to: s.spec.to,
+            amount: s.spec.amount,
+        }
+        .publish(&e);
         Ok(())
     }
 
@@ -530,9 +627,17 @@ impl LifeboatAccount {
             return Err(Error::OwnerStillActive);
         }
         let who = guardian::verify(&e, &cfg.guardians, &GuardianAction::StartInheritance, &sig)?;
-        let claim = InheritanceClaim { started_at: t, executable_after: t + INHERITANCE_WAIT, started_by: who.clone() };
+        let claim = InheritanceClaim {
+            started_at: t,
+            executable_after: t + INHERITANCE_WAIT,
+            started_by: who.clone(),
+        };
         storage::set_claim(&e, Some(&claim));
-        events::InheritanceStarted { guardian: who, executable_after: claim.executable_after }.publish(&e);
+        events::InheritanceStarted {
+            guardian: who,
+            executable_after: claim.executable_after,
+        }
+        .publish(&e);
         Ok(())
     }
 
@@ -567,7 +672,12 @@ impl LifeboatAccount {
             let bal = TokenClient::new(&e, &asset).balance(&me);
             if bal > 0 {
                 pay(&e, &asset, &heir, bal);
-                events::InheritancePaid { asset, amount: bal, heir: heir.clone() }.publish(&e);
+                events::InheritancePaid {
+                    asset,
+                    amount: bal,
+                    heir: heir.clone(),
+                }
+                .publish(&e);
             }
         }
         Ok(())
@@ -668,7 +778,12 @@ impl LifeboatAccount {
 
     /// The digest a guardian must sign for `action` (helper for clients;
     /// the SDK computes the same bytes off-chain).
-    pub fn action_digest(e: Env, action: GuardianAction, nonce: u64, expiry_ledger: u32) -> BytesN<32> {
+    pub fn action_digest(
+        e: Env,
+        action: GuardianAction,
+        nonce: u64,
+        expiry_ledger: u32,
+    ) -> BytesN<32> {
         guardian::action_digest(&e, &action, nonce, expiry_ledger)
     }
 }
@@ -713,4 +828,3 @@ impl CustomAccountInterface for LifeboatAccount {
         auth::check_auth(&e, signature_payload, signature, auth_contexts)
     }
 }
-

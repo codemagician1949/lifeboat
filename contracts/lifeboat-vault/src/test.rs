@@ -30,7 +30,9 @@ impl S {
         env.cost_estimate().budget().reset_unlimited();
         env.ledger().set_timestamp(1_800_000_000);
         env.ledger().set_sequence_number(1_000);
-        let usdc = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+        let usdc = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
         let owner = Passkey::from_seed([9; 32]);
         let recovery = Guardian::from_seed([50; 32]);
         let guardian = Guardian::from_seed([1; 32]);
@@ -46,9 +48,21 @@ impl S {
                 heir: Some(heir.clone()),
             },),
         );
-        StellarAssetClient::new(&env, &usdc).mock_all_auths().mint(&id, &(10_000 * USD));
+        StellarAssetClient::new(&env, &usdc)
+            .mock_all_auths()
+            .mint(&id, &(10_000 * USD));
         let v = LifeboatVaultClient::new(&env, &id);
-        S { env, v, usdc, heir, owner, recovery, guardian, stranger, n: std::cell::Cell::new(0) }
+        S {
+            env,
+            v,
+            usdc,
+            heir,
+            owner,
+            recovery,
+            guardian,
+            stranger,
+            n: std::cell::Cell::new(0),
+        }
     }
     fn next(&self) -> u64 {
         self.n.set(self.n.get() + 1);
@@ -70,7 +84,11 @@ impl S {
     fn owner_ok(&self, a: &VaultAction) -> OwnerApproval {
         let (n, x) = (self.next(), self.exp());
         let d = self.v.action_digest(a, &n, &x);
-        OwnerApproval { proof: OwnerProof::Passkey(self.owner.sign(&self.env, &d.to_array())), nonce: n, expiry_ledger: x }
+        OwnerApproval {
+            proof: OwnerProof::Passkey(self.owner.sign(&self.env, &d.to_array())),
+            nonce: n,
+            expiry_ledger: x,
+        }
     }
     fn bal(&self, who: &Address) -> i128 {
         TokenClient::new(&self.env, &self.usdc).balance(who)
@@ -86,7 +104,13 @@ fn withdraw_needs_recovery_key_and_owner() {
     let s = S::new(false);
     let to = Address::generate(&s.env);
     let a = VaultAction::Withdraw(s.usdc.clone(), to.clone(), 500 * USD);
-    s.v.withdraw(&s.usdc, &to, &(500 * USD), &s.mldsa(&s.recovery, &a), &SecondKey::Owner(s.owner_ok(&a)));
+    s.v.withdraw(
+        &s.usdc,
+        &to,
+        &(500 * USD),
+        &s.mldsa(&s.recovery, &a),
+        &SecondKey::Owner(s.owner_ok(&a)),
+    );
     assert_eq!(s.bal(&to), 500 * USD);
 }
 
@@ -97,7 +121,13 @@ fn phone_alone_cannot_withdraw() {
     let thief = Address::generate(&s.env);
     let a = VaultAction::Withdraw(s.usdc.clone(), thief.clone(), 500 * USD);
     // The thief tries to pass a guardian-style signature from a key they made up.
-    let r = s.v.try_withdraw(&s.usdc, &thief, &(500 * USD), &s.mldsa(&s.stranger, &a), &SecondKey::Owner(s.owner_ok(&a)));
+    let r = s.v.try_withdraw(
+        &s.usdc,
+        &thief,
+        &(500 * USD),
+        &s.mldsa(&s.stranger, &a),
+        &SecondKey::Owner(s.owner_ok(&a)),
+    );
     assert_eq!(r, Err(Ok(Error::UnknownGuardian)));
     assert_eq!(s.bal(&thief), 0);
 }
@@ -107,13 +137,25 @@ fn guardian_cannot_replace_the_owner_unless_enabled() {
     let s = S::new(false);
     let to = Address::generate(&s.env);
     let a = VaultAction::Withdraw(s.usdc.clone(), to.clone(), USD);
-    let r = s.v.try_withdraw(&s.usdc, &to, &USD, &s.mldsa(&s.recovery, &a), &SecondKey::Guardian(s.mldsa(&s.guardian, &a)));
+    let r = s.v.try_withdraw(
+        &s.usdc,
+        &to,
+        &USD,
+        &s.mldsa(&s.recovery, &a),
+        &SecondKey::Guardian(s.mldsa(&s.guardian, &a)),
+    );
     assert_eq!(r, Err(Ok(Error::NotAllowed)));
 
     let s = S::new(true);
     let to = Address::generate(&s.env);
     let a = VaultAction::Withdraw(s.usdc.clone(), to.clone(), USD);
-    s.v.withdraw(&s.usdc, &to, &USD, &s.mldsa(&s.recovery, &a), &SecondKey::Guardian(s.mldsa(&s.guardian, &a)));
+    s.v.withdraw(
+        &s.usdc,
+        &to,
+        &USD,
+        &s.mldsa(&s.recovery, &a),
+        &SecondKey::Guardian(s.mldsa(&s.guardian, &a)),
+    );
     assert_eq!(s.bal(&to), USD);
 }
 
@@ -123,9 +165,24 @@ fn signatures_cover_destination_and_amount() {
     let to = Address::generate(&s.env);
     let other = Address::generate(&s.env);
     let signed = VaultAction::Withdraw(s.usdc.clone(), to.clone(), USD);
-    let r = s.v.try_withdraw(&s.usdc, &other, &USD, &s.mldsa(&s.recovery, &signed), &SecondKey::Owner(s.owner_ok(&signed)));
-    assert!(r.is_err(), "a signature for one destination can't pay another");
-    let r = s.v.try_withdraw(&s.usdc, &to, &(2 * USD), &s.mldsa(&s.recovery, &signed), &SecondKey::Owner(s.owner_ok(&signed)));
+    let r = s.v.try_withdraw(
+        &s.usdc,
+        &other,
+        &USD,
+        &s.mldsa(&s.recovery, &signed),
+        &SecondKey::Owner(s.owner_ok(&signed)),
+    );
+    assert!(
+        r.is_err(),
+        "a signature for one destination can't pay another"
+    );
+    let r = s.v.try_withdraw(
+        &s.usdc,
+        &to,
+        &(2 * USD),
+        &s.mldsa(&s.recovery, &signed),
+        &SecondKey::Owner(s.owner_ok(&signed)),
+    );
     assert!(r.is_err(), "nor a different amount");
 }
 
@@ -136,7 +193,10 @@ fn replayed_recovery_signature_is_refused() {
     let a = VaultAction::Withdraw(s.usdc.clone(), to.clone(), USD);
     let rec = s.mldsa(&s.recovery, &a);
     s.v.withdraw(&s.usdc, &to, &USD, &rec, &SecondKey::Owner(s.owner_ok(&a)));
-    assert_eq!(s.v.try_withdraw(&s.usdc, &to, &USD, &rec, &SecondKey::Owner(s.owner_ok(&a))), Err(Ok(Error::StaleNonce)));
+    assert_eq!(
+        s.v.try_withdraw(&s.usdc, &to, &USD, &rec, &SecondKey::Owner(s.owner_ok(&a))),
+        Err(Ok(Error::StaleNonce))
+    );
 }
 
 #[test]
@@ -144,7 +204,11 @@ fn heir_change_needs_both_keys() {
     let s = S::new(false);
     let new_heir = Address::generate(&s.env);
     let a = VaultAction::SetHeir(Some(new_heir.clone()));
-    s.v.set_heir(&Some(new_heir.clone()), &s.mldsa(&s.recovery, &a), &s.owner_ok(&a));
+    s.v.set_heir(
+        &Some(new_heir.clone()),
+        &s.mldsa(&s.recovery, &a),
+        &s.owner_ok(&a),
+    );
     assert_eq!(s.v.config().heir, Some(new_heir));
 }
 
@@ -154,11 +218,19 @@ fn inherit_now_after_180_days_pays_only_the_heir() {
     let assets = vec![&s.env, s.usdc.clone()];
     let a = VaultAction::InheritNow(assets.clone());
     assert_eq!(
-        s.v.try_inherit_now(&assets, &s.mldsa(&s.recovery, &a), &s.mldsa(&s.guardian, &a)),
+        s.v.try_inherit_now(
+            &assets,
+            &s.mldsa(&s.recovery, &a),
+            &s.mldsa(&s.guardian, &a)
+        ),
         Err(Ok(Error::OwnerStillActive))
     );
     s.advance(180 * DAY);
-    s.v.inherit_now(&assets, &s.mldsa(&s.recovery, &a), &s.mldsa(&s.guardian, &a));
+    s.v.inherit_now(
+        &assets,
+        &s.mldsa(&s.recovery, &a),
+        &s.mldsa(&s.guardian, &a),
+    );
     assert_eq!(s.bal(&s.heir), 10_000 * USD);
 }
 
@@ -169,10 +241,16 @@ fn guardian_alone_claim_waits_30_days_and_owner_can_veto() {
     s.advance(181 * DAY);
     s.v.start_inheritance(&s.mldsa(&s.guardian, &VaultAction::StartInheritance));
     s.advance(29 * DAY);
-    assert_eq!(s.v.try_execute_inheritance(&assets), Err(Ok(Error::TooEarly)));
+    assert_eq!(
+        s.v.try_execute_inheritance(&assets),
+        Err(Ok(Error::TooEarly))
+    );
     s.v.veto_inheritance(&s.owner_ok(&VaultAction::VetoInheritance));
     s.advance(2 * DAY);
-    assert_eq!(s.v.try_execute_inheritance(&assets), Err(Ok(Error::NoClaim)));
+    assert_eq!(
+        s.v.try_execute_inheritance(&assets),
+        Err(Ok(Error::NoClaim))
+    );
     assert_eq!(s.bal(&s.heir), 0);
 }
 
@@ -195,7 +273,10 @@ fn owner_heartbeat_voids_a_claim() {
     s.advance(DAY);
     s.v.heartbeat(&s.owner_ok(&VaultAction::Heartbeat));
     s.advance(30 * DAY);
-    assert_eq!(s.v.try_execute_inheritance(&vec![&s.env, s.usdc.clone()]), Err(Ok(Error::OwnerStillActive)));
+    assert_eq!(
+        s.v.try_execute_inheritance(&vec![&s.env, s.usdc.clone()]),
+        Err(Ok(Error::OwnerStillActive))
+    );
 }
 
 #[test]

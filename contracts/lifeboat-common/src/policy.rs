@@ -32,7 +32,10 @@ impl Default for Ring {
 
 impl Ring {
     pub const fn new() -> Self {
-        Ring { hour: [0; BUCKETS], usd: [0; BUCKETS] }
+        Ring {
+            hour: [0; BUCKETS],
+            usd: [0; BUCKETS],
+        }
     }
 
     /// True if a bucket stamped `bucket_hour` still counts at `now_hour`.
@@ -229,8 +232,14 @@ mod tests {
         let mut r = Ring::new();
         let t0 = 1_000 * DAY;
         assert!(r.try_spend(t0, 100 * USD, 100 * USD));
-        assert!(!r.try_spend(t0 + 23 * HOUR, 1, 100 * USD), "still inside the window");
-        assert!(r.try_spend(t0 + 24 * HOUR, 100 * USD, 100 * USD), "old bucket expired");
+        assert!(
+            !r.try_spend(t0 + 23 * HOUR, 1, 100 * USD),
+            "still inside the window"
+        );
+        assert!(
+            r.try_spend(t0 + 24 * HOUR, 100 * USD, 100 * USD),
+            "old bucket expired"
+        );
     }
 
     #[test]
@@ -289,7 +298,10 @@ mod tests {
         assert!(!l.is_tightening(&shorter));
         let mut broken = l;
         broken.delay1 = 0;
-        assert!(!l.is_tightening(&broken), "invalid limits are never instant");
+        assert!(
+            !l.is_tightening(&broken),
+            "invalid limits are never instant"
+        );
         assert!(l.is_tightening(&l));
     }
 

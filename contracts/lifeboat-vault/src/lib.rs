@@ -15,10 +15,14 @@
 //! `sha256("LIFEBOAT-VAULT-v1" || network_id || XDR(vault) || XDR(action) || nonce || expiry)`.
 #![no_std]
 
-use lifeboat_common::{owner, policy::{elapsed, DAY}, types::*};
+use lifeboat_common::{
+    owner,
+    policy::{elapsed, DAY},
+    types::*,
+};
 use soroban_sdk::{
-    contract, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient, xdr::ToXdr, Address,
-    Bytes, BytesN, Env, Vec,
+    contract, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient,
+    xdr::ToXdr, Address, Bytes, BytesN, Env, Vec,
 };
 
 pub const DOMAIN: &[u8; 17] = b"LIFEBOAT-VAULT-v1";
@@ -82,7 +86,10 @@ fn bump(e: &Env) {
 }
 
 fn cfg(e: &Env) -> VaultConfig {
-    e.storage().instance().get(&Key::Config).expect("initialized")
+    e.storage()
+        .instance()
+        .get(&Key::Config)
+        .expect("initialized")
 }
 
 fn now(e: &Env) -> u64 {
@@ -118,12 +125,19 @@ fn consume_nonce(e: &Env, who: &BytesN<32>, nonce: u64, expiry_ledger: u32) -> R
         return Err(Error::StaleNonce);
     }
     e.storage().persistent().set(&k, &nonce);
-    e.storage().persistent().extend_ttl(&k, BUMP_WHEN_BELOW, BUMP_TO);
+    e.storage()
+        .persistent()
+        .extend_ttl(&k, BUMP_WHEN_BELOW, BUMP_TO);
     Ok(())
 }
 
 /// Verifies an ML-DSA-65 signature by a key whose hash is in `allowed`.
-fn verify_mldsa(e: &Env, allowed: &Vec<BytesN<32>>, action: &VaultAction, sig: &GuardianSig) -> Result<BytesN<32>, Error> {
+fn verify_mldsa(
+    e: &Env,
+    allowed: &Vec<BytesN<32>>,
+    action: &VaultAction,
+    sig: &GuardianSig,
+) -> Result<BytesN<32>, Error> {
     let pk: Bytes = sig.public_key.clone().into();
     let who: BytesN<32> = e.crypto().sha256(&pk).into();
     if !allowed.contains(&who) {
@@ -131,15 +145,30 @@ fn verify_mldsa(e: &Env, allowed: &Vec<BytesN<32>>, action: &VaultAction, sig: &
     }
     consume_nonce(e, &who, sig.nonce, sig.expiry_ledger)?;
     let d = digest(e, action, sig.nonce, sig.expiry_ledger);
-    e.crypto().ml_dsa_65_verify(&sig.public_key, &d.into(), &sig.signature, &Bytes::from_array(e, ML_DSA_CONTEXT));
+    e.crypto().ml_dsa_65_verify(
+        &sig.public_key,
+        &d.into(),
+        &sig.signature,
+        &Bytes::from_array(e, ML_DSA_CONTEXT),
+    );
     Ok(who)
 }
 
-fn verify_owner(e: &Env, c: &VaultConfig, action: &VaultAction, a: &OwnerApproval) -> Result<(), Error> {
+fn verify_owner(
+    e: &Env,
+    c: &VaultConfig,
+    action: &VaultAction,
+    a: &OwnerApproval,
+) -> Result<(), Error> {
     // Nonces for the owner key are keyed by the hash of its XDR.
     let who: BytesN<32> = e.crypto().sha256(&c.owner.clone().to_xdr(e)).into();
     consume_nonce(e, &who, a.nonce, a.expiry_ledger)?;
-    owner::verify(e, &c.owner, &digest(e, action, a.nonce, a.expiry_ledger), &a.proof)?;
+    owner::verify(
+        e,
+        &c.owner,
+        &digest(e, action, a.nonce, a.expiry_ledger),
+        &a.proof,
+    )?;
     touch(e);
     Ok(())
 }
@@ -149,7 +178,13 @@ fn recovery_set(e: &Env, c: &VaultConfig) -> Vec<BytesN<32>> {
 }
 
 /// Recovery key + (owner, or a guardian if enabled). Returns true if the owner signed.
-fn two_keys(e: &Env, c: &VaultConfig, action: &VaultAction, recovery: &GuardianSig, second: &SecondKey) -> Result<bool, Error> {
+fn two_keys(
+    e: &Env,
+    c: &VaultConfig,
+    action: &VaultAction,
+    recovery: &GuardianSig,
+    second: &SecondKey,
+) -> Result<bool, Error> {
     verify_mldsa(e, &recovery_set(e, c), action, recovery)?;
     match second {
         SecondKey::Owner(a) => {
@@ -173,7 +208,12 @@ fn pay_all(e: &Env, assets: &Vec<Address>, heir: &Address) {
         let bal = t.balance(&me);
         if bal > 0 {
             t.transfer(&me, heir, &bal);
-            VaultInheritancePaid { asset, amount: bal, heir: heir.clone() }.publish(e);
+            VaultInheritancePaid {
+                asset,
+                amount: bal,
+                heir: heir.clone(),
+            }
+            .publish(e);
         }
     }
 }
@@ -207,12 +247,23 @@ impl LifeboatVault {
         let action = VaultAction::Withdraw(asset.clone(), to.clone(), amount);
         let with_owner = two_keys(&e, &c, &action, &recovery, &second)?;
         TokenClient::new(&e, &asset).transfer(&e.current_contract_address(), &to, &amount);
-        VaultWithdrawn { asset, to, amount, with_owner }.publish(&e);
+        VaultWithdrawn {
+            asset,
+            to,
+            amount,
+            with_owner,
+        }
+        .publish(&e);
         Ok(())
     }
 
     /// Change the heir: needs the recovery key and the owner.
-    pub fn set_heir(e: Env, heir: Option<Address>, recovery: GuardianSig, owner_ok: OwnerApproval) -> Result<(), Error> {
+    pub fn set_heir(
+        e: Env,
+        heir: Option<Address>,
+        recovery: GuardianSig,
+        owner_ok: OwnerApproval,
+    ) -> Result<(), Error> {
         bump(&e);
         let mut c = cfg(&e);
         let action = VaultAction::SetHeir(heir.clone());
@@ -232,7 +283,12 @@ impl LifeboatVault {
 
     /// After 180 days of owner inactivity: recovery key + one guardian pay
     /// the committed heir now.
-    pub fn inherit_now(e: Env, assets: Vec<Address>, recovery: GuardianSig, guardian: GuardianSig) -> Result<(), Error> {
+    pub fn inherit_now(
+        e: Env,
+        assets: Vec<Address>,
+        recovery: GuardianSig,
+        guardian: GuardianSig,
+    ) -> Result<(), Error> {
         bump(&e);
         let c = cfg(&e);
         let heir = c.heir.clone().ok_or(Error::NoHeir)?;
@@ -260,9 +316,15 @@ impl LifeboatVault {
             return Err(Error::OwnerStillActive);
         }
         verify_mldsa(&e, &c.guardians, &VaultAction::StartInheritance, &guardian)?;
-        let claim = VaultClaim { started_at: t, executable_after: t + INHERITANCE_WAIT };
+        let claim = VaultClaim {
+            started_at: t,
+            executable_after: t + INHERITANCE_WAIT,
+        };
         e.storage().instance().set(&Key::Claim, &claim);
-        VaultInheritanceStarted { executable_after: claim.executable_after }.publish(&e);
+        VaultInheritanceStarted {
+            executable_after: claim.executable_after,
+        }
+        .publish(&e);
         Ok(())
     }
 
@@ -282,7 +344,11 @@ impl LifeboatVault {
     /// Anyone: after the 30-day wait, pay the heir (void if the owner acted).
     pub fn execute_inheritance(e: Env, assets: Vec<Address>) -> Result<(), Error> {
         bump(&e);
-        let claim: VaultClaim = e.storage().instance().get(&Key::Claim).ok_or(Error::NoClaim)?;
+        let claim: VaultClaim = e
+            .storage()
+            .instance()
+            .get(&Key::Claim)
+            .ok_or(Error::NoClaim)?;
         if last_activity(&e) > claim.started_at {
             return Err(Error::OwnerStillActive);
         }
@@ -307,11 +373,19 @@ impl LifeboatVault {
     }
 
     pub fn nonce(e: Env, signer: BytesN<32>) -> u64 {
-        e.storage().persistent().get(&Key::Nonce(signer)).unwrap_or(0)
+        e.storage()
+            .persistent()
+            .get(&Key::Nonce(signer))
+            .unwrap_or(0)
     }
 
     /// Helper for clients: the digest to sign for `action`.
-    pub fn action_digest(e: Env, action: VaultAction, nonce: u64, expiry_ledger: u32) -> BytesN<32> {
+    pub fn action_digest(
+        e: Env,
+        action: VaultAction,
+        nonce: u64,
+        expiry_ledger: u32,
+    ) -> BytesN<32> {
         digest(&e, &action, nonce, expiry_ledger)
     }
 }

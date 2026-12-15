@@ -38,7 +38,10 @@ pub trait PriceGuardInterface {
 /// USD value of `amount` of `asset`, or `None` (= +infinity) if the guard
 /// refuses or fails in any way.
 pub fn usd_value(e: &Env, guard: &Address, asset: &Address, amount: i128) -> Option<i128> {
-    PriceGuardClient::new(e, guard).try_usd_value(asset, &amount).ok()?.ok()?
+    PriceGuardClient::new(e, guard)
+        .try_usd_value(asset, &amount)
+        .ok()?
+        .ok()?
 }
 
 /// The digest an owner key signs for a given Soroban auth payload.
@@ -51,7 +54,12 @@ pub fn owner_digest(e: &Env, signature_payload: &BytesN<32>) -> BytesN<32> {
 }
 
 /// Verifies an owner signature. Traps on a bad signature.
-pub fn verify_owner(e: &Env, cfg: &Config, payload: &BytesN<32>, sig: &OwnerSignature) -> Result<(), Error> {
+pub fn verify_owner(
+    e: &Env,
+    cfg: &Config,
+    payload: &BytesN<32>,
+    sig: &OwnerSignature,
+) -> Result<(), Error> {
     let key = cfg.owners.get(sig.key).ok_or(Error::UnknownOwnerKey)?;
     lifeboat_common::owner::verify(e, &key, &owner_digest(e, payload), &sig.proof)
 }
@@ -94,7 +102,10 @@ pub fn check_auth(
 
     let me = e.current_contract_address();
     let frozen = storage::is_frozen(e);
-    let mut rings = Rings { instant: None, contact: None };
+    let mut rings = Rings {
+        instant: None,
+        contact: None,
+    };
 
     for ctx in auth_contexts.iter() {
         match ctx {
@@ -144,7 +155,9 @@ fn destination(e: &Env, v: &Val) -> Result<Address, Error> {
     if let Ok(a) = Address::try_from_val(e, v) {
         return Ok(a);
     }
-    MuxedAddress::try_from_val(e, v).map(|m| m.address()).map_err(|_| Error::BadTransferArgs)
+    MuxedAddress::try_from_val(e, v)
+        .map(|m| m.address())
+        .map_err(|_| Error::BadTransferArgs)
 }
 
 fn check_transfer(
@@ -177,7 +190,10 @@ fn check_transfer(
     } else {
         (Bucket::Instant, cfg.limits.instant_cap)
     };
-    if !rings.get(e, bucket).try_spend(e.ledger().timestamp(), usd, cap) {
+    if !rings
+        .get(e, bucket)
+        .try_spend(e.ledger().timestamp(), usd, cap)
+    {
         return Err(Error::OverInstantCap);
     }
     Ok(())
@@ -213,7 +229,10 @@ fn check_approve(
     // The whole allowance counts as spent now: the spender can pull it at
     // any time without asking us again. An unpriced or huge allowance fails.
     let usd = usd_value(e, &cfg.price_guard, token, amount).ok_or(Error::Unpriced)?;
-    if !rings.get(e, Bucket::Instant).try_spend(e.ledger().timestamp(), usd, cfg.limits.instant_cap) {
+    if !rings
+        .get(e, Bucket::Instant)
+        .try_spend(e.ledger().timestamp(), usd, cfg.limits.instant_cap)
+    {
         return Err(Error::OverInstantCap);
     }
     Ok(())
