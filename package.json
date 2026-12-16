@@ -18,6 +18,8 @@
     "web:e2e": "bun run scripts/web-e2e.ts",
     "anchor:e2e": "bun run scripts/anchor-e2e.ts",
     "cctp:e2e": "bun run scripts/cctp-e2e.ts",
+    "mcp": "bun run services/mcp/src/index.ts",
+    "mcp:e2e": "bun run scripts/mcp-e2e.ts",
     "web": "bun --cwd apps/web run dev",
     "demo": "bun run scripts/demo.ts",
     "verify": "bun run scripts/verify.ts"
@@ -29,6 +31,7 @@
     "viem": "2.58.13"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@stellar/stellar-sdk": "17.5.0"
   }
 }

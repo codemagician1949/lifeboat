@@ -16,6 +16,7 @@
  *   GET  /radar/:address              shared scam-radar score (advisory)
  *   POST /freezekey/optin|optout      opt-in freeze-only key for /freeze and Copilot auto-freeze
  *   GET  /push/key  POST /push/subscribe|unsubscribe   Web Push (VAPID)
+ *   GET  /policy/:account  POST /simulate               policy view; "instant or waits?"
  *   GET|POST /whatsapp/webhook        WhatsApp Cloud API inbound (WATCH / STOP / FREEZE)
  *
  * Env: PORT, RELAYER_SECRET (testnet S... key; generated if absent), APP_URL,
@@ -27,7 +28,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Chain, LifeboatClient, RadarClient, TESTNET, scval as sv } from "@lifeboat/sdk";
+import { Chain, LifeboatClient, RadarClient, TESTNET, predictTransfer, scval as sv, type RawLimits } from "@lifeboat/sdk";
 import { Relayer, RelayError, RateLimiter, type Deployments } from "@lifeboat/relayer";
 import { Indexer } from "@lifeboat/indexer";
 import { Alerts, describe, ALERT_EVENTS } from "@lifeboat/alerts";
@@ -151,6 +152,33 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, replacer), { status, headers: { "content-type": "application/json", ...CORS } });
 const isAccount = (s: string | undefined): s is string => !!s && /^C[A-Z2-7]{55}$/.test(s);
 
+
+/** Policy view and "instant or waits?" for the app, the MCP server and wallets using the SDK. */
+async function policyOf(account: string) {
+  const cfg = (await new LifeboatClient(chain, account, key).config()) as { limits: RawLimits; guardians: unknown[]; vault: string; heir?: string | null; freeze_key?: unknown; owners: unknown[] };
+  return { limits: cfg.limits, guardians: cfg.guardians.length, owners: cfg.owners.length, vault: cfg.vault, heir: cfg.heir ?? null, freezeKey: cfg.freeze_key != null };
+}
+async function simulate(account: string, to: string, asset: string, amount: bigint) {
+  const a = new LifeboatClient(chain, account, key);
+  const [p, status, contact, usdV] = await Promise.all([
+    policyOf(account),
+    a.status(),
+    a.isContact(to).catch(() => false),
+    chain.read(key.publicKey(), d.priceGuard, "usd_value", [sv.addr(asset), sv.i128(amount)]).catch(() => null) as Promise<bigint | null | undefined>,
+  ]);
+  const amountUsd = usdV == null ? null : BigInt(usdV);
+  const pred = predictTransfer({
+    limits: p.limits,
+    amountUsd,
+    instantLeft: BigInt(status.instant_left),
+    contactLeft: BigInt(status.contact_left),
+    activeContact: Boolean(contact),
+    frozen: status.frozen,
+    guardianCount: p.guardians,
+  });
+  return { ...pred, amountUsd: amountUsd == null ? null : Number(amountUsd) / 1e7, activeContact: Boolean(contact) };
+}
+
 async function route(req: Request, ip: string): Promise<Response> {
   const url = new URL(req.url);
   const [, head, arg] = url.pathname.split("/");
@@ -242,6 +270,23 @@ async function route(req: Request, ip: string): Promise<Response> {
     case "GET /radar":
       if (!arg || !/^[GCM][A-Z2-7]{55,}$/.test(arg)) break;
       return json((await radarScore(arg)) ?? { score: 0, flagged: false, reporters: 0, established: 0 });
+    case "GET /policy":
+      if (!isAccount(arg)) break;
+      return json(await policyOf(arg));
+    case "POST /simulate": {
+      if (!isAccount(body.account) || typeof body.to !== "string" || !/^[GCM][A-Z2-7]{55,}$/.test(body.to)) return json({ error: "account and to required" }, 400);
+      const asset: string = typeof body.asset === "string" ? (d.assets[body.asset] ?? body.asset) : d.assets.XLM!;
+      let amount: bigint;
+      if (body.amount != null) amount = BigInt(String(body.amount));
+      else if (body.usd != null) {
+        const price = (await chain.read(key.publicKey(), d.priceGuard, "price", [sv.addr(asset)]).catch(() => null)) as bigint | null;
+        if (!price) return json({ error: "no trusted price for that asset; give amount in token units" }, 400);
+        amount = (BigInt(Math.round(Number(body.usd) * 1e7)) * 10_000_000n) / BigInt(price);
+      } else return json({ error: "amount (token units) or usd required" }, 400);
+      if (amount <= 0n) return json({ error: "amount must be positive" }, 400);
+      const to = body.to.startsWith("M") ? (await import("@stellar/stellar-sdk")).MuxedAccount.fromAddress(body.to, "0").baseAccount().accountId() : body.to;
+      return json({ asset, amount: amount.toString(), ...(await simulate(body.account, to, asset, amount)) });
+    }
     case "GET /stats":
       return json(indexer.stats());
     case "POST /copilot": {

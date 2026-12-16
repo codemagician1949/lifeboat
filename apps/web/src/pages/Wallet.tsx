@@ -25,7 +25,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand";
-import { SendSheet, ReceiveSheet } from "@/components/send";
+import { SendSheet, ReceiveSheet, type SendPrefill } from "@/components/send";
 import { AnyChainSheet, CashOutSheet, MONEY_ACTIONS, TopUpSheet } from "@/components/money";
 import Guardian from "./Guardian";
 import Settings from "./Settings";
@@ -61,6 +61,22 @@ export default function WalletApp({ wallet, session, onLock, onReset }: { wallet
   const [send, setSend] = useState(false);
   const [receive, setReceive] = useState(false);
   const [money, setMoney] = useState<(typeof MONEY_ACTIONS)[number]["k"] | null>(null);
+  // Approval links (e.g. from the MCP server): /app?send_to=…&send_usd=…&queue=1, /app?contact=…
+  const [prefill, setPrefill] = useState<SendPrefill | null>(null);
+  const [prefillContact, setPrefillContact] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const to = q.get("send_to");
+    const c = q.get("contact");
+    if (to && session.mode === "owner") {
+      setPrefill({ to, usd: q.get("send_usd") ?? "", queue: q.get("queue") === "1" });
+      setSend(true);
+    } else if (c && session.mode === "owner") {
+      setPrefillContact(c);
+      setTab("settings");
+    }
+    if (to || c) window.history.replaceState(null, "", window.location.pathname);
+  }, [session.mode]);
   const snap = usePoll(() => snapshot(session.account), [session.account], 6000);
   const hist = useHistory(session.account);
   const refresh = () => {
@@ -96,12 +112,12 @@ export default function WalletApp({ wallet, session, onLock, onReset }: { wallet
             {tab === "home" && !parent && <HomeTab session={session} snap={snap.data} error={snap.error} hist={hist.data ?? []} onSend={() => setSend(true)} onReceive={() => setReceive(true)} onMoney={setMoney} refresh={refresh} wallet={wallet} />}
             {tab === "activity" && <ActivityTab account={session.account} hist={hist.data ?? []} />}
             {tab === "guardian" && <Guardian session={session} snap={snap.data} hist={hist.data ?? []} refresh={refresh} />}
-            {tab === "settings" && <Settings session={session} wallet={wallet} snap={snap.data} refresh={refresh} onReset={onReset} />}
+            {tab === "settings" && <Settings session={session} wallet={wallet} snap={snap.data} refresh={refresh} onReset={onReset} prefillContact={prefillContact} />}
           </motion.main>
         </AnimatePresence>
       </div>
       {!(parent && tab === "home") && <BottomNav tab={tab} setTab={setTab} onSend={() => setSend(true)} badge={snap.data?.pending.length ?? 0} />}
-      <SendSheet open={send} onOpenChange={setSend} session={session} snap={snap.data} onDone={refresh} />
+      <SendSheet open={send} onOpenChange={(o) => { setSend(o); if (!o) setPrefill(null); }} session={session} snap={snap.data} onDone={refresh} prefill={prefill} />
       <ReceiveSheet open={receive} onOpenChange={setReceive} account={session.account} />
       <CashOutSheet open={money === "cashout"} onOpenChange={(o) => !o && setMoney(null)} session={session} snap={snap.data} onDone={refresh} />
       <TopUpSheet open={money === "topup"} onOpenChange={(o) => !o && setMoney(null)} session={session} onDone={refresh} />

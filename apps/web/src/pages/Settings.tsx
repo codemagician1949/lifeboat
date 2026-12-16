@@ -44,10 +44,10 @@ function Row({ icon: Icon, title, desc, children, tone = "safe" }: { icon: typeo
   );
 }
 
-export default function Settings({ session, wallet, snap, refresh, onReset }: { session: Session; wallet: Wallet; snap?: Snapshot; refresh: () => void; onReset: () => void }) {
+export default function Settings({ session, wallet, snap, refresh, onReset, prefillContact }: { session: Session; wallet: Wallet; snap?: Snapshot; refresh: () => void; onReset: () => void; prefillContact?: string | null }) {
   const [limits, setLimits] = useState<sv.Limits | null>(null);
   const [cap, setCap] = useState("");
-  const [contact, setContact] = useState("");
+  const [contact, setContact] = useState(prefillContact ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [vaultBal, setVaultBal] = useState<bigint | null>(null);
   const { t, lang, parent } = useI18n();

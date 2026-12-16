@@ -30,9 +30,22 @@ function verdict(amount: number, snap: Snapshot | undefined, capUsd: number): Ve
   };
 }
 
-export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; session: Session; snap?: Snapshot; onDone: () => void }) {
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
+export interface SendPrefill {
+  to: string;
+  usd: string;
+  /** From an assistant (MCP) request: always queue, never instant. */
+  queue: boolean;
+}
+
+export function SendSheet({ open, onOpenChange, session, snap, onDone, prefill }: { open: boolean; onOpenChange: (o: boolean) => void; session: Session; snap?: Snapshot; onDone: () => void; prefill?: SendPrefill | null }) {
+  const [to, setTo] = useState(prefill?.to ?? "");
+  const [amount, setAmount] = useState(prefill?.usd ?? "");
+  useEffect(() => {
+    if (prefill) {
+      setTo(prefill.to);
+      setAmount(prefill.usd);
+    }
+  }, [prefill]);
   const [busy, setBusy] = useState(false);
   const { t } = useI18n();
   const [done, setDone] = useState<{ hash: string; kind: "sent" | "queued"; id?: string } | null>(null);
@@ -48,8 +61,13 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
   }, [open]);
 
   const amt = Number(amount);
-  const v = useMemo(() => verdict(amt, snap, session.instantCapUsd), [amt, snap, session.instantCapUsd]);
+  const v0 = useMemo(() => verdict(amt, snap, session.instantCapUsd), [amt, snap, session.instantCapUsd]);
+  const v: Verdict =
+    prefill?.queue && v0.kind === "instant"
+      ? { kind: "wait", label: "Waits 24h", reason: "Requested by an assistant, so it always waits and your guardian can stop it.", delayH: 24 }
+      : v0;
   const validTo = /^[GC][A-Z2-7]{55}$|^M[A-Z2-7]{68}$/.test(to.trim());
+  const fromAssistant = !!prefill?.queue;
   const [radar, setRadar] = useState<{ flagged: boolean; reporters: number; score: number; appeal?: string | null } | null>(null);
   useEffect(() => {
     setRadar(null);
@@ -125,7 +143,7 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
             <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-6 pb-8">
               <DrawerHeader className="px-0 text-left">
                 <DrawerTitle className="font-display text-3xl font-normal">{t("send.title")}</DrawerTitle>
-                <DrawerDescription>{t("send.desc")}</DrawerDescription>
+                <DrawerDescription>{fromAssistant ? "An assistant asked to send this. Check every detail; it will wait and your guardian can stop it." : t("send.desc")}</DrawerDescription>
               </DrawerHeader>
               <label className="text-xs text-muted-foreground">{t("send.to")}</label>
               <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="G…, C… or M…" className="mt-1.5 h-12 rounded-xl font-mono text-xs" />

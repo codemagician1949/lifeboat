@@ -1,0 +1,13 @@
+{
+  "name": "@lifeboat/mcp",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "bin": { "lifeboat-mcp": "src/index.ts" },
+  "dependencies": {
+    "@lifeboat/sdk": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@stellar/stellar-sdk": "17.5.0",
+    "zod": "^3.25.0"
+  }
+}
