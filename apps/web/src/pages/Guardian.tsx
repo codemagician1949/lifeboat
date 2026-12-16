@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Ban, Check, Languages, Loader2, ShieldAlert, ShieldCheck, Snowflake, Sparkles, Vault } from "lucide-react";
+import { AlertTriangle, Ban, Check, Languages, Loader2, Radar, ShieldAlert, ShieldCheck, Snowflake, Sparkles, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,8 @@ import { api, client, env, usePoll, type HistoryEvent, type Session, type Snapsh
 import { countdown, explorer, short, usd, usd7 } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import type { PendingTransfer } from "@lifeboat/sdk";
+import { RadarClient, type PendingTransfer } from "@lifeboat/sdk";
+import { Switch } from "@/components/ui/switch";
 
 type Lang = "en" | "pcm" | "yo" | "ha" | "ig";
 const LANGS: { k: Lang; l: string }[] = [
@@ -56,10 +57,11 @@ function Gauge({ score }: { score: number }) {
 }
 
 function TransferCard({ session, t, refresh }: { session: Session; t: PendingTransfer; refresh: () => void }) {
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("lifeboat.lang") as Lang) || "en");
   const [cp, setCp] = useState<Copilot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [scam, setScam] = useState(false);
   const [now, setNow] = useState(Date.now() / 1000);
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now() / 1000), 1000);
@@ -78,6 +80,15 @@ function TransferCard({ session, t, refresh }: { session: Session; t: PendingTra
       toast.success(what === "veto" ? `Vetoed #${t.id}. The money stays put.` : `Released #${t.id} early, unchanged.`, {
         action: { label: "Explorer", onClick: () => window.open(explorer(r.hash)) },
       });
+      if (what === "veto" && scam) {
+        const { cfg, chain, relay } = await env();
+        if (cfg.radar) {
+          await new RadarClient(chain, cfg.radar, relay)
+            .report(session.guardian, session.account, t.id)
+            .then(() => toast.success("Reported to the scam radar. Every Lifeboat's Copilot will now warn about this address."))
+            .catch((e) => toast.error(`Scam report failed: ${friendlyError(e)}`));
+        }
+      }
       refresh();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -123,6 +134,16 @@ function TransferCard({ session, t, refresh }: { session: Session; t: PendingTra
             </button>
           ))}
         </div>
+        <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] px-3 py-2.5 text-xs ring-1 ring-white/5">
+          <span className="flex items-center gap-2">
+            <Radar className="size-4 text-danger" />
+            <span>
+              <span className="block text-sm">Veto and report as a scam</span>
+              <span className="text-muted-foreground">Warns every Lifeboat. Advice only; it never blocks anyone.</span>
+            </span>
+          </span>
+          <Switch checked={scam} onCheckedChange={(v: boolean) => setScam(v)} />
+        </label>
       </div>
       <div className="grid grid-cols-2 gap-px bg-white/5">
         <button onClick={() => act("veto")} disabled={!!busy} className="flex items-center justify-center gap-2 bg-danger/15 py-4 font-medium text-danger hover:bg-danger/25 disabled:opacity-50">
@@ -155,7 +176,7 @@ function TransferCard({ session, t, refresh }: { session: Session; t: PendingTra
   );
 }
 
-export default function Guardian({ session, snap, refresh }: { session: Session; snap?: Snapshot; hist: HistoryEvent[]; refresh: () => void }) {
+export default function Guardian({ session, snap, refresh, standalone = false }: { session: Session; snap?: Snapshot; hist: HistoryEvent[]; refresh: () => void; standalone?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const proposals = usePoll(async () => (await client(session.account)).adminPending() as Promise<any[]>, [session.account], 9000);
 
@@ -198,7 +219,9 @@ export default function Guardian({ session, snap, refresh }: { session: Session;
       <div>
         <h2 className="font-display text-3xl">Guardian</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          In practice mode this device also holds the guardian's ML-DSA-65 key. In real life it's on your guardian's phone, or an air-gapped laptop with the CLI.
+          {standalone
+            ? "Your ML-DSA-65 key is unlocked on this phone. Every action below is signed here; you can stop or rescue, never redirect."
+            : "In practice mode this device also holds the guardian's ML-DSA-65 key. In real life it's on your guardian's phone (Rules → Guardians → Invite), or an air-gapped laptop with the CLI."}
         </p>
       </div>
 

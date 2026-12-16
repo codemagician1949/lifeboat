@@ -3,6 +3,7 @@ import { clearWallet, loadWallet, sessionFor, type Wallet } from "@/lib/lifeboat
 import Onboard from "./Onboard";
 import Lock from "./Lock";
 import WalletApp from "./Wallet";
+import { DrillCoach } from "@/components/drill";
 
 export default function AppRoot() {
   const [wallet, setWallet] = useState<Wallet | null>(() => loadWallet());
@@ -10,8 +11,17 @@ export default function AppRoot() {
   const session = useMemo(() => (wallet && mode ? sessionFor(wallet, mode) : null), [wallet, mode]);
 
   if (!wallet) return <Onboard onDone={(w) => { setWallet(w); setMode("owner"); }} />;
-  if (!session) return <Lock wallet={wallet} onUnlock={setMode} />;
+  const coach = <DrillCoach wallet={wallet} mode={session ? mode : null} />;
+  if (!session)
+    return (
+      <>
+        {coach}
+        <Lock wallet={wallet} onUnlock={setMode} />
+      </>
+    );
   return (
+    <>
+    {coach}
     <WalletApp
       key={session.account}
       wallet={wallet}
@@ -23,5 +33,6 @@ export default function AppRoot() {
         setWallet(null);
       }}
     />
+    </>
   );
 }

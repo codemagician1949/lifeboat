@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Bell, Bot, Clock, Loader2, RotateCcw, ShieldCheck, Siren, Snowflake, TrendingDown, UserPlus, Vault } from "lucide-react";
+import { Bot, Clock, Loader2, RotateCcw, ShieldCheck, Siren, Snowflake, TrendingDown, UserPlus, Vault } from "lucide-react";
+import { AlertsSection, DecoyActivity, FreezeBotSection, GuardiansSection, HeirSection, KeeperSwitch, SchedulesSection } from "./Protection";
 import { toast } from "sonner";
 import { scval as sv } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { api, client, env, guardianKey, vaultClient, xlmFor, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { client, env, guardianKey, vaultClient, xlmFor, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { passkeySigner } from "@/lib/passkey";
 import { explorer, short, usd, xlm } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
+import { LANGS, setLang, setParentMode, useI18n } from "@/lib/i18n";
+import { Switch } from "@/components/ui/switch";
+import { Languages } from "lucide-react";
 
 type RawLimits = Record<"instant_cap" | "contact_cap" | "tier1_max" | "tier2_max" | "delay1" | "delay2" | "delay3" | "two_guardian_above", bigint>;
 const toLimits = (l: RawLimits): sv.Limits => ({
@@ -47,8 +50,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset }: { 
   const [contact, setContact] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [vaultBal, setVaultBal] = useState<bigint | null>(null);
-  const [keeper, setKeeper] = useState(false);
-  const [bot, setBot] = useState<string | null>(null);
+  const { t, lang, parent } = useI18n();
 
   useEffect(() => {
     void (async () => {
@@ -56,7 +58,6 @@ export default function Settings({ session, wallet, snap, refresh, onReset }: { 
       const cfg = (await c.config()) as { limits: RawLimits };
       setLimits(toLimits(cfg.limits));
       const e = await env();
-      setBot(e.cfg.telegramBot);
       if (session.vault) setVaultBal(BigInt((await e.chain.read(e.cfg.relayer, e.cfg.assets.XLM, "balance", [sv.addr(session.vault)])) as bigint));
     })().catch(() => {});
   }, [session.account, session.vault, snap?.status.frozen, snap?.balance]);
@@ -83,6 +84,23 @@ export default function Settings({ session, wallet, snap, refresh, onReset }: { 
         <h2 className="font-display text-3xl">Rules</h2>
         <p className="mt-1 text-sm text-muted-foreground">Tighten instantly, loosen slowly. Anything that weakens your protection waits and your guardian can veto it.</p>
       </div>
+
+      <Row icon={Languages} title={t("settings.language")} desc={t("settings.mt")}>
+        <div className="flex flex-wrap gap-2">
+          {LANGS.map((x) => (
+            <button key={x.k} onClick={() => setLang(x.k)} className={x.k === lang ? "rounded-full bg-safe/15 px-3 py-1.5 text-sm text-safe ring-1 ring-safe/40" : "rounded-full px-3 py-1.5 text-sm ring-1 ring-white/15 hover:bg-white/5"}>
+              {x.l}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between rounded-xl bg-black/20 px-3 py-2.5">
+          <div>
+            <div className="text-sm">{t("settings.parent")}</div>
+            <div className="text-[11px] text-muted-foreground">{t("settings.parentDesc")}</div>
+          </div>
+          <Switch checked={parent} onCheckedChange={(v: boolean) => setParentMode(v)} />
+        </div>
+      </Row>
 
       {snap?.status.frozen && session.mode === "owner" && (
         <Row icon={Snowflake} tone="danger" title="Unfreeze" desc="Needs your passkey plus a guardian signature. Early release stays blocked for 24h afterwards.">
@@ -153,39 +171,27 @@ export default function Settings({ session, wallet, snap, refresh, onReset }: { 
         </Row>
       )}
 
+      <GuardiansSection session={session} refresh={refresh} />
+
+      <SchedulesSection session={session} snap={snap} refresh={refresh} />
+
+      {session.mode === "owner" && <HeirSection session={session} snap={snap} refresh={refresh} />}
+
       <Row icon={Bot} title="Auto-execute when the wait ends" desc="The keeper calls execute() for you. It can't skip the wait, a veto or a freeze.">
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">{keeper ? "On" : "Off"}</span>
-          <Switch
-            checked={keeper}
-            onCheckedChange={async (v: boolean) => {
-              try {
-                await api(`/keeper/${v ? "optin" : "optout"}`, { account: session.account });
-                setKeeper(v);
-              } catch (e) {
-                toast.error((e as Error).message);
-              }
-            }}
-          />
+          <span className="text-sm text-muted-foreground">Keeper</span>
+          <KeeperSwitch account={session.account} />
         </div>
       </Row>
 
-      <Row icon={Bell} title="Alerts on every device" desc="Every queued transfer, rule change and freeze goes to your guardians and your own other devices.">
-        <div className="rounded-xl bg-black/20 p-3 font-mono text-xs">
-          /watch {session.account}
-        </div>
-        <div className="mt-2 text-[11px] text-muted-foreground">
-          {bot ? (
-            <>Send it to <a className="text-safe" href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">@{bot}</a> on Telegram.</>
-          ) : (
-            "Send it to the Lifeboat Telegram bot (when the backend runs with a bot token)."
-          )}
-        </div>
-      </Row>
+      <AlertsSection session={session} />
+
+      {session.mode === "owner" && <FreezeBotSection session={session} wallet={wallet} />}
 
       {session.mode === "owner" && (
         <Row icon={Siren} tone="danger" title="Duress PIN" desc="Lock the app and enter your duress PIN to see what a robber sees: a real decoy wallet. Meanwhile the real one freezes silently.">
           <div className="text-xs text-muted-foreground">Decoy: {short(wallet.decoy, 6)} · instant-only, small balance</div>
+          <DecoyActivity wallet={wallet} />
         </Row>
       )}
 

@@ -98,16 +98,144 @@ const HEADLINE: Record<Lang, Record<Explanation["recommendation"], string>> = {
   ig: { veto: "Nke a dị ize ndụ. Gbochie ya ma ọ bụrụ na onye nwe akaụntụ ekwenyeghị na ekwentị.", "call-first": "Kpọọ onye nwe akaụntụ tupu ị mee ihe ọ bụla.", "let-it-wait": "Ọ dị ka ịkwụ ụgwọ nkịtị. Hapụ ya ka o chere." },
 };
 
+type L = Exclude<Lang, "en">;
+interface Ctx {
+  f: TransferFacts;
+  pct: number;
+  ratio: number;
+}
+/** Reason texts in the four other languages. Machine-assisted translation, pending native review (see README). */
+const REASON_T: Record<string, Record<L, (c: Ctx) => string>> = {
+  unpriced: {
+    pcm: () => "Dis token no get correct price, so nobody sabi how much e worth.",
+    yo: () => "Owó-ẹyọ yìí kò ní iye tí a fọkàn tán, nítorí náà a kò mọ iye rẹ̀.",
+    ha: () => "Wannan kuɗin dijital ba shi da farashi amintacce, don haka ba a san darajarsa ba.",
+    ig: () => "Ego dijitalụ a enweghị ọnụahịa a pụrụ ịtụkwasị obi, ya mere amaghị ole ọ bara.",
+  },
+  new_recipient: {
+    pcm: () => "Dis account never pay dis person before.",
+    yo: () => "Àpò yìí kò tíì san owó fún ẹni yìí rí.",
+    ha: () => "Wannan asusun bai taɓa biyan wannan mutumin ba a da.",
+    ig: () => "Akaụntụ a akwụbeghị onye a ụgwọ mbụ.",
+  },
+  scam_radar: {
+    pcm: (c) => `Oda Lifeboat guardians don report dis person as scammer (${Math.max(c.f.scamRadarReports ?? 0, 1)} report).`,
+    yo: (c) => `Àwọn olùṣọ́ Lifeboat mìíràn ti fi ẹni yìí hàn gẹ́gẹ́ bí oníjìbìtì (ìfisùn ${Math.max(c.f.scamRadarReports ?? 0, 1)}).`,
+    ha: (c) => `Wasu masu kula da Lifeboat sun ba da rahoton wannan mutumin a matsayin ɗan damfara (rahoto ${Math.max(c.f.scamRadarReports ?? 0, 1)}).`,
+    ig: (c) => `Ndị nche Lifeboat ndị ọzọ akọọla onye a dị ka onye aghụghọ (akụkọ ${Math.max(c.f.scamRadarReports ?? 0, 1)}).`,
+  },
+  scam_radar_weak: {
+    pcm: (c) => `${c.f.scamRadarWeakReports} new or small Lifeboat don report dis person. Dat kain report no too carry weight.`,
+    yo: (c) => `Lifeboat tuntun tàbí kékeré ${c.f.scamRadarWeakReports} ti fi ẹni yìí sùn. Irú ìfisùn bẹ́ẹ̀ kò ní agbára púpọ̀.`,
+    ha: (c) => `Sabbin ko ƙananan Lifeboat ${c.f.scamRadarWeakReports} sun ba da rahoton wannan mutumin. Irin waɗannan rahotanni ba su da nauyi sosai.`,
+    ig: (c) => `Lifeboat ọhụrụ ma ọ bụ ndị nta ${c.f.scamRadarWeakReports} akọọla onye a. Ụdị akụkọ ahụ adịghị arọ nke ukwuu.`,
+  },
+  drains_balance: {
+    pcm: (c) => `E go carry ${c.pct}% of di money wey dey inside.`,
+    yo: (c) => `Yóò gbé ${c.pct}% owó tí ó wà nínú àpò lọ.`,
+    ha: (c) => `Zai fitar da kashi ${c.pct}% na kuɗin da ke cikin asusun.`,
+    ig: (c) => `Ọ ga-ebupụ pasentị ${c.pct} nke ego dị n'akaụntụ.`,
+  },
+  unusual_amount: {
+    pcm: (c) => `E big pass di normal payment ${c.ratio} times.`,
+    yo: (c) => `Ó tóbi ju ìsanwó tó máa ń wáyé lọ ní ìlọ́po ${c.ratio}.`,
+    ha: (c) => `Ya fi biyan kuɗin da aka saba da ninki ${c.ratio}.`,
+    ig: (c) => `O karịrị ịkwụ ụgwọ a na-emebu ugboro ${c.ratio}.`,
+  },
+  first_big_payment: {
+    pcm: () => "Na di first big payment from dis account.",
+    yo: () => "Èyí ni ìsanwó ńlá àkọ́kọ́ láti inú àpò yìí.",
+    ha: () => "Wannan shi ne babban biyan kuɗi na farko daga wannan asusun.",
+    ig: () => "Nke a bụ nnukwu ịkwụ ụgwọ mbụ site n'akaụntụ a.",
+  },
+  late_night: {
+    pcm: () => "Dem queue am for late night.",
+    yo: () => "A ṣe é ní òru.",
+    ha: () => "An sa shi a cikin dare.",
+    ig: () => "E mere ya n'abalị.",
+  },
+  new_device: {
+    pcm: () => "Dem queue am from phone wey di owner never use before.",
+    yo: () => "A ṣe é láti orí ẹ̀rọ tí ẹni tó ni àpò kò lò rí.",
+    ha: () => "An sa shi daga na'urar da mai asusun bai taɓa amfani da ita ba.",
+    ig: () => "E mere ya site na ngwaọrụ onye nwe akaụntụ na-ejibeghị mbụ.",
+  },
+  recent_rule_change: {
+    pcm: () => "Person also try change di account rules for di last 48 hours.",
+    yo: () => "Ẹnìkan tún gbìyànjú láti yí òfin àpò náà padà láàrín wákàtí 48 sẹ́yìn.",
+    ha: () => "Wani kuma ya yi ƙoƙarin canza dokokin asusun a cikin awanni 48 da suka wuce.",
+    ig: () => "Mmadụ nwakwara ịgbanwe iwu akaụntụ ahụ n'ime awa 48 gara aga.",
+  },
+  recent_freeze: {
+    pcm: () => "Dem freeze or unfreeze di account for di last 24 hours.",
+    yo: () => "A dí àpò náà tàbí ṣí i láàrín wákàtí 24 sẹ́yìn.",
+    ha: () => "An daskare ko buɗe asusun a cikin awanni 24 da suka wuce.",
+    ig: () => "E kpochiri ma ọ bụ meghee akaụntụ ahụ n'ime awa 24 gara aga.",
+  },
+};
+
+const FRAME: Record<Lang, { why: (amt: string, to: string) => string; nothing: (amt: string, to: string) => string; appeal: (a: string) => string; rush: string; unpriced: string; note: string }> = {
+  en: {
+    why: (a, t) => `Why: ${a} to ${t}.`,
+    nothing: (a, t) => `${a} to ${t}. Nothing unusual found.`,
+    appeal: (a) => `The recipient's appeal: "${a}"`,
+    rush: "Is someone rushing you? Urgent requests to approve are the most common scam.",
+    unpriced: "an unpriced amount",
+    note: "",
+  },
+  pcm: {
+    why: (a, t) => `Why: ${a} to ${t}.`,
+    nothing: (a, t) => `${a} to ${t}. We no see anything strange.`,
+    appeal: (a) => `Wetin di person wey go receive talk: "${a}"`,
+    rush: "Person dey rush you? To dey press person make e approve quick-quick na di commonest scam.",
+    unpriced: "amount wey no get price",
+    note: "(Machine-assisted translation, pending review.)",
+  },
+  yo: {
+    why: (a, t) => `Ìdí: ${a} sí ${t}.`,
+    nothing: (a, t) => `${a} sí ${t}. A kò rí ohun àjèjì kankan.`,
+    appeal: (a) => `Ẹ̀bẹ̀ ẹni tó máa gbà á: "${a}"`,
+    rush: "Ṣé ẹnìkan ń kán ọ lójú? Kíkán ni lójú láti fọwọ́ sí nǹkan ni jìbìtì tó wọ́pọ̀ jù.",
+    unpriced: "iye tí a kò mọ̀",
+    note: "(Ìtumọ̀ pẹ̀lú ìrànlọ́wọ́ ẹ̀rọ, a ń dúró de àyẹ̀wò.)",
+  },
+  ha: {
+    why: (a, t) => `Dalili: ${a} zuwa ${t}.`,
+    nothing: (a, t) => `${a} zuwa ${t}. Ba a ga wani abu da ba a saba ba.`,
+    appeal: (a) => `Ƙarar wanda za a biya: "${a}"`,
+    rush: "Wani yana gaggauta maka? Matsa wa mutum ya amince da sauri ita ce damfara mafi yawa.",
+    unpriced: "adadin da ba shi da farashi",
+    note: "(Fassara ce da taimakon na'ura, ana jiran bita.)",
+  },
+  ig: {
+    why: (a, t) => `Ihe kpatara ya: ${a} gaa ${t}.`,
+    nothing: (a, t) => `${a} gaa ${t}. Ahụghị ihe ọ bụla dị iche.`,
+    appeal: (a) => `Arịrịọ onye a ga-akwụ ụgwọ: "${a}"`,
+    rush: "Ọ dị onye na-eme ka ị mee ngwa ngwa? Ịmanye mmadụ ikwenye ngwa ngwa bụ aghụghọ a na-ahụkarị.",
+    unpriced: "ego a na-amaghị ọnụahịa ya",
+    note: "(Ntụgharị asụsụ e ji igwe nyere aka, a na-eche nyocha.)",
+  },
+};
+
 export function explainWithRules(f: TransferFacts, lang: Lang = "en"): Explanation {
   const s = score(f);
-  const lines = s.reasons.filter((r) => r.weight > 0).map((r) => `• ${r.text}`);
-  const amount = f.amountUsd == null ? "an unpriced amount" : `$${f.amountUsd.toFixed(2)}`;
+  const fr = FRAME[lang] ?? FRAME.en;
+  const typical = median(f.pastAmountsUsd);
+  const ctx: Ctx = {
+    f,
+    pct: f.amountUsd != null && f.balanceUsd ? Math.round((f.amountUsd / f.balanceUsd) * 100) : 0,
+    ratio: f.amountUsd != null && typical ? Math.round(f.amountUsd / typical) : 0,
+  };
+  const say = (r: Explanation["reasons"][number]) => (lang === "en" ? r.text : (REASON_T[r.code]?.[lang]?.(ctx) ?? r.text));
+  const reasons = s.reasons.map((r) => ({ ...r, text: say(r) }));
+  const lines = reasons.filter((r) => r.weight > 0).map((r) => `• ${r.text}`);
+  const amount = f.amountUsd == null ? fr.unpriced : `$${f.amountUsd.toFixed(2)}`;
   const explanation =
-    (lines.length ? `Why: ${amount} to ${short(f.recipient)}.\n${lines.join("\n")}` : `${amount} to ${short(f.recipient)}. Nothing unusual found.`) +
-    (f.scamRadarAppeal ? `\n\nThe recipient's appeal: "${f.scamRadarAppeal}"` : "") +
-    "\n\nIs someone rushing you? Urgent requests to approve are the most common scam." +
-    (lang === "en" ? "" : "\n(Reasons are in English; the headline is translated. Machine-assisted translation, pending review.)");
-  return { ...s, headline: HEADLINE[lang][s.recommendation], explanation, lang, source: "rules" };
+    (lines.length ? `${fr.why(amount, short(f.recipient))}\n${lines.join("\n")}` : fr.nothing(amount, short(f.recipient))) +
+    (f.scamRadarAppeal ? `\n\n${fr.appeal(f.scamRadarAppeal)}` : "") +
+    `\n\n${fr.rush}` +
+    (fr.note ? `\n${fr.note}` : "");
+  return { ...s, reasons, headline: HEADLINE[lang][s.recommendation], explanation, lang, source: "rules" };
 }
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;

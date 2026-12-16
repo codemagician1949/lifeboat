@@ -55,6 +55,14 @@ group("commands", () => {
     expect(froze).toEqual([ACCT]);
     expect(await a.command("telegram", "42", "/stop")).toContain("Stopped");
   });
+  test("Telegram deep link (/start watch_C…) subscribes, and a bare /freeze uses the one watched account", async () => {
+    const { a, froze } = setup();
+    expect(await a.command("telegram", "7", `/start watch_${ACCT}`)).toContain("Watching");
+    expect(await a.command("telegram", "7", "/freeze")).toContain("Frozen");
+    expect(froze).toEqual([ACCT]);
+    await a.command("telegram", "7", `/watch ${OTHER}`);
+    expect(await a.command("telegram", "7", "/freeze")).toContain("more than one");
+  });
   test("freeze refuses accounts that didn't opt in", async () => {
     const { a, froze } = setup();
     await a.command("whatsapp", "2348000000000", `WATCH ${OTHER}`);

@@ -6,6 +6,15 @@ import Landing from "@/pages/Landing";
 
 const AppRoot = lazy(() => import("@/pages/AppRoot"));
 const Stats = lazy(() => import("@/pages/Stats"));
+const GuardianJoin = lazy(() => import("@/pages/GuardianApp").then((m) => ({ default: m.GuardianJoin })));
+const GuardianHome = lazy(() => import("@/pages/GuardianApp").then((m) => ({ default: m.GuardianHome })));
+
+/** /guardian: the guardian's own device if it holds a guardian key, else the practice wallet's guardian view. */
+function GuardianRoute() {
+  const hasKey = typeof localStorage !== "undefined" && !!localStorage.getItem("lifeboat.guardian.v1");
+  const hasWallet = typeof localStorage !== "undefined" && !!localStorage.getItem("lifeboat.wallet.v1");
+  return hasKey || !hasWallet ? <GuardianHome /> : <AppRoot />;
+}
 
 function Loading() {
   return (
@@ -22,7 +31,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/app/*" element={<AppRoot />} />
-          <Route path="/guardian" element={<AppRoot />} />
+          <Route path="/guardian" element={<GuardianRoute />} />
+          <Route path="/join" element={<GuardianJoin />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="*" element={<Landing />} />
         </Routes>

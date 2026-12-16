@@ -1,0 +1,11 @@
+{
+  "name": "Lifeboat",
+  "short_name": "Lifeboat",
+  "description": "Crypto with an undo button: big transfers wait, a guardian can veto, rescue only goes to your own vault.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1628",
+  "theme_color": "#0b1628",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

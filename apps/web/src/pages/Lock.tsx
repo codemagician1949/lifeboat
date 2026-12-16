@@ -4,6 +4,7 @@ import { Delete } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { client, freezeKey, pinHash, type Wallet } from "@/lib/lifeboat";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * The PIN screen. The everyday PIN opens the real wallet; the duress PIN
@@ -15,6 +16,7 @@ export default function Lock({ wallet, onUnlock }: { wallet: Wallet; onUnlock: (
   const [pin, setPin] = useState("");
   const [bad, setBad] = useState(false);
   const shake = useAnimationControls();
+  const { t } = useI18n();
 
   const press = async (d: string) => {
     if (pin.length >= 4) return;
@@ -40,8 +42,8 @@ export default function Lock({ wallet, onUnlock }: { wallet: Wallet; onUnlock: (
   return (
     <div className="ocean-bg grain flex min-h-screen flex-col items-center justify-center px-6">
       <Logo className="size-14" animate />
-      <div className="mt-6 font-display text-3xl">Welcome back</div>
-      <div className="mt-1 text-sm text-muted-foreground">Enter your PIN</div>
+      <div className="mt-6 font-display text-3xl">{t("lock.welcome")}</div>
+      <div className="mt-1 text-sm text-muted-foreground">{t("lock.enterPin")}</div>
       <motion.div animate={shake} className="mt-8 flex gap-4">
         {[0, 1, 2, 3].map((k) => (
           <motion.span

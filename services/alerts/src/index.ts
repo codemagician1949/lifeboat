@@ -198,11 +198,19 @@ export class Alerts {
 
   /** Handles WATCH / STOP / FREEZE from a chat or phone. Returns the reply. */
   async command(channel: "telegram" | "whatsapp", from: string, text: string): Promise<string> {
-    const [rawCmd, arg] = text.trim().split(/\s+/);
-    const cmd = (rawCmd ?? "").replace(/^\//, "").toLowerCase();
+    const [rawCmd, rawArg] = text.trim().split(/\s+/);
+    const cmd = (rawCmd ?? "").replace(/^\//, "").replace(/@\w+$/, "").toLowerCase();
+    // Telegram deep links arrive as "/start watch_C…".
+    let arg = rawArg?.replace(/^watch_/i, "");
     const table = channel === "telegram" ? "tg_subs" : "wa_subs";
     const col = channel === "telegram" ? "chat" : "phone";
     const key = channel === "telegram" ? Number(from) : from;
+    if (cmd === "freeze" && !arg) {
+      // A bare /freeze works when this chat watches exactly one account.
+      const rows = this.db.query(`SELECT account FROM ${table} WHERE ${col} = ?`).all(key) as { account: string }[];
+      if (rows.length === 1) arg = rows[0]!.account;
+      else if (rows.length > 1) return "You watch more than one account. Send /freeze followed by the account address.";
+    }
     if ((cmd === "watch" || cmd === "start") && arg && ACCOUNT.test(arg)) {
       this.db.query(`INSERT OR IGNORE INTO ${table} (${col}, account) VALUES (?, ?)`).run(key, arg);
       return `Watching ${arg.slice(0, 6)}…: you'll get every queued transfer, rule change, freeze and rescue.`;

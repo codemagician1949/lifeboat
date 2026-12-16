@@ -75,3 +75,21 @@ test("the score never depends on the language", () => {
 test("every explanation carries the pressure warning", () => {
   for (const c of cases) expect(explainWithRules(c.f).explanation).toContain("Is someone rushing you?");
 });
+
+test("rule-mode explanations are fully in the reader's language", () => {
+  // A case that triggers almost every positive reason.
+  const f: TransferFacts = {
+    amountUsd: 900, balanceUsd: 1000, recipient: "GROBBERXXXXXXXXX", knownRecipients: [], pastAmountsUsd: [20, 30, 40],
+    localHour: 23, newDevice: true, hoursSinceAdminProposal: 2, hoursSinceFreeze: 3, scamRadarFlagged: true, scamRadarReports: 2,
+  };
+  const en = explainWithRules(f, "en");
+  for (const lang of ["pcm", "yo", "ha", "ig"] as const) {
+    const x = explainWithRules(f, lang);
+    expect(x.score).toBe(en.score); // translation never changes the score
+    for (const r of x.reasons.filter((r) => r.weight > 0)) {
+      expect(en.reasons.find((e) => e.code === r.code)!.text).not.toBe(r.text); // every reason translated
+    }
+    expect(x.explanation).toContain("(");
+    expect(x.explanation).not.toContain("Is someone rushing you");
+  }
+});

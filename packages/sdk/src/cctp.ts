@@ -15,8 +15,7 @@
  */
 import { StrKey } from "@stellar/stellar-sdk";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import type { Chain } from "./chain.ts";
-import type { Keypair } from "@stellar/stellar-sdk";
+import type { Chain, Source } from "./chain.ts";
 import * as sv from "./scval.ts";
 
 export const STELLAR_DOMAIN = 27;
@@ -221,7 +220,7 @@ export async function waitForAttestation(
 }
 
 /** Mints on Stellar and forwards to the Lifeboat. Callable by anyone (here: a fee sponsor). */
-export function mintAndForward(chain: Chain, submitter: Keypair, m: IrisMessage, forwarder: string = CCTP_TESTNET.stellar.forwarder) {
+export function mintAndForward(chain: Chain, submitter: Source, m: IrisMessage, forwarder: string = CCTP_TESTNET.stellar.forwarder) {
   return chain.invoke(submitter, forwarder, "mint_and_forward", [sv.bytes(unhex(m.message)), sv.bytes(unhex(m.attestation))]);
 }
 

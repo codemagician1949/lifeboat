@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Clock, Copy, ExternalLink, Fingerprint, Loader2, Snowflake, Zap } from "lucide-react";
+import { Check, Clock, Copy, ExternalLink, Fingerprint, Loader2, Radar, Snowflake, Zap } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { client, env, xlmFor, type Session, type Snapshot } from "@/lib/lifeboat";
+import { API, client, env, xlmFor, type Session, type Snapshot } from "@/lib/lifeboat";
 import { explorer, ngn, short, usd, usd7 } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { addLocal } from "@/pages/Wallet";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type Verdict = { kind: "instant" | "wait" | "frozen" | "empty"; label: string; reason: string; delayH?: number };
 
@@ -33,6 +34,7 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const { t } = useI18n();
   const [done, setDone] = useState<{ hash: string; kind: "sent" | "queued"; id?: string } | null>(null);
   const [people, setPeople] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -47,7 +49,20 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
 
   const amt = Number(amount);
   const v = useMemo(() => verdict(amt, snap, session.instantCapUsd), [amt, snap, session.instantCapUsd]);
-  const validTo = /^[GC][A-Z2-7]{55}$/.test(to.trim());
+  const validTo = /^[GC][A-Z2-7]{55}$|^M[A-Z2-7]{68}$/.test(to.trim());
+  const [radar, setRadar] = useState<{ flagged: boolean; reporters: number; score: number; appeal?: string | null } | null>(null);
+  useEffect(() => {
+    setRadar(null);
+    if (!validTo) return;
+    let live = true;
+    fetch(`${API}/radar/${to.trim()}`)
+      .then((r) => r.json())
+      .then((j) => live && setRadar(j))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [to, validTo]);
 
   const submit = async () => {
     if (!snap?.priceUsd) return;
@@ -93,7 +108,7 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
               >
                 {done.kind === "sent" ? <Check className="size-10" /> : <Clock className="size-10" />}
               </motion.div>
-              <div className="mt-6 font-display text-3xl">{done.kind === "sent" ? "Sent" : `Waiting · #${done.id}`}</div>
+              <div className="mt-6 font-display text-3xl">{done.kind === "sent" ? t("send.sent") : `${t("home.waiting")} · #${done.id}`}</div>
               <p className="mt-2 max-w-xs text-sm text-muted-foreground">
                 {done.kind === "sent"
                   ? `${usd(amt)} went to ${short(to)} instantly.`
@@ -103,17 +118,17 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
                 View on explorer <ExternalLink className="size-3.5" />
               </a>
               <Button className="mt-8 h-12 w-full rounded-2xl" onClick={() => onOpenChange(false)}>
-                Done
+                {t("send.done")}
               </Button>
             </motion.div>
           ) : (
             <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-6 pb-8">
               <DrawerHeader className="px-0 text-left">
-                <DrawerTitle className="font-display text-3xl font-normal">Send</DrawerTitle>
-                <DrawerDescription>Lifeboat tells you before you send whether it goes now or waits.</DrawerDescription>
+                <DrawerTitle className="font-display text-3xl font-normal">{t("send.title")}</DrawerTitle>
+                <DrawerDescription>{t("send.desc")}</DrawerDescription>
               </DrawerHeader>
-              <label className="text-xs text-muted-foreground">To (Stellar address)</label>
-              <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="G… or C…" className="mt-1.5 h-12 rounded-xl font-mono text-xs" />
+              <label className="text-xs text-muted-foreground">{t("send.to")}</label>
+              <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="G…, C… or M…" className="mt-1.5 h-12 rounded-xl font-mono text-xs" />
               {chips.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {chips.map(([l, a]) => (
@@ -124,7 +139,25 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
                   <span className="self-center text-[11px] text-muted-foreground">test addresses</span>
                 </div>
               )}
-              <label className="mt-5 block text-xs text-muted-foreground">Amount (USD, paid in XLM)</label>
+              <AnimatePresence>
+                {radar && radar.reporters > 0 && (
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                    <div className={cn("mt-3 flex gap-3 rounded-2xl p-3 text-sm ring-1", radar.flagged ? "bg-danger/10 ring-danger/30" : "bg-wait/10 ring-wait/25")}>
+                      <Radar className={cn("mt-0.5 size-4 shrink-0", radar.flagged ? "text-danger" : "text-wait")} />
+                      <div>
+                        <div className={cn("font-medium", radar.flagged ? "text-danger" : "text-wait")}>
+                          {radar.flagged ? "Reported as a scam by other Lifeboats" : "Reported once, by a little-known account"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {radar.reporters} guardian report{radar.reporters === 1 ? "" : "s"} after a veto. The scam radar is advice only; it never blocks a payment.
+                          {radar.appeal && <span className="mt-1 block">Their reply: “{radar.appeal}”</span>}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <label className="mt-5 block text-xs text-muted-foreground">{t("send.amount")}</label>
               <div className="relative mt-1.5">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display text-3xl text-muted-foreground">$</span>
                 <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0" className="h-16 rounded-xl pl-10 font-display text-4xl tabular" />
@@ -152,7 +185,7 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
                   >
                     {v.kind === "instant" ? <Zap className="mt-0.5 size-5 text-safe" /> : v.kind === "wait" ? <Clock className="mt-0.5 size-5 text-wait" /> : <Snowflake className="mt-0.5 size-5 text-danger" />}
                     <div>
-                      <div className={cn("font-medium", v.kind === "instant" ? "text-safe" : v.kind === "wait" ? "text-wait" : "text-danger")}>{v.label}</div>
+                      <div className={cn("font-medium", v.kind === "instant" ? "text-safe" : v.kind === "wait" ? "text-wait" : "text-danger")}>{v.kind === "instant" ? t("send.instant") : v.kind === "wait" ? t("send.waits", { h: v.delayH ?? 24 }) : t("home.frozen")}</div>
                       <div className="text-sm text-muted-foreground">{v.reason}</div>
                     </div>
                   </motion.div>
@@ -161,7 +194,7 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone }: { open:
 
               <Button className="mt-6 h-13 w-full rounded-2xl py-3.5 text-base" disabled={!validTo || !(amt > 0) || busy || v.kind === "frozen" || !snap?.priceUsd} onClick={submit}>
                 {busy ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Fingerprint data-icon="inline-start" />}
-                {v.kind === "wait" ? `Queue it · waits ${v.delayH}h` : "Send now"}
+                {v.kind === "wait" ? t("send.queue", { h: v.delayH ?? 24 }) : t("send.now")}
               </Button>
               <div className="mt-3 text-center text-[11px] text-muted-foreground">Signed with your {session.mode === "owner" ? "passkey" : "device key"} · fee sponsored</div>
             </motion.div>

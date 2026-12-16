@@ -12,6 +12,7 @@ export interface Config {
   assets: { XLM: string; USDC: string };
   demo: { account: string; decoy: string };
   people?: Record<string, string>;
+  radar: string | null;
   telegramBot: string | null;
 }
 

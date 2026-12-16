@@ -26,12 +26,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand";
 import { SendSheet, ReceiveSheet } from "@/components/send";
+import { AnyChainSheet, CashOutSheet, MONEY_ACTIONS, TopUpSheet } from "@/components/money";
 import Guardian from "./Guardian";
 import Settings from "./Settings";
 import { client, freezeKey, snapshot, usePoll, API, type HistoryEvent, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { countdown, explorer, ngn, short, usd, usd7, xlm } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { ParentHome } from "@/components/parent";
+import { startDrill, useDrill } from "@/components/drill";
+import { GraduationCap, Smartphone, Swords } from "lucide-react";
 
 type Tab = "home" | "activity" | "guardian" | "settings";
 
@@ -52,8 +57,10 @@ export function useHistory(account: string) {
 
 export default function WalletApp({ wallet, session, onLock, onReset }: { wallet: Wallet; session: Session; onLock: () => void; onReset: () => void }) {
   const [tab, setTab] = useState<Tab>("home");
+  const { parent } = useI18n();
   const [send, setSend] = useState(false);
   const [receive, setReceive] = useState(false);
+  const [money, setMoney] = useState<(typeof MONEY_ACTIONS)[number]["k"] | null>(null);
   const snap = usePoll(() => snapshot(session.account), [session.account], 6000);
   const hist = useHistory(session.account);
   const refresh = () => {
@@ -85,26 +92,31 @@ export default function WalletApp({ wallet, session, onLock, onReset }: { wallet
             transition={{ duration: 0.22 }}
             className="flex-1 px-5"
           >
-            {tab === "home" && <HomeTab session={session} snap={snap.data} error={snap.error} hist={hist.data ?? []} onSend={() => setSend(true)} onReceive={() => setReceive(true)} refresh={refresh} wallet={wallet} />}
+            {tab === "home" && parent && <ParentHome session={session} wallet={wallet} snap={snap.data} onSend={() => setSend(true)} onReceive={() => setReceive(true)} refresh={refresh} />}
+            {tab === "home" && !parent && <HomeTab session={session} snap={snap.data} error={snap.error} hist={hist.data ?? []} onSend={() => setSend(true)} onReceive={() => setReceive(true)} onMoney={setMoney} refresh={refresh} wallet={wallet} />}
             {tab === "activity" && <ActivityTab account={session.account} hist={hist.data ?? []} />}
             {tab === "guardian" && <Guardian session={session} snap={snap.data} hist={hist.data ?? []} refresh={refresh} />}
             {tab === "settings" && <Settings session={session} wallet={wallet} snap={snap.data} refresh={refresh} onReset={onReset} />}
           </motion.main>
         </AnimatePresence>
       </div>
-      <BottomNav tab={tab} setTab={setTab} onSend={() => setSend(true)} badge={snap.data?.pending.length ?? 0} />
+      {!(parent && tab === "home") && <BottomNav tab={tab} setTab={setTab} onSend={() => setSend(true)} badge={snap.data?.pending.length ?? 0} />}
       <SendSheet open={send} onOpenChange={setSend} session={session} snap={snap.data} onDone={refresh} />
       <ReceiveSheet open={receive} onOpenChange={setReceive} account={session.account} />
+      <CashOutSheet open={money === "cashout"} onOpenChange={(o) => !o && setMoney(null)} session={session} snap={snap.data} onDone={refresh} />
+      <TopUpSheet open={money === "topup"} onOpenChange={(o) => !o && setMoney(null)} session={session} onDone={refresh} />
+      <AnyChainSheet open={money === "anychain"} onOpenChange={(o) => !o && setMoney(null)} session={session} onDone={refresh} />
     </div>
   );
 }
 
 function BottomNav({ tab, setTab, onSend, badge }: { tab: Tab; setTab: (t: Tab) => void; onSend: () => void; badge: number }) {
+  const { t } = useI18n();
   const items: { k: Tab; icon: typeof Home; l: string }[] = [
-    { k: "home", icon: Home, l: "Home" },
-    { k: "activity", icon: Activity, l: "Activity" },
-    { k: "guardian", icon: ShieldCheck, l: "Guardian" },
-    { k: "settings", icon: SettingsIcon, l: "Rules" },
+    { k: "home", icon: Home, l: t("nav.home") },
+    { k: "activity", icon: Activity, l: t("nav.activity") },
+    { k: "guardian", icon: ShieldCheck, l: t("nav.guardian") },
+    { k: "settings", icon: SettingsIcon, l: t("nav.rules") },
   ];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]">
@@ -154,8 +166,9 @@ function Ring({ value, max, size = 76 }: { value: number; max: number; size?: nu
   );
 }
 
-function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, refresh }: { session: Session; wallet: Wallet; snap?: Snapshot; error?: string; hist: HistoryEvent[]; onSend: () => void; onReceive: () => void; refresh: () => void }) {
+function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMoney, refresh }: { session: Session; wallet: Wallet; snap?: Snapshot; error?: string; hist: HistoryEvent[]; onSend: () => void; onReceive: () => void; onMoney: (k: (typeof MONEY_ACTIONS)[number]["k"]) => void; refresh: () => void }) {
   const [robbed, setRobbed] = useState(false);
+  const { t } = useI18n();
   const frozen = snap?.status.frozen;
   const left = usd7(snap?.status.instant_left) ?? 0;
 
@@ -164,7 +177,7 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, refres
     try {
       const c = await client(session.account);
       const r = session.mode === "owner" ? await c.freezeWithKey(freezeKey(wallet)) : await c.freezeAsOwner(session.owner);
-      toast.success("Account frozen. Your guardian has been alerted.", { action: { label: "View", onClick: () => window.open(explorer(r.hash)) } });
+      toast.success(t("home.robbedDone"), { action: { label: "View", onClick: () => window.open(explorer(r.hash)) } });
       refresh();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -181,8 +194,8 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, refres
             <div className="flex items-start gap-3 rounded-2xl bg-danger/10 p-4 text-sm ring-1 ring-danger/30">
               <Snowflake className="mt-0.5 size-5 shrink-0 text-danger" />
               <div>
-                <div className="font-medium text-danger">Frozen</div>
-                <div className="text-muted-foreground">Nothing can leave except a rescue to your own vault. Unfreezing needs you plus a guardian.</div>
+                <div className="font-medium text-danger">{t("home.frozen")}</div>
+                <div className="text-muted-foreground">{t("home.frozenDesc")}</div>
               </div>
             </div>
           </motion.div>
@@ -192,9 +205,9 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, refres
       <motion.section layout className="glass relative overflow-hidden rounded-[28px] p-6">
         <div className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-[oklch(0.84_0.13_188/0.12)] blur-2xl" />
         <div className="flex items-center gap-2 text-xs text-safe">
-          <ShieldCheck className="size-4" /> Protected by Lifeboat
+          <ShieldCheck className="size-4" /> {t("home.protected")}
         </div>
-        <div className="mt-5 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Balance</div>
+        <div className="mt-5 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{t("home.balance")}</div>
         {snap ? (
           <>
             <motion.div key={String(snap.balance)} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="font-display text-5xl tabular">
@@ -217,30 +230,40 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, refres
             </div>
           </div>
           <div className="text-sm">
-            <div className="font-medium tabular">{usd(left)} instant left today</div>
-            <div className="text-muted-foreground">Over {usd(session.instantCapUsd, 0)} waits 24h and your guardian is told.</div>
+            <div className="font-medium tabular">{t("home.instantLeft", { x: usd(left) })}</div>
+            <div className="text-muted-foreground">{t("home.overWaits", { cap: usd(session.instantCapUsd, 0) })}</div>
           </div>
         </div>
       </motion.section>
 
       <div className="grid grid-cols-3 gap-3">
         {[
-          { icon: ArrowUpRight, l: "Send", onClick: onSend, cls: "text-safe" },
-          { icon: QrCode, l: "Receive", onClick: onReceive, cls: "text-safe" },
-          { icon: robbed ? Loader2 : Siren, l: "I've been robbed", onClick: imRobbed, cls: cn("text-danger", robbed && "animate-spin") },
+          { k: "send", icon: ArrowUpRight, l: t("home.send"), onClick: onSend, cls: "text-safe" },
+          { k: "receive", icon: QrCode, l: t("home.receive"), onClick: onReceive, cls: "text-safe" },
+          { k: "robbed", icon: robbed ? Loader2 : Siren, l: t("home.robbed"), onClick: imRobbed, cls: cn("text-danger", robbed && "animate-spin") },
         ].map((a) => (
-          <motion.button key={a.l} whileTap={{ scale: 0.95 }} onClick={a.onClick} disabled={a.l === "I've been robbed" && (robbed || frozen)} className="glass flex flex-col items-center gap-2 rounded-2xl px-2 py-4 text-xs disabled:opacity-50">
+          <motion.button key={a.k} whileTap={{ scale: 0.95 }} onClick={a.onClick} disabled={a.k === "robbed" && (robbed || frozen)} className="glass flex flex-col items-center gap-2 rounded-2xl px-2 py-4 text-xs disabled:opacity-50">
             <a.icon className={cn("size-6", a.cls)} />
             {a.l}
           </motion.button>
         ))}
       </div>
 
+      <div className="flex gap-2">
+        {MONEY_ACTIONS.map((a) => (
+          <motion.button key={a.k} whileTap={{ scale: 0.95 }} onClick={() => onMoney(a.k)} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.07]">
+            <a.icon className="size-4 text-safe" /> {a.l}
+          </motion.button>
+        ))}
+      </div>
+
       <Pending session={session} snap={snap} refresh={refresh} />
+
+      {session.mode === "owner" && <DrillCard wallet={wallet} />}
 
       <section>
         <div className="mb-2 flex items-center justify-between px-1">
-          <h3 className="text-sm font-medium">Recent</h3>
+          <h3 className="text-sm font-medium">{t("home.recent")}</h3>
         </div>
         <EventList account={session.account} hist={hist} limit={5} />
       </section>
@@ -248,9 +271,31 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, refres
   );
 }
 
+function DrillCard({ wallet }: { wallet: Wallet }) {
+  const d = useDrill();
+  if (d) return null;
+  return (
+    <section className="glass rounded-2xl p-4">
+      <div className="flex items-center gap-2 text-sm font-medium">
+        <GraduationCap className="size-4 text-wait" /> Practice, with fake money
+      </div>
+      <div className="mt-1 text-xs text-muted-foreground">Two-minute drills on testnet. Learn the duress PIN and what your guardian does, before you ever need it.</div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button variant="outline" size="sm" className="rounded-xl" onClick={() => startDrill("robbery", wallet)}>
+          <Swords /> Robbery drill
+        </Button>
+        <Button variant="outline" size="sm" className="rounded-xl" onClick={() => startDrill("theft", wallet)}>
+          <Smartphone /> Phone-theft drill
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function Pending({ session, snap, refresh }: { session: Session; snap?: Snapshot; refresh: () => void }) {
   const [now, setNow] = useState(Date.now() / 1000);
   const [busy, setBusy] = useState<string | null>(null);
+  const { t: tr } = useI18n();
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now() / 1000), 1000);
     return () => clearInterval(t);
@@ -272,7 +317,7 @@ function Pending({ session, snap, refresh }: { session: Session; snap?: Snapshot
   };
   return (
     <section>
-      <h3 className="mb-2 px-1 text-sm font-medium">Waiting</h3>
+      <h3 className="mb-2 px-1 text-sm font-medium">{tr("home.waiting")}</h3>
       <div className="space-y-3">
         {list.map((t) => {
           const total = Number(t.executable_after - t.created_at);
@@ -290,7 +335,7 @@ function Pending({ session, snap, refresh }: { session: Session; snap?: Snapshot
                   </div>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => cancel(t.id)} disabled={busy === String(t.id)}>
-                  {busy === String(t.id) ? <Loader2 className="animate-spin" /> : <X />} Cancel
+                  {busy === String(t.id) ? <Loader2 className="animate-spin" /> : <X />} {tr("home.cancel")}
                 </Button>
               </div>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">

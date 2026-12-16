@@ -5,6 +5,8 @@
  *
  *   onboarding (passkey, vault, factory deploy, decoy, faucet) ->
  *   $2 instant -> $15 queued -> guardian veto with Copilot ->
+ *   Yorùbá + Parent mode -> cash-out via SEP-24 anchor -> drill coach ->
+ *   guardian joins from a second device -> owner proposes them ->
  *   lock -> duress PIN opens the decoy and silently freezes the real wallet
  *
  * Needs: the API running (bun run api) and the web app served
@@ -114,8 +116,78 @@ await page.getByRole("button", { name: /^Veto$/ }).first().click();
 await page.getByText(/Vetoed #/).waitFor({ timeout: 120_000 });
 ok("guardian vetoed with ML-DSA-65 after reading the Copilot");
 
+// Languages + Parent mode.
+await page.getByText("Rules", { exact: true }).last().click();
+await page.getByRole("button", { name: "Yorùbá", exact: true }).click();
+await page.getByText("Lifeboat ń dáàbò bò ó").first().waitFor().catch(() => {});
+const parentRow = page.locator("div.rounded-xl", { hasText: "Ipò òbí" }).last();
+await parentRow.getByRole("switch").click();
+await page.getByText("Ilé", { exact: true }).last().click().catch(() => {});
+await page.getByText("Ràn mí lọ́wọ́").waitFor({ timeout: 20_000 });
+await page.waitForTimeout(800);
+await shot(page, "parent-mode-yoruba");
+ok("Parent mode in Yorùbá: big text, just Send / Receive / Help");
+await page.getByText("Fi gbogbo rẹ̀ hàn").click();
+await page.getByText("Òfin", { exact: true }).last().click();
+await page.getByRole("button", { name: "English", exact: true }).click();
+await page.getByText("Home", { exact: true }).last().click();
+await page.getByText("Protected by Lifeboat").waitFor();
+
+// Cash out through a real SEP-24 anchor (SEP-45 sign-in with the browser passkey).
+await page.getByRole("button", { name: /Cash out/ }).click();
+await page.locator("input[inputmode=decimal]").last().fill("2");
+const popupP = page.waitForEvent("popup");
+await page.getByRole("button", { name: /^Cash out$/ }).last().click();
+const pop = await popupP;
+await pop.locator("#amount").waitFor({ timeout: 90_000 });
+for (const [id, v] of Object.entries({ amount: "2", name: "Adunni", surname: "Test", email: "adunni@example.com", bank: "Test Bank", account: "0123456789" })) {
+  if (await pop.locator(`#${id}`).count()) await pop.fill(`#${id}`, v);
+}
+await pop.getByRole("button", { name: /submit/i }).click();
+await page.getByText("Paid to the anchor").waitFor({ timeout: 180_000 });
+await shot(page, "cash-out");
+ok("cash-out: passkey SEP-45 sign-in, anchor form, instant payment to the anchor's muxed address");
+await page.getByRole("button", { name: "Done" }).click();
+
+// Practice drill coach.
+await page.getByRole("button", { name: /Phone-theft drill/ }).click();
+await page.getByText(/step 1\/3/).waitFor();
+await shot(page, "drill");
+ok("practice drill coach starts (phone-theft drill)");
+await page.getByRole("button", { name: "End drill" }).click();
+
+// Guardian joins from their own device (fresh browser context, passphrase lock).
+const gctx = await browser.newContext({ viewport: { width: 430, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true });
+const gp = await gctx.newPage();
+gp.on("pageerror", (e) => console.error("  guardian page error:", e.message));
+await gp.goto(`${WEB}/join?account=${account}`);
+await gp.getByText("You've been asked to be a guardian").waitFor();
+await gp.getByPlaceholder(/passphrase/i).fill("correct horse battery");
+await gp.getByRole("button", { name: /^Use$/ }).click();
+await gp.getByText("Send this to the owner").waitFor({ timeout: 60_000 });
+const fingerprint = (await gp.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.guardian.v1")!).keyHash)) as string;
+const dl = gp.waitForEvent("download");
+await gp.getByRole("button", { name: /Download backup/ }).click();
+await dl;
+await shot(gp, "guardian-join");
+await gp.getByRole("button", { name: /Open my guardian inbox/ }).click();
+await gp.getByPlaceholder("Passphrase").fill("correct horse battery");
+await gp.getByRole("button", { name: /Unlock/ }).click();
+await gp.getByText("Not active yet").waitFor({ timeout: 60_000 });
+await shot(gp, "guardian-inbox");
+ok(`guardian made an ML-DSA-65 key on their own device (${fingerprint.slice(0, 8)}…), encrypted + backed up`);
+await gctx.close();
+
+await page.getByText("Rules", { exact: true }).last().click();
+await page.getByRole("button", { name: /Invite/ }).click();
+await page.getByPlaceholder(/fingerprint/).fill(fingerprint);
+await page.getByRole("button", { name: /Add \(48h\)/ }).click();
+await page.getByText(/Guardian proposed/).waitFor({ timeout: 120_000 });
+ok("owner proposed the new guardian on-chain (active after 48h, vetoable)");
+await page.getByText("Home", { exact: true }).last().click();
+
 // Duress: lock, enter the duress PIN.
-await page.getByRole("button", { name: "Lock" }).click();
+await page.getByRole("button", { name: "Lock", exact: true }).click();
 await page.getByText("Enter your PIN").waitFor();
 await shot(page, "lock");
 for (const d of "9999") await page.getByRole("button", { name: d, exact: true }).click();
