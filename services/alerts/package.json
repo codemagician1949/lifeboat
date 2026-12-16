@@ -3,5 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "main": "src/index.ts",
-  "dependencies": { "@lifeboat/sdk": "workspace:*", "@stellar/stellar-sdk": "17.5.0" }
+  "dependencies": {
+    "@lifeboat/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "17.5.0",
+    "web-push": "4.0.0"
+  }
 }

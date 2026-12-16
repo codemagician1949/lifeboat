@@ -13,18 +13,27 @@
  *   POST /copilot/explain             risk score + explanation for a queued transfer
  *   POST /copilot/assess              same, for given facts (practice / eval)
  *   POST /keeper/optin /keeper/optout auto-execute matured transfers
+ *   GET  /radar/:address              shared scam-radar score (advisory)
+ *   POST /freezekey/optin|optout      opt-in freeze-only key for /freeze and Copilot auto-freeze
+ *   GET  /push/key  POST /push/subscribe|unsubscribe   Web Push (VAPID)
+ *   GET|POST /whatsapp/webhook        WhatsApp Cloud API inbound (WATCH / STOP / FREEZE)
  *
  * Env: PORT, RELAYER_SECRET (testnet S... key; generated if absent), APP_URL,
- * TELEGRAM_BOT_TOKEN (optional), ANTHROPIC_API_KEY (optional), INDEXER_DB.
+ * TELEGRAM_BOT_TOKEN, WHATSAPP_TOKEN + WHATSAPP_PHONE_ID (+ WHATSAPP_APP_SECRET,
+ * WHATSAPP_VERIFY_TOKEN), VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY (generated and
+ * kept in the DB if absent), ANTHROPIC_API_KEY, COPILOT_AUTOFREEZE_AT (85),
+ * INDEXER_DB. All optional.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Chain, LifeboatClient, TESTNET, scval as sv } from "@lifeboat/sdk";
-import { Relayer, RelayError, type Deployments } from "@lifeboat/relayer";
+import { Chain, LifeboatClient, RadarClient, TESTNET, scval as sv } from "@lifeboat/sdk";
+import { Relayer, RelayError, RateLimiter, type Deployments } from "@lifeboat/relayer";
 import { Indexer } from "@lifeboat/indexer";
 import { Alerts, describe, ALERT_EVENTS } from "@lifeboat/alerts";
 import { Keeper } from "@lifeboat/keeper";
+import { generateVAPIDKeys } from "web-push";
+import { FreezeKeys } from "./freeze-keys.ts";
 import { explain, type Lang, type TransferFacts } from "@lifeboat/copilot";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -38,19 +47,24 @@ const APP_URL = process.env.APP_URL ?? "http://localhost:5173";
 
 const relayer = new Relayer(chain, key, d);
 const indexer = new Indexer(chain);
+indexer.tokens = Object.values(d.assets);
 indexer.track(d.factory, "factory");
 indexer.track(d.account, "account");
 indexer.track(d.decoy, "account");
 indexer.track(d.vault, "vault");
+if (d.radar) indexer.track(d.radar, "radar");
+const radar = d.radar ? new RadarClient(chain, d.radar, key) : null;
+const radarScore = (who: string) => (radar ? radar.score(who).catch(() => null) : Promise.resolve(null));
 relayer.onAccount.add((id) => indexer.track(id, "account"));
 
 const copilotFor = async (account: string, transferId: bigint, lang: Lang = "en", ctx: Partial<TransferFacts> = {}) => {
   const a = new LifeboatClient(chain, account, key);
   const t = await a.getTransfer(transferId);
   if (!t) throw new RelayError(404, "no such transfer");
-  const [status, bal] = await Promise.all([
+  const [status, bal, rs] = await Promise.all([
     a.status(),
     chain.read(key.publicKey(), t.asset, "balance", [sv.addr(account)]).catch(() => 0n) as Promise<bigint>,
+    radarScore(t.to),
   ]);
   const balUsd = (await chain.read(key.publicKey(), d.priceGuard, "usd_value", [sv.addr(t.asset), sv.i128(BigInt(bal))]).catch(() => null)) as bigint | null;
   const hist = indexer.history(account, 500);
@@ -71,18 +85,59 @@ const copilotFor = async (account: string, transferId: bigint, lang: Lang = "en"
     localHour: Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Lagos" }).format(new Date(Number(t.created_at) * 1000))),
     hoursSinceFreeze: freezeAt ? (Date.now() / 1000 - freezeAt) / 3600 : null,
     hoursSinceAdminProposal: hoursSince(lastProposal?.at),
+    scamRadarFlagged: rs?.flagged ?? false,
+    scamRadarReports: rs?.established ?? 0,
+    scamRadarWeakReports: rs && !rs.flagged ? rs.reporters : 0,
+    scamRadarAppeal: rs?.appeal,
     ...ctx,
   };
-  return { transfer: t, facts, ...(await explain(facts, lang)) };
+  return { transfer: t, facts, radar: rs, ...(await explain(facts, lang)) };
 };
 
-const alerts = new Alerts(indexer.db, APP_URL, process.env.TELEGRAM_BOT_TOKEN, async (e) => {
-  if (e.name !== "queued") return undefined;
-  const x = await copilotFor(e.contract, BigInt(e.topics[1] as string));
-  return `Copilot: risk ${x.score}/100. ${x.headline}`;
+const freezeKeys = new FreezeKeys(indexer.db, chain, key);
+const decoyTicks = new RateLimiter(3, 3600_000);
+const AUTOFREEZE_AT = Number(process.env.COPILOT_AUTOFREEZE_AT ?? 85);
+
+/** VAPID keys: from env, else generated once and kept in the database. */
+function vapidKeys() {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  const row = indexer.db.query("SELECT v FROM meta WHERE k = 'vapid'").get() as { v: string } | null;
+  if (row) return JSON.parse(row.v) as { publicKey: string; privateKey: string };
+  const k = generateVAPIDKeys();
+  indexer.db.query("INSERT INTO meta (k, v) VALUES ('vapid', ?)").run(JSON.stringify(k));
+  return k;
+}
+
+const alerts = new Alerts(indexer.db, {
+  appUrl: APP_URL,
+  telegramToken: process.env.TELEGRAM_BOT_TOKEN,
+  whatsapp:
+    process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID
+      ? {
+          token: process.env.WHATSAPP_TOKEN,
+          phoneId: process.env.WHATSAPP_PHONE_ID,
+          appSecret: process.env.WHATSAPP_APP_SECRET,
+          verifyToken: process.env.WHATSAPP_VERIFY_TOKEN,
+          apiBase: process.env.WHATSAPP_API_BASE,
+        }
+      : undefined,
+  vapid: { ...vapidKeys(), subject: process.env.VAPID_SUBJECT ?? "https://github.com/codemagician1949/lifeboat" },
+  freezer: (a) => freezeKeys.freeze(a),
+  canFreeze: (a) => freezeKeys.has(a),
+  extra: async (e) => {
+    if (e.name !== "queued") return undefined;
+    const x = await copilotFor(e.contract, BigInt(e.topics[1] as string));
+    // Opt-in: the Copilot may freeze (never move) when the risk is very high.
+    if (x.score >= AUTOFREEZE_AT && freezeKeys.copilot(e.contract)) {
+      const h = await freezeKeys.freeze(e.contract).catch(() => null);
+      if (h) return `Copilot: risk ${x.score}/100. ${x.headline} The Copilot froze the account (owner opted in).`;
+    }
+    return `Copilot: risk ${x.score}/100. ${x.headline}`;
+  },
 });
 indexer.onEvent((e) => void alerts.onEvent(e));
 const keeper = new Keeper(chain, key, indexer.db, () => indexer.contracts());
+keeper.xlm = d.assets.XLM!;
 
 // ---- HTTP ---------------------------------------------------------------------------------
 
@@ -100,12 +155,20 @@ async function route(req: Request, ip: string): Promise<Response> {
   const url = new URL(req.url);
   const [, head, arg] = url.pathname.split("/");
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  // WhatsApp webhooks need the exact raw body for the signature check.
+  if (head === "whatsapp" && arg === "webhook") {
+    if (req.method === "GET") {
+      const c = alerts.waVerify(url.searchParams);
+      return c ? new Response(c) : new Response("forbidden", { status: 403 });
+    }
+    if (req.method === "POST") return new Response(null, { status: await alerts.waWebhook(await req.text(), req.headers.get("x-hub-signature-256")) });
+  }
   const body = req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, any>) : {};
 
   switch (`${req.method} /${head}`) {
     case "GET /":
     case "GET /health":
-      return json({ ok: true, service: "lifeboat-api", network: "testnet", relayer: key.publicKey(), telegram: alerts.telegram, copilot: process.env.ANTHROPIC_API_KEY ? "claude" : "rules" });
+      return json({ ok: true, service: "lifeboat-api", network: "testnet", relayer: key.publicKey(), telegram: alerts.telegram, whatsapp: alerts.whatsapp, push: Boolean(alerts.push), copilot: process.env.ANTHROPIC_API_KEY ? "claude" : "rules" });
     case "GET /config":
       return json({
         network: "testnet",
@@ -119,6 +182,7 @@ async function route(req: Request, ip: string): Promise<Response> {
         demo: { account: d.account, decoy: d.decoy },
         people: d.people,
         accountWasm: d.wasm.lifeboat_account,
+        radar: d.radar ?? null,
         telegramBot: process.env.TELEGRAM_BOT_NAME ?? null,
       });
     case "GET /relay":
@@ -154,6 +218,30 @@ async function route(req: Request, ip: string): Promise<Response> {
     case "GET /alerts":
       if (!isAccount(arg)) break;
       return json(indexer.history(arg, 100).filter((e) => ALERT_EVENTS.has(e.name)).map((e) => describe(e, APP_URL)));
+    case "POST /freezekey":
+      if (!isAccount(body.account) || typeof body.seed !== "string") return json({ error: "account and seed required" }, 400);
+      if (arg === "optin") return json(await freezeKeys.optIn(body.account, body.seed, Boolean(body.copilot)).catch((e) => ({ error: e.message })));
+      if (arg === "optout") return json(await freezeKeys.optOut(body.account, body.seed).catch((e) => ({ error: e.message })));
+      break;
+    case "GET /freezekey":
+      if (!isAccount(arg)) break;
+      return json(freezeKeys.state(arg));
+    case "GET /push":
+      return json({ publicKey: alerts.push });
+    case "POST /push":
+      if (arg === "subscribe") {
+        if (!isAccount(body.account)) return json({ error: "account required" }, 400);
+        alerts.subscribePush(body.account, body.role === "guardian" ? "guardian" : "owner", body.subscription);
+        return json({ ok: true });
+      }
+      if (arg === "unsubscribe" && typeof body.endpoint === "string") {
+        alerts.unsubscribePush(body.endpoint);
+        return json({ ok: true });
+      }
+      break;
+    case "GET /radar":
+      if (!arg || !/^[GCM][A-Z2-7]{55,}$/.test(arg)) break;
+      return json((await radarScore(arg)) ?? { score: 0, flagged: false, reporters: 0, established: 0 });
     case "GET /stats":
       return json(indexer.stats());
     case "POST /copilot": {
@@ -164,6 +252,29 @@ async function route(req: Request, ip: string): Promise<Response> {
       if (arg === "assess") return json(await explain(body.facts as TransferFacts, body.lang));
       break;
     }
+    case "GET /keeper":
+      if (!isAccount(arg)) break;
+      return json({ autoExecute: keeper.optedIn(arg), decoyActivity: keeper.decoyOptedIn(arg) });
+    case "POST /decoy":
+      if (!isAccount(body.account)) return json({ error: "account required" }, 400);
+      if (arg === "optin") {
+        await keeper.decoyOptIn(body.account, String(body.seed ?? ""));
+        indexer.track(body.account, "account");
+        return json({ ok: true, decoyActivity: true });
+      }
+      if (arg === "optout") {
+        if (!keeper.decoyOptedIn(body.account)) return json({ ok: true, decoyActivity: false });
+        await keeper.decoyOptIn(body.account, String(body.seed ?? "")); // proof of possession
+        keeper.decoyOptOut(body.account);
+        return json({ ok: true, decoyActivity: false });
+      }
+      if (arg === "tick") {
+        // One round now (practice mode); rate-limited like the faucet.
+        if (!keeper.decoyOptedIn(body.account)) return json({ error: "not opted in" }, 400);
+        if (!decoyTicks.allow(body.account)) return json({ error: "rate limit" }, 429);
+        return json({ hashes: await keeper.decoyTick(body.account) });
+      }
+      break;
     case "POST /keeper":
       if (!isAccount(body.account)) return json({ error: "account required" }, 400);
       if (arg === "optin") keeper.optIn(body.account);
@@ -192,4 +303,4 @@ const server = Bun.serve({
     }
   },
 });
-console.log(`lifeboat-api on :${server.port}  relayer ${key.publicKey()}  copilot=${process.env.ANTHROPIC_API_KEY ? "claude" : "rules"}  telegram=${alerts.telegram}`);
+console.log(`lifeboat-api on :${server.port}  relayer ${key.publicKey()}  copilot=${process.env.ANTHROPIC_API_KEY ? "claude" : "rules"}  telegram=${alerts.telegram}  whatsapp=${alerts.whatsapp}  push=on`);

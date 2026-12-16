@@ -59,6 +59,18 @@ export interface PendingTransfer {
 }
 
 /** An owner key that can authorize account calls (via `__check_auth`). */
+export interface Schedule {
+  id: bigint;
+  spec: { asset: string; to: string; amount: bigint; interval: bigint };
+  next_due: bigint;
+}
+
+export interface InheritanceClaim {
+  started_at: bigint;
+  executable_after: bigint;
+  started_by: Uint8Array;
+}
+
 export interface PasskeySigner {
   readonly publicKey: Uint8Array;
   sign(digest: Uint8Array): sv.WebAuthnSigData | Promise<sv.WebAuthnSigData>;
@@ -101,6 +113,12 @@ export class LifeboatClient {
   adminPending = () => this.read<Record<string, unknown>[]>("admin_pending");
   getTransfer = (id: bigint) => this.read<PendingTransfer>("get_transfer", [sv.u64(id)]);
   isContact = (who: string) => this.read<boolean>("is_contact", [sv.addr(who)]);
+  isAllowed = (contract: string, fn: string) => this.read<boolean>("is_allowed", [sv.addr(contract), sv.sym(fn)]);
+  getProposal = (id: bigint) => this.read<Record<string, unknown> | undefined>("get_proposal", [sv.u64(id)]);
+  schedules = () => this.read<Schedule[]>("schedules");
+  inheritance = () => this.read<InheritanceClaim | undefined>("inheritance");
+  /** [instant bucket, contact bucket], USD with 7 decimals. */
+  spent24h = () => this.read<[bigint, bigint]>("spent_24h");
   async nextNonce(keyHashOrPubkey: Uint8Array): Promise<bigint> {
     return BigInt(await this.read<bigint | number>("nonce", [sv.bytes(keyHashOrPubkey)])) + 1n;
   }
@@ -137,12 +155,16 @@ export class LifeboatClient {
   heartbeat = (o: OwnerKeyHandle) => this.owner(o, "heartbeat", []);
   freezeAsOwner = (o: OwnerKeyHandle) => this.owner(o, "freeze", [sv.freezeAuth({ type: "Owner" })]);
   vetoInheritance = (o: OwnerKeyHandle) => this.owner(o, "veto_inheritance", []);
+  cancelSchedule = (o: OwnerKeyHandle, id: bigint) => this.owner(o, "cancel_schedule", [sv.u64(id)]);
+  disallow = (o: OwnerKeyHandle, contract: string, fn: string) => this.owner(o, "disallow", [sv.addr(contract), sv.sym(fn)]);
 
   // ---- anyone ----------------------------------------------------------------
   execute = (id: bigint) => this.chain.invoke(this.submitter, this.id, "execute", [sv.u64(id)]);
   apply = (id: bigint, upgradeApproval?: sv.GuardianSig) =>
     this.chain.invoke(this.submitter, this.id, "apply", [sv.u64(id), sv.opt(upgradeApproval, sv.guardianSig)]);
   payScheduled = (id: bigint) => this.chain.invoke(this.submitter, this.id, "pay_scheduled", [sv.u64(id)]);
+  executeInheritance = (assets: string[]) =>
+    this.chain.invoke(this.submitter, this.id, "execute_inheritance", [sv.vec(assets.map(sv.addr))]);
 
   // ---- guardian (ML-DSA-65) ----------------------------------------------------
   /** Signs `action` with the guardian's next nonce. Offline signers use `actionDigest` directly. */
@@ -165,6 +187,11 @@ export class LifeboatClient {
     this.guardian("veto_proposal", g, { type: "VetoAdmin", id }, (s) => [sv.u64(id), sv.guardianSig(s)]);
   startInheritance = (g: GuardianKey) =>
     this.guardian("start_inheritance", g, { type: "StartInheritance" }, (s) => [sv.guardianSig(s)]);
+  /** A guardian proposes new owner keys after the owner lost every device (7 days, owner can veto). */
+  proposeRecovery = (g: GuardianKey, owners: sv.OwnerKey[]) =>
+    this.guardian("propose_recovery", g, { type: "ProposeRecovery", owners }, (s) => [sv.vec(owners.map(sv.ownerKey)), sv.guardianSig(s)]);
+  /** Applies an upgrade proposal with a guardian's ML-DSA approval. */
+  applyUpgrade = async (g: GuardianKey, id: bigint) => this.apply(id, await this.guardianSign(g, { type: "ApproveUpgrade", id }));
   async approve(gs: GuardianKey[], id: bigint) {
     const sigs = [];
     for (const g of gs) sigs.push(await this.guardianSign(g, { type: "Approve", id }));

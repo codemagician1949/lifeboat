@@ -9,7 +9,7 @@
  * limits_tightened, contact_removed, scheduled_paid, inheritance_started, ...
  */
 import { Database } from "bun:sqlite";
-import { scValToNative, type rpc } from "@stellar/stellar-sdk";
+import { Address, scValToNative, xdr, type rpc } from "@stellar/stellar-sdk";
 import type { Chain } from "@lifeboat/sdk";
 
 export interface EventRow {
@@ -30,6 +30,9 @@ export class Indexer {
   readonly db: Database;
   private listeners = new Set<(e: EventRow) => void>();
   private pendingBackfill = new Set<string>();
+  private transferBackfill = new Set<string>();
+  /** Token contracts (XLM, USDC SACs) whose transfers in/out of Lifeboats are recorded. */
+  tokens: string[] = [];
 
   constructor(readonly chain: Chain, file = process.env.INDEXER_DB ?? "lifeboat-indexer.sqlite") {
     this.db = new Database(file, { create: true });
@@ -115,6 +118,74 @@ export class Indexer {
     return out;
   }
 
+  /**
+   * Plain token transfers to or from Lifeboats (instant sends, incoming
+   * payments, rescues seen from the token side). SAC transfer topics are
+   * [transfer, from, to, asset]; we filter by the account in topic 1 or 2.
+   * Stored under the account as `transfer_in` / `transfer_out`.
+   */
+  private async fetchTransfers(accounts: string[], startLedger: number, endLedger: number) {
+    if (!this.tokens.length || !accounts.length) return [];
+    const out: EventRow[] = [];
+    const T = xdr.ScVal.scvSymbol("transfer").toXDR("base64");
+    const A = (a: string) => new Address(a).toScVal().toXDR("base64");
+    const mine = new Set(accounts);
+    // RPC refuses topic-filtered scans that take too long (~10 s); start with
+    // 5k-ledger windows and halve on refusal.
+    let WINDOW = 5_000;
+    for (let j = 0; j < accounts.length; j += 2) {
+      const pair = accounts.slice(j, j + 2);
+      const filters: rpc.Api.EventFilter[] = [
+        { type: "contract", contractIds: this.tokens.slice(0, 5), topics: pair.flatMap((a) => [[T, A(a), "*", "*"], [T, "*", A(a), "*"]]) },
+      ];
+      for (let w = startLedger; w <= endLedger; ) {
+        const wEnd = Math.min(w + WINDOW, endLedger + 1);
+        let req = { filters, startLedger: w, endLedger: wEnd, limit: 200 } as unknown as rpc.Api.GetEventsRequest;
+        let refused = false;
+        for (let page = 0; page < 50; page++) {
+          let res: rpc.Api.GetEventsResponse;
+          try {
+            res = await this.chain.server.getEvents(req);
+          } catch (e) {
+            if (/processing limit/.test((e as Error).message) && WINDOW > 500) {
+              WINDOW = Math.floor(WINDOW / 2);
+              refused = true;
+              break;
+            }
+            throw e;
+          }
+          for (const e of res.events) {
+            const topics = e.topic.map((t) => scValToNative(t));
+            const [from, to] = [String(topics[1]), String(topics[2])];
+            const raw = scValToNative(e.value) as unknown;
+            const amount = typeof raw === "object" && raw && "amount" in raw ? (raw as { amount: bigint }).amount : raw;
+            for (const [who, name] of [[from, "transfer_out"], [to, "transfer_in"]] as const) {
+              if (!mine.has(who)) continue;
+              const row: EventRow = {
+                id: `${e.id}:${name}`,
+                ledger: e.ledger,
+                at: e.ledgerClosedAt,
+                contract: who,
+                name,
+                topics: [name, from, to],
+                data: { from, to, amount, token: e.contractId?.contractId() ?? "" },
+                tx: e.txHash,
+              };
+              const r = this.db
+                .query("INSERT OR IGNORE INTO events (id, ledger, at, contract, name, topics, data, tx) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+                .run(row.id, row.ledger, row.at, row.contract, row.name, json(row.topics), json(row.data), row.tx);
+              if (r.changes) out.push(row);
+            }
+          }
+          if (res.events.length < 200) break;
+          req = { filters, cursor: res.cursor, endLedger: wEnd, limit: 200 } as unknown as rpc.Api.GetEventsRequest;
+        }
+        if (!refused) w = wEnd;
+      }
+    }
+    return out;
+  }
+
   /** One polling step: new events for everything tracked, plus backfill for newly tracked contracts. */
   async poll(): Promise<EventRow[]> {
     const latest = await this.chain.latestLedger();
@@ -127,6 +198,7 @@ export class Indexer {
     try {
       if (backfill.length) fresh.push(...(await this.fetchRange(backfill, Math.max(oldest, latest - RETENTION_LEDGERS + 100), latest)));
       if (all.length && last < latest) fresh.push(...(await this.fetchRange(all, Math.max(oldest, last + 1), latest)));
+      for (const b of backfill) this.transferBackfill.add(b);
     } catch (e) {
       for (const b of backfill) this.pendingBackfill.add(b);
       throw e;
@@ -137,7 +209,42 @@ export class Indexer {
     return fresh;
   }
 
+  /**
+   * Token transfers run in their own loop: topic-filtered scans are slower,
+   * and must never delay Lifeboat events (alerts depend on those).
+   */
+  async pollTransfers(): Promise<EventRow[]> {
+    const latest = await this.chain.latestLedger();
+    const accts = new Set(this.contracts("account"));
+    const last = Number(this.meta("lastTransferLedger") ?? latest - 1);
+    const backfill = [...this.transferBackfill].filter((a) => accts.has(a));
+    this.transferBackfill.clear();
+    const all = [...accts].filter((a) => !backfill.includes(a));
+    const fresh: EventRow[] = [];
+    try {
+      // New accounts: the last 2 days only (topic scans are slow).
+      if (backfill.length) fresh.push(...(await this.fetchTransfers(backfill, latest - 2 * 17_280, latest)));
+      if (all.length && last < latest) fresh.push(...(await this.fetchTransfers(all, last + 1, latest)));
+    } catch (e) {
+      for (const b of backfill) this.transferBackfill.add(b);
+      throw e;
+    }
+    this.setMeta("lastTransferLedger", String(latest));
+    fresh.sort((a, b) => a.ledger - b.ledger);
+    for (const r of fresh) for (const f of this.listeners) f(r);
+    return fresh;
+  }
+
   run(intervalMs = 6_000) {
+    const transfers = async () => {
+      try {
+        await this.pollTransfers();
+      } catch (e) {
+        console.error("indexer transfers:", (e as Error).message);
+      }
+      setTimeout(transfers, intervalMs);
+    };
+    void transfers();
     const tick = async () => {
       try {
         await this.poll();
@@ -209,6 +316,8 @@ export class Indexer {
       earlyApproved: count("early_approved"),
       frozen: count("frozen"),
       rescued: count("rescued"),
+      scamReports: count("reported"),
+      appeals: count("appealed"),
       adminVetoed: count("admin_vetoed"),
       usdHeldForReview: Math.round(protectedUsd * 100) / 100,
       medianVetoSeconds: median,

@@ -5,10 +5,20 @@
  *      delay, veto and freeze, so the keeper gains no power.
  *   2. TTL: extends the instance TTL of every tracked Lifeboat and vault so
  *      nothing gets archived (contracts also bump themselves on each change).
+ *   3. Decoy activity (opt-in, CLAUDE.md §5.5): an empty history looks fake,
+ *      so the decoy gets small top-ups from a SEPARATE source (a keeper-owned
+ *      testnet key, never the main Lifeboat, so there is no on-chain link
+ *      between the two) and small everyday spends to a pool of payees.
+ *      Trade-off: the owner hands the keeper the decoy's owner key. The decoy
+ *      only ever holds a small balance and its instant cap is $25, so that
+ *      key can't reach the real money.
  */
 import type { Database } from "bun:sqlite";
 import { Contract, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, xdr, rpc } from "@stellar/stellar-sdk";
-import { LifeboatClient, type Chain } from "@lifeboat/sdk";
+import { Ed25519Key, LifeboatClient, scval as sv, type Chain } from "@lifeboat/sdk";
+
+const XLM = 10_000_000n;
+const between = (lo: number, hi: number) => BigInt(Math.floor(lo + Math.random() * (hi - lo)));
 
 const TTL_TARGET = 17_280 * 120; // ~120 days
 const TTL_WHEN_BELOW = 17_280 * 60;
@@ -21,6 +31,79 @@ export class Keeper {
     private readonly tracked: () => string[],
   ) {
     db.exec("CREATE TABLE IF NOT EXISTS keeper_optin (account TEXT PRIMARY KEY, since TEXT)");
+    db.exec("CREATE TABLE IF NOT EXISTS decoy_optin (account TEXT PRIMARY KEY, seed TEXT, last_tick INTEGER)");
+    db.exec("CREATE TABLE IF NOT EXISTS keeper_meta (k TEXT PRIMARY KEY, v TEXT)");
+  }
+
+  /** XLM contract, set by the server. */
+  xlm = "";
+
+  // ---- decoy activity ----------------------------------------------------------
+
+  private kv(k: string, make: () => string) {
+    const row = this.db.query("SELECT v FROM keeper_meta WHERE k = ?").get(k) as { v: string } | null;
+    if (row) return row.v;
+    const v = make();
+    this.db.query("INSERT INTO keeper_meta (k, v) VALUES (?, ?)").run(k, v);
+    return v;
+  }
+  /** The top-up source: its own key, funded by friendbot, unrelated to any Lifeboat. */
+  private async topupSource(): Promise<Keypair> {
+    const kp = Keypair.fromSecret(this.kv("topupSecret", () => Keypair.random().secret()));
+    await this.chain.fund(kp.publicKey()).catch(() => {});
+    return kp;
+  }
+  /** A few plain addresses that look like a shop, a taxi, airtime... */
+  private async payees(): Promise<string[]> {
+    const list = JSON.parse(this.kv("payees", () => JSON.stringify(Array.from({ length: 5 }, () => Keypair.random().publicKey())))) as string[];
+    for (const p of list) await this.chain.fund(p).catch(() => {});
+    return list;
+  }
+
+  async decoyOptIn(account: string, seedHex: string) {
+    if (!/^[0-9a-f]{64}$/i.test(seedHex)) throw new Error("seed must be 32 bytes hex");
+    const k = new Ed25519Key(Buffer.from(seedHex, "hex"));
+    const cfg = (await new LifeboatClient(this.chain, account, this.key).config()) as { owners: Record<string, Uint8Array>[] };
+    const mine = cfg.owners.some((o) => Object.values(o).some((v) => Buffer.from(v as Uint8Array).equals(Buffer.from(k.publicKey))));
+    if (!mine) throw new Error("that key is not this decoy's owner");
+    this.db.query("INSERT INTO decoy_optin (account, seed, last_tick) VALUES (?, ?, 0) ON CONFLICT(account) DO UPDATE SET seed = excluded.seed").run(account, seedHex.toLowerCase());
+  }
+  decoyOptOut(account: string) {
+    this.db.query("DELETE FROM decoy_optin WHERE account = ?").run(account);
+  }
+  decoyOptedIn(account: string) {
+    return Boolean(this.db.query("SELECT 1 FROM decoy_optin WHERE account = ?").get(account));
+  }
+
+  /** One round of everyday activity: a small top-up, then one or two small spends. */
+  async decoyTick(account: string): Promise<string[]> {
+    const row = this.db.query("SELECT seed FROM decoy_optin WHERE account = ?").get(account) as { seed: string } | null;
+    if (!row || !this.xlm) throw new Error("decoy not opted in");
+    const hashes: string[] = [];
+    const src = await this.topupSource();
+    const top = await this.chain.invoke(src, this.xlm, "transfer", [sv.addr(src.publicKey()), sv.addr(account), sv.i128(between(20, 80) * XLM)]);
+    hashes.push(top.hash);
+    const payees = await this.payees();
+    const owner = { index: 0, ed25519: new Ed25519Key(Buffer.from(row.seed, "hex")) };
+    const a = new LifeboatClient(this.chain, account, this.key);
+    for (let i = 0; i < 1 + Math.floor(Math.random() * 2); i++) {
+      const to = payees[Math.floor(Math.random() * payees.length)]!;
+      const r = await a.transfer(owner, this.xlm, to, between(5, 30) * XLM);
+      hashes.push(r.hash);
+    }
+    this.db.query("UPDATE decoy_optin SET last_tick = ? WHERE account = ?").run(Date.now(), account);
+    return hashes;
+  }
+
+  /** Every decoy whose last round was over `everyMs` ago (with jitter) gets one. */
+  async decoyRounds(everyMs: number) {
+    for (const { account, last_tick } of this.db.query("SELECT account, last_tick FROM decoy_optin").all() as { account: string; last_tick: number }[]) {
+      if (Date.now() - last_tick < everyMs * (0.7 + Math.random() * 0.6)) continue;
+      await this.decoyTick(account).then(
+        (h) => console.log(`keeper: decoy ${account.slice(0, 6)} activity ${h.length} tx`),
+        (e) => console.error(`keeper decoy ${account.slice(0, 6)}:`, (e as Error).message),
+      );
+    }
   }
 
   optIn(account: string) {
@@ -84,7 +167,12 @@ export class Keeper {
     }
   }
 
-  run(execEveryMs = 60_000, ttlEveryMs = 6 * 3600_000) {
+  run(execEveryMs = 60_000, ttlEveryMs = 6 * 3600_000, decoyEveryMs = 8 * 3600_000) {
+    const decoy = async () => {
+      await this.decoyRounds(decoyEveryMs).catch(() => {});
+      setTimeout(decoy, 15 * 60_000);
+    };
+    setTimeout(decoy, 60_000);
     const exec = async () => {
       await this.executeReady().catch(() => {});
       setTimeout(exec, execEveryMs);

@@ -26,6 +26,9 @@ export interface Deployments {
   priceGuard: string;
   assets: Record<string, string>;
   wasm: Record<string, string>;
+  /** Earlier Wasm hashes still in use by accounts/vaults deployed before an upgrade. */
+  wasmHistory?: Record<string, string[]>;
+  radar?: string;
 }
 
 export interface RelayRequest {
@@ -35,7 +38,7 @@ export interface RelayRequest {
   auth: string[]; // base64 SorobanAuthorizationEntry
 }
 
-class RateLimiter {
+export class RateLimiter {
   private hits = new Map<string, number[]>();
   constructor(private readonly max: number, private readonly windowMs: number) {}
   allow(key: string): boolean {
@@ -77,8 +80,9 @@ export class Relayer {
     try {
       const e = await this.chain.server.getContractData(contract, xdr.ScVal.scvLedgerKeyContractInstance(), rpc.Durability.Persistent);
       const hash = JSON.stringify(e.val).match(/"executable":\{"wasm":"([0-9a-f]{64})"\}/)?.[1];
-      if (hash === this.d.wasm.lifeboat_account) k = "account";
-      else if (hash === this.d.wasm.lifeboat_vault) k = "vault";
+      const is = (name: string) => hash === this.d.wasm[name] || (this.d.wasmHistory?.[name] ?? []).includes(hash ?? "");
+      if (is("lifeboat_account")) k = "account";
+      else if (is("lifeboat_vault")) k = "vault";
     } catch {
       k = "other";
     }
@@ -91,6 +95,13 @@ export class Relayer {
     if (r.contract === this.d.factory) {
       if (r.fn !== "deploy") throw new RelayError(403, "only factory.deploy is sponsored");
       return this.d.factory;
+    }
+    // Scam-radar reports: the radar checks the veto and the guardian's ML-DSA signature.
+    if (this.d.radar && r.contract === this.d.radar) {
+      if (r.fn !== "report" || !args[0]) throw new RelayError(403, "only radar.report is sponsored");
+      const acct = Address.fromScVal(args[0]).toString();
+      if ((await this.kind(acct)) !== "account") throw new RelayError(403, "not a Lifeboat account");
+      return acct;
     }
     const k = await this.kind(r.contract);
     if (k === "account" || k === "vault") return r.contract;

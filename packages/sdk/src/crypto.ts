@@ -59,6 +59,22 @@ export function actionDigest(
   );
 }
 
+export const RADAR_DOMAIN = new TextEncoder().encode("LIFEBOAT-RADAR-v1");
+
+/** Scam-radar report digest: sha256("LIFEBOAT-RADAR-v1" || network_id || XDR(radar) || XDR(account) || transfer_id_be64 || expiry_be32). */
+export function radarDigest(passphrase: string, radar: string, account: string, transferId: bigint, expiryLedger: number): Uint8Array {
+  return sha256(
+    concat(
+      RADAR_DOMAIN,
+      networkId(passphrase),
+      new Uint8Array(new Address(radar).toScVal().toXDR()),
+      new Uint8Array(new Address(account).toScVal().toXDR()),
+      be64(transferId),
+      be32(expiryLedger),
+    ),
+  );
+}
+
 export const VAULT_DOMAIN = new TextEncoder().encode("LIFEBOAT-VAULT-v1");
 export const DEPLOY_DOMAIN = new TextEncoder().encode("LIFEBOAT-DEPLOY-v1");
 

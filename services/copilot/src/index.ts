@@ -26,8 +26,14 @@ export interface TransferFacts {
   hoursSinceFreeze?: number | null;
   /** Hours since a loosening admin proposal (new contact, guardian, vault...). */
   hoursSinceAdminProposal?: number | null;
-  /** Recipient appears on the shared scam radar. */
+  /** Established reporters on the shared scam radar (legacy: any count > 0 = flagged). */
   scamRadarReports?: number;
+  /** The radar's weighted score reached its flag threshold. */
+  scamRadarFlagged?: boolean;
+  /** Reports from new or small Lifeboats only (little weight). */
+  scamRadarWeakReports?: number;
+  /** The flagged address's own appeal, shown next to the warning. */
+  scamRadarAppeal?: string;
   /** App context: queued from a device the owner hasn't used before. */
   newDevice?: boolean;
   /** The owner tagged it as a regular payment (rent, school fees...). */
@@ -60,7 +66,10 @@ export function score(f: TransferFacts): Pick<Explanation, "score" | "level" | "
 
   if (usd == null) add("unpriced", 25, "The token has no trusted price, so its value is unknown.");
   if (!f.knownRecipients.includes(f.recipient)) add("new_recipient", 20, "This account has never paid this recipient before.");
-  if ((f.scamRadarReports ?? 0) > 0) add("scam_radar", 35, `Other Lifeboat guardians reported this recipient as a scam (${f.scamRadarReports} report(s)).`);
+  if (f.scamRadarFlagged || (f.scamRadarReports ?? 0) > 0)
+    add("scam_radar", 35, `Other Lifeboat guardians reported this recipient as a scam (${Math.max(f.scamRadarReports ?? 0, 1)} established report(s)).`);
+  else if ((f.scamRadarWeakReports ?? 0) > 0)
+    add("scam_radar_weak", 10, `${f.scamRadarWeakReports} new or small Lifeboat(s) reported this recipient. Those reports carry little weight.`);
   if (usd != null && f.balanceUsd != null && f.balanceUsd > 0 && usd / f.balanceUsd >= 0.7)
     add("drains_balance", 25, `It would move ${Math.round((usd / f.balanceUsd) * 100)}% of the balance.`);
   if (usd != null && typical != null && usd >= typical * 5 && usd > 100) add("unusual_amount", 15, `It is ${Math.round(usd / typical)}x the usual payment.`);
@@ -95,6 +104,7 @@ export function explainWithRules(f: TransferFacts, lang: Lang = "en"): Explanati
   const amount = f.amountUsd == null ? "an unpriced amount" : `$${f.amountUsd.toFixed(2)}`;
   const explanation =
     (lines.length ? `Why: ${amount} to ${short(f.recipient)}.\n${lines.join("\n")}` : `${amount} to ${short(f.recipient)}. Nothing unusual found.`) +
+    (f.scamRadarAppeal ? `\n\nThe recipient's appeal: "${f.scamRadarAppeal}"` : "") +
     "\n\nIs someone rushing you? Urgent requests to approve are the most common scam." +
     (lang === "en" ? "" : "\n(Reasons are in English; the headline is translated. Machine-assisted translation, pending review.)");
   return { ...s, headline: HEADLINE[lang][s.recommendation], explanation, lang, source: "rules" };

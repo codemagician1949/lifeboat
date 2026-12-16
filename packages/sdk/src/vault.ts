@@ -27,6 +27,43 @@ export class VaultClient {
     return sha256(new Uint8Array(sv.ownerKey(owner).toXDR()));
   }
 
+  lastActivity = () => this.read<bigint>("last_activity");
+
+  private async ownerOk(owner: PasskeySigner, action: sv.VaultAction, expiry: number) {
+    const n = await this.nextNonce(VaultClient.ownerNonceKey({ passkey: owner.publicKey }));
+    const proof = await owner.sign(vaultDigest(this.chain.passphrase, this.id, action, n, expiry));
+    return sv.ownerApproval({ passkey: proof }, n, expiry);
+  }
+  private async mldsa(k: GuardianKey, action: sv.VaultAction, expiry: number): Promise<sv.GuardianSig> {
+    const nonce = await this.nextNonce(k.keyHash);
+    return { publicKey: k.publicKey, signature: k.signDigest(vaultDigest(this.chain.passphrase, this.id, action, nonce, expiry)), nonce, expiryLedger: expiry };
+  }
+  private expiry = async () => (await this.chain.latestLedger()) + SIG_TTL_LEDGERS;
+
+  /** Commit (or clear) the heir: recovery key + owner passkey. */
+  async setHeir(recovery: GuardianKey, owner: PasskeySigner, heir: string | null) {
+    const a: sv.VaultAction = { type: "SetHeir", heir };
+    const x = await this.expiry();
+    return this.chain.invoke(this.submitter, this.id, "set_heir", [sv.opt(heir, sv.addr), sv.guardianSig(await this.mldsa(recovery, a, x)), await this.ownerOk(owner, a, x)]);
+  }
+  /** Owner proves activity: resets the 180-day clock and voids a claim. */
+  async heartbeat(owner: PasskeySigner) {
+    return this.chain.invoke(this.submitter, this.id, "heartbeat", [await this.ownerOk(owner, { type: "Heartbeat" }, await this.expiry())]);
+  }
+  async startInheritance(guardian: GuardianKey) {
+    return this.chain.invoke(this.submitter, this.id, "start_inheritance", [sv.guardianSig(await this.mldsa(guardian, { type: "StartInheritance" }, await this.expiry()))]);
+  }
+  async vetoInheritance(owner: PasskeySigner) {
+    return this.chain.invoke(this.submitter, this.id, "veto_inheritance", [await this.ownerOk(owner, { type: "VetoInheritance" }, await this.expiry())]);
+  }
+  executeInheritance = (assets: string[]) => this.chain.invoke(this.submitter, this.id, "execute_inheritance", [sv.vec(assets.map(sv.addr))]);
+  /** After 180 days of inactivity: recovery key + one guardian pay the heir at once. */
+  async inheritNow(recovery: GuardianKey, guardian: GuardianKey, assets: string[]) {
+    const a: sv.VaultAction = { type: "InheritNow", assets };
+    const x = await this.expiry();
+    return this.chain.invoke(this.submitter, this.id, "inherit_now", [sv.vec(assets.map(sv.addr)), sv.guardianSig(await this.mldsa(recovery, a, x)), sv.guardianSig(await this.mldsa(guardian, a, x))]);
+  }
+
   /** Withdraw `amount` of `asset` to `to`: recovery key + owner passkey. */
   async withdraw(recovery: GuardianKey, owner: PasskeySigner, asset: string, to: string, amount: bigint) {
     const action: sv.VaultAction = { type: "Withdraw", asset, to, amount };

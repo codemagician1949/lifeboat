@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Chain, GuardianKey, SoftPasskey, LifeboatClient, Relay, deployDigest, scval as sv, DEFAULT_LIMITS, USD } from "../packages/sdk/src/index.ts";
+import { Chain, GuardianKey, SoftPasskey, LifeboatClient, RadarClient, Relay, Ed25519Key, deployDigest, scval as sv, DEFAULT_LIMITS, USD } from "../packages/sdk/src/index.ts";
 
 const API = process.env.API_URL ?? "http://localhost:8787";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -38,10 +38,12 @@ console.log(`Backend e2e against ${API} (relayer ${relay.publicKey().slice(0, 8)
 // A brand-new user: fresh passkey and guardian, nothing funded locally.
 const passkey = new SoftPasskey(randomBytes(32));
 const guardian = new GuardianKey(randomBytes(32));
+const freezeSeed = randomBytes(32);
+const freezeKey = new Ed25519Key(freezeSeed);
 const cfg: sv.Config = {
   owners: [{ passkey: passkey.publicKey }],
   guardians: [guardian.keyHash],
-  freezeKey: null,
+  freezeKey: freezeKey.publicKey,
   vault: d.vault,
   heir: null,
   priceGuard: d.priceGuard,
@@ -110,9 +112,69 @@ const r = await fetch(`${API}/relay`, {
 check(r.status === 403, `relayer should refuse a non-Lifeboat transfer, got ${r.status}`);
 ok("relayer refuses to sponsor a non-Lifeboat call (403)");
 
-await Bun.sleep(8000);
-const stats = await get("/stats");
+let stats = await get("/stats");
+for (let i = 0; i < 20 && stats.vetoed < 1; i++) {
+  await Bun.sleep(3000);
+  stats = await get("/stats");
+}
 check(stats.vetoed >= 1, "stats did not count the veto");
 ok(`stats: ${stats.accounts} accounts, ${stats.queued} queued, ${stats.vetoed} vetoed (testnet)`);
+
+// ---- scam radar ------------------------------------------------------------------
+const config = await get("/config");
+check(config.radar, "API has no scam radar configured");
+const radar = new RadarClient(chain, config.radar, relay);
+const rep = await radar.report(guardian, id, qid);
+ok(`guardian reported the vetoed recipient to the scam radar, ML-DSA-65 (${rep.hash.slice(0, 10)}…)`);
+const rs = await get(`/radar/${d.people.robber}`);
+check(rs.reporters >= 1, "radar shows no reporter");
+ok(`radar: ${rs.reporters} reporter(s), score ${rs.score} bps, flagged=${rs.flagged} (a brand-new account's report weighs ~0: sybil resistance)`);
+let dup = "";
+try {
+  await radar.report(guardian, id, qid);
+} catch (e) {
+  dup = `${(e as Error).message} ${(e as { detail?: string }).detail ?? ""}`;
+}
+check(/Error\(Contract, #6\)|"contract":6\b/.test(dup), `a veto must be reportable once, got: ${dup.slice(0, 120)}`);
+ok("the same veto can't be reported twice (AlreadyReported)");
+const q2 = await acct.queue(owner, d.assets.XLM, d.people.robber, xlmFor(12n * USD));
+const cp2 = await post("/copilot/explain", { account: id, transferId: String(q2.returnValue) });
+check(cp2.reasons.some((x: any) => x.code.startsWith("scam_radar")), "Copilot didn't mention the radar");
+ok(`Copilot now cites the radar: "${cp2.reasons.find((x: any) => x.code.startsWith("scam_radar")).text}"`);
+
+// ---- freeze-only key opt-in (chat /freeze, Copilot auto-freeze) ----------------------
+const wrong = await post("/freezekey/optin", { account: id, seed: randomBytes(32).toString("hex") });
+check(wrong.error, "a key that isn't the account's freeze key must be refused");
+const opt = await post("/freezekey/optin", { account: id, seed: freezeSeed.toString("hex"), copilot: true });
+check(opt.chatFreeze && opt.copilotAutoFreeze, "freeze-key opt-in failed");
+ok("freeze-only key opt-in: a wrong key is refused, the real one accepted");
+
+// ---- web push ----------------------------------------------------------------------
+const pk = await get("/push/key");
+check(typeof pk.publicKey === "string" && pk.publicKey.length > 80, "no VAPID key");
+await post("/push/subscribe", { account: id, role: "guardian", subscription: { endpoint: "https://push.example.invalid/x", keys: { p256dh: "BPx", auth: "ax" } } });
+ok(`web push: VAPID key published, subscription stored`);
+
+// ---- decoy activity ------------------------------------------------------------------
+const decoySeed = randomBytes(32);
+const decoyOwner = new Ed25519Key(decoySeed);
+const dcfg: sv.Config = { ...cfg, owners: [{ ed25519: decoyOwner.publicKey }], freezeKey: null, guardians: [new GuardianKey(randomBytes(32)).keyHash], vault: Keypair.random().publicKey(), limits: { ...DEFAULT_LIMITS, instantCap: 25n * USD, contactCap: 25n * USD } };
+const ddep = await chain.invoke(relay, d.factory, "deploy", [sv.config(dcfg), sv.ownerProof({ ed25519: decoyOwner.sign(deployDigest(chain.passphrase, d.factory, dcfg)) })]);
+const decoy = ddep.returnValue as string;
+await post("/faucet", { account: decoy, amount: 60 });
+const badDecoy = await fetch(`${API}/decoy/optin`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: decoy, seed: randomBytes(32).toString("hex") }) });
+check(badDecoy.status >= 400, "decoy opt-in with a wrong key must fail");
+await post("/decoy/optin", { account: decoy, seed: decoySeed.toString("hex") });
+const tick = await post("/decoy/tick", { account: decoy });
+check(tick.hashes.length >= 2, "decoy round made no transactions");
+ok(`decoy activity: a top-up from an unrelated source + ${tick.hashes.length - 1} small spend(s)`);
+let lived = false;
+for (let i = 0; i < 25 && !lived; i++) {
+  await Bun.sleep(3000);
+  const h = await get(`/history/${decoy}`);
+  lived = h.some((e: any) => e.name === "transfer_in") && h.some((e: any) => e.name === "transfer_out");
+}
+check(lived, "indexer did not record the decoy's transfers");
+ok("indexer shows the decoy's everyday history (transfer_in / transfer_out)");
 
 console.log(`\nPASS: ${n} backend checks`);
