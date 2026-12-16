@@ -10,3 +10,4 @@ export * from "./cctp.ts";
 export * from "./policy.ts";
 export * from "./protect.ts";
 export * from "./qrparts.ts";
+export * from "./recovery.ts";

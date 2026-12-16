@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Bot, Clock, Loader2, RotateCcw, ShieldCheck, Siren, Snowflake, TrendingDown, UserPlus, Vault } from "lucide-react";
+import { OwnerProposals } from "@/components/proposals";
 import { AlertsSection, DecoyActivity, FreezeBotSection, GuardiansSection, HeirSection, KeeperSwitch, SchedulesSection } from "./Protection";
 import { toast } from "sonner";
 import { scval as sv } from "@lifeboat/sdk";
@@ -85,6 +86,8 @@ export default function Settings({ session, wallet, snap, refresh, onReset, pref
         <p className="mt-1 text-sm text-muted-foreground">Tighten instantly, loosen slowly. Anything that weakens your protection waits and your guardian can veto it.</p>
       </div>
 
+      <OwnerProposals session={session} refresh={refresh} />
+
       <Row icon={Languages} title={t("settings.language")} desc={t("settings.mt")}>
         <div className="flex flex-wrap gap-2">
           {LANGS.map((x) => (
@@ -102,7 +105,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, pref
         </div>
       </Row>
 
-      {snap?.status.frozen && session.mode === "owner" && (
+      {snap?.status.frozen && session.mode === "owner" && !wallet.recovered && (
         <Row icon={Snowflake} tone="danger" title="Unfreeze" desc="Needs your passkey plus a guardian signature. Early release stays blocked for 24h afterwards.">
           <Button
             className="w-full"
@@ -146,7 +149,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, pref
         </div>
       </Row>
 
-      {session.mode === "owner" && (
+      {session.mode === "owner" && !!wallet.recoverySeed && (
         <Row icon={Vault} title="Your vault" desc={`Rescues land here, and only here. It opens with your passkey plus your offline recovery key. ${short(session.vault, 6)}`}>
           <div className="flex items-center justify-between rounded-2xl bg-black/20 p-3">
             <div>
@@ -186,9 +189,9 @@ export default function Settings({ session, wallet, snap, refresh, onReset, pref
 
       <AlertsSection session={session} />
 
-      {session.mode === "owner" && <FreezeBotSection session={session} wallet={wallet} />}
+      {session.mode === "owner" && !!wallet.freezeSeed && <FreezeBotSection session={session} wallet={wallet} />}
 
-      {session.mode === "owner" && (
+      {session.mode === "owner" && !!wallet.decoy && (
         <Row icon={Siren} tone="danger" title="Duress PIN" desc="Lock the app and enter your duress PIN to see what a robber sees: a real decoy wallet. Meanwhile the real one freezes silently.">
           <div className="text-xs text-muted-foreground">Decoy: {short(wallet.decoy, 6)} · instant-only, small balance</div>
           <DecoyActivity wallet={wallet} />

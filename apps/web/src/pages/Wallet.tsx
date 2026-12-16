@@ -111,7 +111,13 @@ export default function WalletApp({ wallet, session, onLock, onReset }: { wallet
             {tab === "home" && parent && <ParentHome session={session} wallet={wallet} snap={snap.data} onSend={() => setSend(true)} onReceive={() => setReceive(true)} refresh={refresh} />}
             {tab === "home" && !parent && <HomeTab session={session} snap={snap.data} error={snap.error} hist={hist.data ?? []} onSend={() => setSend(true)} onReceive={() => setReceive(true)} onMoney={setMoney} refresh={refresh} wallet={wallet} />}
             {tab === "activity" && <ActivityTab account={session.account} hist={hist.data ?? []} />}
-            {tab === "guardian" && <Guardian session={session} snap={snap.data} hist={hist.data ?? []} refresh={refresh} />}
+            {tab === "guardian" && !wallet.recovered && <Guardian session={session} snap={snap.data} hist={hist.data ?? []} refresh={refresh} />}
+            {tab === "guardian" && wallet.recovered && (
+              <div className="glass rounded-3xl p-6 text-sm text-muted-foreground">
+                <div className="font-display text-2xl text-foreground">Your guardians</div>
+                <p className="mt-2">This phone took over your Lifeboat through recovery. It is the owner only. Your guardians keep their own keys on their own phones, and they still see every big transfer and rule change.</p>
+              </div>
+            )}
             {tab === "settings" && <Settings session={session} wallet={wallet} snap={snap.data} refresh={refresh} onReset={onReset} prefillContact={prefillContact} />}
           </motion.main>
         </AnimatePresence>
@@ -192,7 +198,7 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
     setRobbed(true);
     try {
       const c = await client(session.account);
-      const r = session.mode === "owner" ? await c.freezeWithKey(freezeKey(wallet)) : await c.freezeAsOwner(session.owner);
+      const r = session.mode === "owner" && wallet.freezeSeed ? await c.freezeWithKey(freezeKey(wallet)) : await c.freezeAsOwner(session.owner);
       toast.success(t("home.robbedDone"), { action: { label: "View", onClick: () => window.open(explorer(r.hash)) } });
       refresh();
     } catch (e) {

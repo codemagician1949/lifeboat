@@ -5,14 +5,14 @@
     "USDC": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
   },
   "txs": {
-    "deployPriceGuard": "https://stellar.expert/explorer/testnet/tx/b5c4790fb1ce57f1d1b452b7548292aec2653508b69d8d31bf97e72a002eda9f",
-    "deployVault": "https://stellar.expert/explorer/testnet/tx/d6bd1b5eb7d8edc334e1f6d54c336bdfc4d4d3540d6e2fb7ccae410b60563598",
-    "deployFactory": "https://stellar.expert/explorer/testnet/tx/61b105a0704541459a5cdb2d3fc26e746aa5a7c07a1ab5884919bda7d4d2f3fa",
-    "deployAccount": "https://stellar.expert/explorer/testnet/tx/2c74c1612258499b86867b3fcb7d43944673c4478676bd557c89ceebbb4be5df",
-    "fundAccount": "https://stellar.expert/explorer/testnet/tx/62122cd6722d2176e595686a17accf1c874192e4c873bbd0fed81b468f41229e",
-    "deployDecoy": "https://stellar.expert/explorer/testnet/tx/6ca4842c240736948bb748615c8b1eaaea2c8644d3b0f440dce067d3abdd4807",
-    "fundDecoy": "https://stellar.expert/explorer/testnet/tx/207bfb6668899c888d14e1a5f732406e0f0ec4a17837c823905d60724f267634",
-    "deployRadar": "https://stellar.expert/explorer/testnet/tx/b8fa68862b22492a2d18c27a7eca81145a15e9dcf4e06cc78ced4088ae099a49"
+    "deployPriceGuard": "https://stellar.expert/explorer/testnet/tx/220c5e3422edd517c87596b01e632b2994f76fea059810d0d4c8e40ab6282e0e",
+    "deployVault": "https://stellar.expert/explorer/testnet/tx/b3084d35f3724d7b7ea82718065e41b861a2c2c8782cce45be691660846a31de",
+    "deployFactory": "https://stellar.expert/explorer/testnet/tx/43843358c902cf40b47f54e44c01ea777bb453805b966ce30cc1357f2c98d148",
+    "deployAccount": "https://stellar.expert/explorer/testnet/tx/888d3dd0330f504510b7cce274b0d067a776c80e1f5424a1837f1a1e30af92a6",
+    "fundAccount": "https://stellar.expert/explorer/testnet/tx/795a64d333ad399c229fced9ebb3c161bb7a14dd0c815ab582c3bdd198ac0eb6",
+    "deployDecoy": "https://stellar.expert/explorer/testnet/tx/a59446986f4262b785df61135b848ced60384dcfa33e6f0f58ed67d1c65d83a4",
+    "fundDecoy": "https://stellar.expert/explorer/testnet/tx/af488fbe88c47e05737c5ed2903920c80422693d7e9a21f5f19d04dc671309b2",
+    "deployRadar": "https://stellar.expert/explorer/testnet/tx/65db96dd5820f92b5d472c6043850a9ed72cf8f3d119f5ebb27ec6cb08ac7697"
   },
   "deployer": "GA6MAXWHCGOBXPTYNRGCBJVHNBEAYATL6MDP2UQZX6CWKVJP6Y5SGLDN",
   "people": {
@@ -23,26 +23,58 @@
     "decoyVault": "GBQJHS2KKZYWLSAWXKBHFD5OW6M3N2YHDDCMAYHUMSVUMU4E53FBQJ7H"
   },
   "wasm": {
-    "price_guard": "a1023e2edffea54dab61fe8ef65784ad04db6a8da043af4b0e95d1a6a2ae1762",
-    "lifeboat_vault": "84c13c4715ba3748eda851ecea238ec35a767c4de82f98a0617a97597af8e5dc",
-    "lifeboat_factory": "4db0bc72d940551078420df97eff9b44f2dc4f8392bdfe2b6bb47dfe2d87a4e1",
-    "lifeboat_account": "ff1095fcb1c39612d481e728d3f2aacc7bb2d9723cd22b042c3b6ff796cf3b52",
-    "scam_radar": "040a84e46ddbec6770310069c1dc556475081ac1f2bddba32fca24db0b1918b1"
+    "price_guard": "9378c433f7a526ee6140a851b5c76f9b819bceb9593f3616605222331c3a30ca",
+    "lifeboat_vault": "f109e7d235f7de6c24f3a31b400841e92e54ee8b888136181fe805430abfd81a",
+    "lifeboat_factory": "af9107c5f1a6027d1eabe70576dc757f1ad68a642bb3cd4605527d471ffa1264",
+    "lifeboat_account": "8ad7aa8e4c7cfb9408ee86b4e56c3b13545c7756eee7f8e63557132d22d404e0",
+    "scam_radar": "863746c7d04294fc8807d345a38674ef72970d6f86f5f12821bbf71ae7a8b0b9"
   },
-  "priceGuard": "CA7PYEED35GT37U377O4JL4CV7G3UER5FV3T6UOXMGWY5MH3TVODWYE3",
-  "vault": "CDKHTSYVDRAC5LOKOJCUUUB37VVKNZ2YDXLAJBYTKE2EQXGUTE4DUJS5",
-  "updatedAt": "2026-12-16T06:51:15.320Z",
+  "updatedAt": "2026-12-16T11:59:35.463Z",
   "wasmHistory": {
     "lifeboat_account": [
       "3cf25aa23f16ea805247cdee069724509ad5eb881ff2314691661fe44bc9c6ce",
-      "c736ca0c21b35ca5d5da2d7cd7515edb64fa07fcb8f21df29cc11ebea7ff1301"
+      "c736ca0c21b35ca5d5da2d7cd7515edb64fa07fcb8f21df29cc11ebea7ff1301",
+      "ff1095fcb1c39612d481e728d3f2aacc7bb2d9723cd22b042c3b6ff796cf3b52"
     ],
     "lifeboat_factory": [
-      "bd3c22d2a5a8bbc331e91d5d4deceb249ef38dd271e2b77ad1204e4da9f16b3c"
+      "bd3c22d2a5a8bbc331e91d5d4deceb249ef38dd271e2b77ad1204e4da9f16b3c",
+      "4db0bc72d940551078420df97eff9b44f2dc4f8392bdfe2b6bb47dfe2d87a4e1"
+    ],
+    "price_guard": [
+      "a1023e2edffea54dab61fe8ef65784ad04db6a8da043af4b0e95d1a6a2ae1762"
+    ],
+    "lifeboat_vault": [
+      "84c13c4715ba3748eda851ecea238ec35a767c4de82f98a0617a97597af8e5dc"
+    ],
+    "scam_radar": [
+      "040a84e46ddbec6770310069c1dc556475081ac1f2bddba32fca24db0b1918b1"
     ]
   },
-  "factory": "CB2NWVZY3ZFNIBLBCEKGHA3SQIGITNDXKIQE5RZU2IPPRZRX7DAMAJT6",
-  "radar": "CAEPBDW43K5WIGBN5AN6WLROKXTSYQA5P6WKM5PTJQKS3QMMIA37SGJ4",
-  "account": "CBR3O3IEFWAPH3E6BSC327LULL5K2NAEZTJ7CONUEXEL2DGKMRCLWI3X",
-  "decoy": "CDG67ECNHMUOQWZP3FILV2EGZIWCU3LFHGSRNVUQB446U4JIGSECBBLR"
+  "priceGuard": "CCG6EUIQB6C5V3RSHNPVQRT4OMWT27WGKW7N2ZP7ZNZ2OUIEPDHDIDC5",
+  "vault": "CB2VFJLTXFNUAP7ORGIQQXXJD5KZKJUNZUOQ437XYD4BF2R2U54LAKQM",
+  "factory": "CD5YHQOEZHUYJJLAZAFAKDKNRUMW3POJEKBTGTLDKLMMH2COH4I2KD7Q",
+  "radar": "CBHFW7CVPFY3OJUZG2CJTMH5SHTW3O7US4G54J5JEZKHCLSMNGDG2J4S",
+  "account": "CBUOWJQWGKAS53X6U277PXKZURDYYK6T7ILRAUP7OLPQRJYX2VGCAW2Q",
+  "decoy": "CB4ACTY5ZCOEQUMNE6JWJYRJCJMTZVAVOI2C3OGERO36TEUWMNGHMYUX",
+  "release": {
+    "tag": "v0.1.0",
+    "url": "https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0",
+    "note": "every contract above was deployed from these attested release files (WASM_DIR); on-chain Wasm hashes = SHA256SUMS"
+  },
+  "registry": {
+    "contract": "CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S",
+    "namespace": "unverified/ (the verified namespace needs the registry manager's signature)",
+    "wasm": {
+      "unverified/lifeboat-account@0.1.0": "https://stellar.expert/explorer/testnet/tx/f137cedefb52718fb0b474e417cde0784e16a6ff600ecfee7aff831355fa94b3",
+      "unverified/lifeboat-vault@0.1.0": "https://stellar.expert/explorer/testnet/tx/0eb855e2c0afbd91319e68fe822e1b7c78e17292e5fb6ea653941f1e34d410d2",
+      "unverified/lifeboat-factory@0.1.0": "https://stellar.expert/explorer/testnet/tx/6ad14129167223d292f040733835c4f34df639e5e1bf6296da9c1e28ed1e84ad",
+      "unverified/lifeboat-price-guard@0.1.0": "https://stellar.expert/explorer/testnet/tx/0cd55a4905565b39b188641268ba30c2838a3ea815d150791e997fdd90d138bc",
+      "unverified/lifeboat-scam-radar@0.1.0": "https://stellar.expert/explorer/testnet/tx/3a0649f2e6beede8dfa07aa2f2208b20b9f814fbe13310309572c3f48313c941"
+    },
+    "contracts": {
+      "unverified/lifeboat-factory": "https://stellar.expert/explorer/testnet/tx/8a18457ed352c0e5f2ab544468a2376d2b2c37dd59e5fc7dd6180688e8bad3ea",
+      "unverified/lifeboat-price-guard": "https://stellar.expert/explorer/testnet/tx/b235cd815c478fe6735f5cb3273de427b48c76c4bebbbe0c127b0dbd33cf2e3d",
+      "unverified/lifeboat-scam-radar": "https://stellar.expert/explorer/testnet/tx/ae716f6888d3412e792e29967d753d2223846cb0d10f730551a743570507080c"
+    }
+  }
 }

@@ -7,6 +7,7 @@
  *   $2 instant -> $15 queued -> guardian veto with Copilot ->
  *   Yorùbá + Parent mode -> cash-out via SEP-24 anchor -> drill coach ->
  *   guardian joins from a second device -> owner proposes them ->
+ *   lost phone: new device + guardian-signed recovery -> owner cancels it ->
  *   lock -> duress PIN opens the decoy and silently freezes the real wallet
  *
  * Needs: the API running (bun run api) and the web app served
@@ -25,6 +26,22 @@ mkdirSync(SHOTS, { recursive: true });
 let n = 0;
 const ok = (m: string) => console.log(`  ✔ ${++n}. ${m}`);
 const shot = (p: Page, name: string) => p.screenshot({ path: `${SHOTS}${name}.png` });
+/** Bottom-nav click that survives drawers still animating closed. */
+async function navTo(p: Page, label: string) {
+  for (let i = 0; ; i++) {
+    try {
+      await p.locator("nav button, nav a").filter({ hasText: new RegExp(`^\\s*${label}\\s*\\d*$`) }).first().click({ timeout: 10_000 });
+      return;
+    } catch (e) {
+      if (i >= 3) {
+        await p.screenshot({ path: "docs/screenshots/_failure.png" }).catch(() => {});
+        throw e;
+      }
+      await p.keyboard.press("Escape").catch(() => {});
+      await p.waitForTimeout(1000);
+    }
+  }
+}
 
 const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 900 }, deviceScaleFactor: 2 });
@@ -123,10 +140,7 @@ ok("$15 queued: waits 24h");
 await page.getByRole("button", { name: "Done" }).click();
 
 // Guardian veto with the Copilot.
-await page.locator("nav").getByText("Guardian", { exact: true }).first().click({ timeout: 20_000 }).catch(async (e) => {
-  await page.screenshot({ path: "docs/screenshots/_failure.png" });
-  throw e;
-});
+await navTo(page, "Guardian");
 await page.getByText(/Guardian Copilot/).waitFor({ timeout: 60_000 });
 await page.waitForTimeout(1200);
 await shot(page, "guardian-copilot");
@@ -138,7 +152,7 @@ await page.getByText(/Vetoed #/).waitFor({ timeout: 120_000 });
 ok("guardian vetoed with ML-DSA-65 after reading the Copilot");
 
 // Languages + Parent mode.
-await page.locator("nav").getByText("Rules", { exact: true }).first().click();
+await navTo(page, "Rules");
 await page.getByRole("button", { name: "Yorùbá", exact: true }).click();
 await page.getByText("Lifeboat ń dáàbò bò ó").first().waitFor().catch(() => {});
 const parentRow = page.locator("div.rounded-xl", { hasText: "Ipò òbí" }).last();
@@ -149,9 +163,9 @@ await page.waitForTimeout(800);
 await shot(page, "parent-mode-yoruba");
 ok("Parent mode in Yorùbá: big text, just Send / Receive / Help");
 await page.getByText("Fi gbogbo rẹ̀ hàn").click();
-await page.locator("nav").getByText("Òfin", { exact: true }).first().click();
+await navTo(page, "Òfin");
 await page.getByRole("button", { name: "English", exact: true }).click();
-await page.locator("nav").getByText("Home", { exact: true }).first().click();
+await navTo(page, "Home");
 await page.getByText("Protected by Lifeboat").waitFor();
 
 // Cash out through a real SEP-24 anchor (SEP-45 sign-in with the browser passkey).
@@ -199,13 +213,48 @@ await shot(gp, "guardian-inbox");
 ok(`guardian made an ML-DSA-65 key on their own device (${fingerprint.slice(0, 8)}…), encrypted + backed up`);
 await gctx.close();
 
-await page.locator("nav").getByText("Rules", { exact: true }).first().click();
+await navTo(page, "Rules");
 await page.getByRole("button", { name: /Invite/ }).click();
 await page.getByPlaceholder(/fingerprint/).fill(fingerprint);
 await page.getByRole("button", { name: /Add \(48h\)/ }).click();
 await page.getByText(/Guardian proposed/).waitFor({ timeout: 120_000 });
 ok("owner proposed the new guardian on-chain (active after 48h, vetoable)");
-await page.locator("nav").getByText("Home", { exact: true }).first().click();
+await navTo(page, "Home");
+
+// Lost phone: a NEW device asks a guardian to hand the Lifeboat over.
+const rctx = await browser.newContext({ viewport: { width: 430, height: 900 }, deviceScaleFactor: 2 });
+const rp = await rctx.newPage();
+rp.on("pageerror", (e) => console.error("  new-phone page error:", e.message));
+const rcdp = await rctx.newCDPSession(rp);
+await rcdp.send("WebAuthn.enable");
+await rcdp.send("WebAuthn.addVirtualAuthenticator", {
+  options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+});
+await rp.goto(`${WEB}/app`);
+await rp.getByText("Lost your phone? Recover your Lifeboat").click();
+await rp.getByPlaceholder("C…").fill(account);
+await rp.getByRole("button", { name: /Make a new passkey/ }).click();
+const recovery = (await rp.getByTestId("recovery-code").innerText({ timeout: 60_000 })).trim();
+if (!recovery.startsWith(`lifeboat-recover:${account}:p04`)) throw new Error(`unexpected recovery code ${recovery.slice(0, 40)}`);
+await shot(rp, "recover-code");
+ok("new phone: made a new passkey and a recovery code (public key only)");
+
+await navTo(page, "Guardian");
+await page.getByPlaceholder("lifeboat-recover:C…").fill(recovery);
+await page.getByRole("button", { name: /Sign recovery with my guardian key/ }).click();
+await page.getByText(/Recovery proposed/).waitFor({ timeout: 120_000 });
+await rp.getByText(/signed by your guardian/).waitFor({ timeout: 90_000 });
+await shot(rp, "recover-waiting");
+ok("guardian signed the recovery (ML-DSA-65); the new phone shows the 7-day countdown");
+
+await navTo(page, "Rules");
+await page.getByText("A guardian started a recovery of this account").waitFor({ timeout: 60_000 });
+await shot(page, "recovery-banner");
+await page.getByTestId("owner-proposals").locator("div.rounded-2xl", { hasText: "Recovery: new owner keys" }).getByRole("button", { name: /Cancel/ }).click();
+await page.getByText(/cancelled/).waitFor({ timeout: 120_000 });
+ok("old phone: red 'recovery started' banner → owner cancels it (guardians can't)");
+await rctx.close();
+await navTo(page, "Home");
 
 // Duress: lock, enter the duress PIN.
 await page.getByRole("button", { name: "Lock", exact: true }).click();

@@ -22,7 +22,7 @@ export function ParentHome({ session, wallet, snap, onSend, onReceive, refresh }
     setBusy(true);
     try {
       const c = await client(session.account);
-      if (!frozen) await (session.mode === "owner" ? c.freezeWithKey(freezeKey(wallet)) : c.freezeAsOwner(session.owner));
+      if (!frozen) await (session.mode === "owner" && wallet.freezeSeed ? c.freezeWithKey(freezeKey(wallet)) : c.freezeAsOwner(session.owner));
       toast.success(t("parent.helpDone"), { duration: 8000 });
       refresh();
     } catch (e) {

@@ -7,6 +7,8 @@
  *   lifeboat status <account>                      frozen? spent today? open transfers?
  *   lifeboat pending <account>                     queued transfers with countdowns
  *   lifeboat veto|freeze|rescue|approve ...        sign online and submit
+ *   lifeboat recover <keyfile> <recovery-code>     guardian: propose the owner's NEW keys (from their new
+ *                                                  phone's recovery code); waits 7 days, only the owner can cancel
  *   lifeboat request <account> <action> [arg]      build an unsigned request (QR + text) for an air-gapped signer
  *   lifeboat sign <keyfile> <request> [--qr | --png <dir> | --parts]
  *                                                  OFFLINE: sign a request; print the response as text,
@@ -33,6 +35,9 @@ import {
   qrParts,
   isQrPart,
   joinQrParts,
+  parseRecoveryCode,
+  parseOwnerKeyText,
+  ownerKeyText,
   TESTNET,
   actionDigest,
   contractErrorName,
@@ -85,7 +90,7 @@ interface SignRequest {
   v: 1;
   passphrase: string;
   account: string;
-  action: { type: string; id?: string; assets?: string[] };
+  action: { type: string; id?: string; assets?: string[]; owners?: string[] };
   nonce: string;
   expiry: number;
 }
@@ -104,6 +109,8 @@ function parseAction(type: string, arg?: string): sv.GuardianAction {
       return { type: "Rescue", assets: (arg ?? die("rescue needs asset ids, comma-separated")).split(",") };
     case "start-inheritance":
       return { type: "StartInheritance" };
+    case "recover":
+      return { type: "ProposeRecovery", owners: parseRecoveryCode(arg ?? die("recover needs the owner's recovery code")).owners };
     default:
       return die(`unknown action ${type}`);
   }
@@ -113,9 +120,16 @@ const toWire = (a: sv.GuardianAction): SignRequest["action"] => ({
   type: a.type,
   ...("id" in a ? { id: a.id.toString() } : {}),
   ...("assets" in a ? { assets: a.assets } : {}),
+  ...("owners" in a ? { owners: a.owners.map(ownerKeyText) } : {}),
 });
 const fromWire = (a: SignRequest["action"]): sv.GuardianAction =>
-  (a.id != null ? { type: a.type, id: BigInt(a.id) } : a.assets ? { type: a.type, assets: a.assets } : { type: a.type }) as sv.GuardianAction;
+  (a.id != null
+    ? { type: a.type, id: BigInt(a.id) }
+    : a.assets
+      ? { type: a.type, assets: a.assets }
+      : a.owners
+        ? { type: a.type, owners: a.owners.map(parseOwnerKeyText) }
+        : { type: a.type }) as sv.GuardianAction;
 
 const enc = (o: unknown) => "lifeboat:" + Buffer.from(JSON.stringify(o)).toString("base64url");
 const dec = <T>(s: string): T => {
@@ -135,7 +149,8 @@ function describe(r: SignRequest): string {
     a.type === "Approve" ? `RELEASE queued transfer #${a.id} early` :
     a.type === "VetoAdmin" ? `VETO admin proposal #${a.id}` :
     a.type === "Rescue" ? `RESCUE ${a.assets?.length} asset(s) to the account's committed vault` :
-    a.type === "Freeze" ? "FREEZE the account" : a.type;
+    a.type === "Freeze" ? "FREEZE the account" :
+    a.type === "ProposeRecovery" ? `RECOVER: make these the owner keys after a 7-day wait (only the owner can cancel):\n    ${a.owners?.join("\n    ")}\n  Only sign if the owner gave you this code in person or on a call you trust.` : a.type;
   return `${what}\n  account ${r.account}\n  network ${r.passphrase}\n  nonce ${r.nonce}, valid until ledger ${r.expiry}`;
 }
 
@@ -194,15 +209,28 @@ async function main() {
       out(`✔ ${action.type} submitted: https://stellar.expert/explorer/testnet/tx/${r.hash}`);
       return;
     }
+    case "recover": {
+      const [keyfile, code] = args;
+      if (!keyfile || !code) die("usage: lifeboat recover <keyfile> <recovery-code>");
+      const r = parseRecoveryCode(code!);
+      const c = chain();
+      const a = new LifeboatClient(c, r.account, await submitter(c));
+      const g = new GuardianKey(readSeed(keyfile!));
+      const tx = await a.proposeRecovery(g, r.owners);
+      out(`✔ recovery proposed (#${tx.returnValue}): new owner key(s) apply in 7 days unless the owner cancels`);
+      out(`  https://stellar.expert/explorer/testnet/tx/${tx.hash}`);
+      return;
+    }
     case "request": {
       const [account, type, arg] = args;
-      if (!account || !type) die("usage: lifeboat request <account> <veto|approve|freeze|rescue|veto-proposal> [id|assets] --guardian <keyhash>");
+      if (!account || !type) die("usage: lifeboat request <account> <veto|approve|freeze|rescue|veto-proposal|recover> [id|assets|recovery-code] --guardian <keyhash>");
       const gi = args.indexOf("--guardian");
       const keyHash = gi >= 0 ? args[gi + 1] : undefined;
       if (!keyHash) die("--guardian <keyhash> is needed to pick the next nonce (lifeboat whoami on the offline machine)");
       const c = chain();
       const a = new LifeboatClient(c, account!, await submitter(c));
       const action = parseAction(type!, arg);
+      if (type === "recover" && parseRecoveryCode(arg!).account !== account) die("that recovery code is for a different account");
       const req: SignRequest = {
         v: 1,
         passphrase: c.passphrase,

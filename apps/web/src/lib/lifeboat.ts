@@ -61,6 +61,9 @@ export interface Wallet {
   duressHash: string;
   instantCapUsd: number;
   txs: Record<string, string>;
+  /** Set on a phone that took over through owner recovery: it is the owner
+   * only (no guardian key, no recovery key, no freeze-only key, no decoy). */
+  recovered?: boolean;
 }
 
 const KEY = "lifeboat.wallet.v1";

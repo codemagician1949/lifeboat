@@ -212,6 +212,8 @@ export class LifeboatClient {
         return this.chain.invoke(this.submitter, this.id, "guardian_approve", [sv.u64(action.id), sv.vec([sv.guardianSig(sig)])]);
       case "StartInheritance":
         return this.chain.invoke(this.submitter, this.id, "start_inheritance", [sv.guardianSig(sig)]);
+      case "ProposeRecovery":
+        return this.chain.invoke(this.submitter, this.id, "propose_recovery", [sv.vec(action.owners.map(sv.ownerKey)), sv.guardianSig(sig)]);
       default:
         throw new Error(`${action.type} needs more than a guardian signature; use the dedicated method`);
     }

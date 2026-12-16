@@ -10,6 +10,7 @@ import { createLifeboat, type Step, type Wallet } from "@/lib/lifeboat";
 import { passkeysAvailable } from "@/lib/passkey";
 import { explorer, short } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { RecoverFlow } from "@/components/recover";
 
 const caps = [10, 25, 50];
 
@@ -79,6 +80,13 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
   };
 
   const at = progress ? steps.findIndex((s) => s.key === progress) : -1;
+  const [recovering, setRecovering] = useState(() => !!localStorage.getItem("lifeboat.recovering.v1"));
+  if (recovering)
+    return (
+      <Shell step={0} total={1}>
+        <RecoverFlow onDone={onDone} onBack={() => setRecovering(false)} />
+      </Shell>
+    );
 
   return (
     <Shell step={i} total={7} onBack={i > 0 && i < 4 ? () => setI(i - 1) : undefined}>
@@ -113,6 +121,9 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
               <Button className="mt-4 h-12 w-full rounded-2xl text-base" onClick={() => setI(1)} disabled={!name.trim()}>
                 Begin <ArrowRight data-icon="inline-end" />
               </Button>
+              <button className="mt-3 w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setRecovering(true)}>
+                Lost your phone? Recover your Lifeboat
+              </button>
             </div>
           </motion.div>
         )}

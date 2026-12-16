@@ -12,5 +12,6 @@ export const contractLink = (id: string) => `https://stellar.expert/explorer/tes
 export function countdown(untilSec: number, now = Date.now() / 1000) {
   const s = Math.max(0, Math.floor(untilSec - now));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  if (h >= 72) return `${Math.floor(h / 24)}d ${h % 24}h`;
   return s === 0 ? "ready" : h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m ${String(sec).padStart(2, "0")}s`;
 }

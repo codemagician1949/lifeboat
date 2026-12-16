@@ -10,6 +10,7 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { RadarClient, type PendingTransfer } from "@lifeboat/sdk";
 import { Switch } from "@/components/ui/switch";
+import { HelpRecover, describeChange } from "@/components/proposals";
 
 type Lang = "en" | "pcm" | "yo" | "ha" | "ig";
 const LANGS: { k: Lang; l: string }[] = [
@@ -262,17 +263,23 @@ export default function Guardian({ session, snap, refresh, standalone = false }:
               <div className="flex items-center gap-3">
                 <ShieldAlert className="size-5 text-wait" />
                 <div>
-                  <div className="text-sm font-medium">#{String(p.id)} · {Array.isArray(p.change) ? String(p.change[0]) : "Change"}</div>
-                  <div className="text-xs text-muted-foreground">Applies in {countdown(Number(p.apply_after))} unless vetoed</div>
+                  <div className="text-sm font-medium">#{String(p.id)} · {describeChange(p.change).title}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {describeChange(p.change).detail} · {p.change[0] === "Recovery" ? `applies in ${countdown(Number(p.apply_after))}; only the owner can cancel it` : `applies in ${countdown(Number(p.apply_after))} unless vetoed`}
+                  </div>
                 </div>
               </div>
-              <Button variant="destructive" size="sm" onClick={() => vetoProposal(BigInt(p.id))} disabled={busy === `p${p.id}`}>
-                {busy === `p${p.id}` ? <Loader2 className="animate-spin" /> : <Ban />} Veto
-              </Button>
+              {p.change[0] !== "Recovery" && (
+                <Button variant="destructive" size="sm" onClick={() => vetoProposal(BigInt(p.id))} disabled={busy === `p${p.id}`}>
+                  {busy === `p${p.id}` ? <Loader2 className="animate-spin" /> : <Ban />} Veto
+                </Button>
+              )}
             </div>
           ))}
         </section>
       )}
+
+      <HelpRecover session={session} />
     </div>
   );
 }
