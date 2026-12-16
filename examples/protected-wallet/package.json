@@ -1,0 +1,10 @@
+{
+  "name": "@lifeboat/example-protected-wallet",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "bun run run.ts" },
+  "dependencies": {
+    "@lifeboat/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

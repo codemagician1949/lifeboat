@@ -4,7 +4,8 @@
   "workspaces": [
     "packages/*",
     "services/*",
-    "apps/*"
+    "apps/*",
+    "examples/*"
   ],
   "scripts": {
     "gate": "bun run scripts/gate.ts",
@@ -23,7 +24,8 @@
     "deposit:e2e": "bun run scripts/deposit-e2e.ts",
     "web": "bun --cwd apps/web run dev",
     "demo": "bun run scripts/demo.ts",
-    "verify": "bun run scripts/verify.ts"
+    "verify": "bun run scripts/verify.ts",
+    "example:protected": "bun run examples/protected-wallet/run.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",

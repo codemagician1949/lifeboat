@@ -57,6 +57,13 @@
         "vite": "^8.4.3",
       },
     },
+    "examples/protected-wallet": {
+      "name": "@lifeboat/example-protected-wallet",
+      "dependencies": {
+        "@lifeboat/sdk": "workspace:*",
+        "@stellar/stellar-sdk": "17.5.0",
+      },
+    },
     "packages/cli": {
       "name": "@lifeboat/cli",
       "version": "0.1.0",
@@ -258,6 +265,8 @@
     "@lifeboat/cli": ["@lifeboat/cli@workspace:packages/cli"],
 
     "@lifeboat/copilot": ["@lifeboat/copilot@workspace:services/copilot"],
+
+    "@lifeboat/example-protected-wallet": ["@lifeboat/example-protected-wallet@workspace:examples/protected-wallet"],
 
     "@lifeboat/indexer": ["@lifeboat/indexer@workspace:services/indexer"],
 
