@@ -88,3 +88,12 @@ Hosting: API on Railway (Dockerfile, `oven/bun:1.4.2-slim`, SQLite on a volume);
 | Kani (`cargo-kani`) | 0.67.0 | `contracts/policy-proofs` | proofs of the policy math (CBMC, CaDiCaL) |
 | Release workflow | own (`.github/workflows/release-contracts.yml`) | GitHub Actions | Rust 1.97.1 + stellar-cli 30.0.1 pinned; builds twice and requires identical bytes; `actions/attest-build-provenance@v2`. **Deviation:** stellar.expert's `soroban-build-workflow` pins stellar-cli 28.1.0, and soroban-sdk 30's build script refuses CLIs older than 30 (`soroban-sdk requires stellar-cli v30.0.0+`, seen in our run 49789751736), so we replicate its steps, including the hash report to stellar.expert |
 | `stellar-registry-cli` | 0.3.2 | `stellar registry …` | Stellar Registry publishing |
+
+## Checked on 2026-12-17 (judge-feedback pass)
+
+| Question | Answer | Consequence |
+|---|---|---|
+| Is there an official JS SEP-45 client? | No. `@stellar/stellar-sdk` 17.5.0 has none, and `@stellar/typescript-wallet-sdk` 6.0.0 (published 2026-12-04) implements SEP-10 only, which is for `G…` accounts | We keep our own SEP-45 client (`packages/sdk/src/anchor.ts`), tested against SDF's test anchor by `anchor:e2e`. We'll switch if an official one ships |
+| Does Reflector's testnet FX oracle (`CCSSOHTB…V4W`) quote NGN? | No. Its assets are EUR, GBP, CHF, CAD, MXN, ARS, BRL, THB, XAU | The naira display rate comes from two public HTTP sources via `GET /fx` (median, sanity band, divergence flag). It's display only |
+| USD/NGN on 2026-12-16 | open.er-api.com 1386.72; currency-api (jsDelivr) 1381.76 | The old fixed 1,550 was about 12% off; replaced by the live rate |
+| Release asset digests | GitHub's API reports a `sha256:` digest for each release asset, equal to `SHA256SUMS` | `bun run proof` and `/proof` compare on-chain code against GitHub's own digest |

@@ -17,13 +17,14 @@
  *   POST /freezekey/optin|optout      opt-in freeze-only key for /freeze and Copilot auto-freeze
  *   GET  /push/key  POST /push/subscribe|unsubscribe   Web Push (VAPID)
  *   GET  /policy/:account  POST /simulate               policy view; "instant or waits?"
+ *   GET  /fx                          USD→NGN display rate (median of 2 public sources, 1h cache)
  *   GET|POST /whatsapp/webhook        WhatsApp Cloud API inbound (WATCH / STOP / FREEZE)
  *
  * Env: PORT, RELAYER_SECRET (testnet S... key; generated if absent), APP_URL,
  * TELEGRAM_BOT_TOKEN, WHATSAPP_TOKEN + WHATSAPP_PHONE_ID (+ WHATSAPP_APP_SECRET,
  * WHATSAPP_VERIFY_TOKEN), VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY (generated and
  * kept in the DB if absent), ANTHROPIC_API_KEY, COPILOT_AUTOFREEZE_AT (85),
- * INDEXER_DB. All optional.
+ * NGN_PER_USD (display fallback before the first live FX read), INDEXER_DB. All optional.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,6 +36,7 @@ import { Alerts, describe, ALERT_EVENTS } from "@lifeboat/alerts";
 import { Keeper } from "@lifeboat/keeper";
 import { generateVAPIDKeys } from "web-push";
 import { FreezeKeys } from "./freeze-keys.ts";
+import { Fx } from "./fx.ts";
 import { explain, type Lang, type TransferFacts } from "@lifeboat/copilot";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -47,6 +49,7 @@ const key = process.env.RELAYER_SECRET ? Keypair.fromSecret(process.env.RELAYER_
 const APP_URL = process.env.APP_URL ?? "http://localhost:5173";
 
 const relayer = new Relayer(chain, key, d);
+const fx = new Fx();
 const indexer = new Indexer(chain);
 indexer.tokens = Object.values(d.assets);
 indexer.track(d.factory, "factory");
@@ -289,6 +292,8 @@ async function route(req: Request, ip: string): Promise<Response> {
     }
     case "GET /stats":
       return json(indexer.stats());
+    case "GET /fx":
+      return json(await fx.quote());
     case "POST /copilot": {
       if (arg === "explain") {
         if (!isAccount(body.account) || body.transferId == null) return json({ error: "account and transferId required" }, 400);

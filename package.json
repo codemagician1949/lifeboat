@@ -27,7 +27,8 @@
     "verify": "bun run scripts/verify.ts",
     "example:protected": "bun run examples/protected-wallet/run.ts",
     "airgap:e2e": "bun run scripts/airgap-e2e.ts",
-    "recovery:e2e": "bun run scripts/recovery-e2e.ts"
+    "recovery:e2e": "bun run scripts/recovery-e2e.ts",
+    "proof": "bun run scripts/proof.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",

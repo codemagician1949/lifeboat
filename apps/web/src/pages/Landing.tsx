@@ -51,6 +51,7 @@ function Nav() {
           <a href="#security" className="hover:text-foreground">Security</a>
           <a href="#live" className="hover:text-foreground">Live on testnet</a>
           <Link to="/stats" className="hover:text-foreground">Stats</Link>
+          <Link to="/proof" className="hover:text-foreground">Proof</Link>
         </nav>
         <div className="flex items-center gap-2">
           <a href={GITHUB} target="_blank" rel="noreferrer" className="hidden sm:block">
@@ -98,11 +99,11 @@ function Hero() {
                 Try the 2-minute practice <ArrowRight data-icon="inline-end" />
               </Button>
             </Link>
-            <a href="#live">
+            <Link to="/proof">
               <Button variant="outline" className="h-12 rounded-2xl px-6 text-base">
-                Check it on-chain
+                Check every claim on-chain
               </Button>
-            </a>
+            </Link>
           </motion.div>
           <motion.div {...fade} transition={{ ...fade.transition, delay: 0.24 }} className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <span className="flex items-center gap-2"><KeyRound className="size-4 text-safe" /> Passkey sign-in</span>
@@ -328,11 +329,14 @@ function Live() {
             <div className="text-sm uppercase tracking-[0.2em] text-safe">Check it in 2 minutes</div>
             <h2 className="mt-3 font-display text-4xl">Real contracts. Real transactions.</h2>
             <p className="mt-4 text-muted-foreground">
-              Everything runs on Stellar testnet. Every scene of the demo is replayed end to end by a script, and its transactions are linked in the README.
+              Everything runs on Stellar testnet. Every scene of the demo is replayed end to end by a script, and{" "}
+              <Link to="/proof" className="text-safe underline underline-offset-4">the proof page</Link> re-checks each claim from your browser against the chain and GitHub.
             </p>
             <div className="mt-6 rounded-2xl bg-black/30 p-4 font-mono text-sm">
               <div className="text-white/40"># one command replays every scene</div>
               <div><span className="text-safe">$</span> bun run demo:e2e</div>
+              <div className="mt-2 text-white/40"># check every claim against testnet + GitHub</div>
+              <div><span className="text-safe">$</span> bun run proof</div>
             </div>
             {stats && (
               <div className="mt-6 grid grid-cols-3 gap-3">

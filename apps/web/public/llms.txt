@@ -1,0 +1,22 @@
+# Lifeboat
+
+> A Stellar smart wallet with an undo window. Big transfers wait and a guardian can veto them; a duress PIN opens a real decoy wallet and silently freezes the real one; a guardian can rescue funds, but only to the owner's own vault. Testnet.
+
+- [README](https://github.com/codemagician1949/lifeboat/blob/main/README.md): what it is, who it's for, how to run it
+- [Proof page](https://lifeboat-theta.vercel.app/proof): every claim checked live against Stellar testnet and GitHub
+- [SKILL.md](https://github.com/codemagician1949/lifeboat/blob/main/SKILL.md): how an agent can use Lifeboat (read tools; writes only prepare owner-approved, delayed, vetoable requests)
+- [AGENTS.md](https://github.com/codemagician1949/lifeboat/blob/main/AGENTS.md): every command with its expected output
+- [Threat model](https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md): each attack, its defence and the test that proves it
+
+## API (read-only for agents)
+
+- GET https://api-production-49a0475c.up.railway.app/config: network, contract IDs
+- GET /status/{account}, /pending/{account}, /policy/{account}
+- POST /simulate: will this transfer go instantly or wait?
+- GET /fx: USD to NGN display rate (median of two public sources)
+
+## Rules an agent cannot break
+
+- No agent or server holds spending keys.
+- A guardian (or agent) can never choose a destination or an amount.
+- Loosening any protection waits 48 hours and can be vetoed.

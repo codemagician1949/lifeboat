@@ -118,6 +118,14 @@ await shot(page, "home");
 const account = (await page.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!).account)) as string;
 ok(`wallet home loaded for ${account.slice(0, 8)}…`);
 
+// Naira shown at the live market rate (median of two public sources via GET /fx), not a fixed guess.
+const fxApi = (await (await fetch(`${API}/fx`)).json()) as { ngnPerUsd: number; source: string };
+if (fxApi.source === "fallback") throw new Error("GET /fx could not reach any live rate source");
+await page.waitForFunction(() => !document.querySelector("[data-testid=fx-rate]")?.textContent?.includes("approx"), null, { timeout: 15_000 });
+const fxShown = Number(((await page.getByTestId("fx-rate").innerText()).split("₦")[1] ?? "").replace(/[^0-9]/g, ""));
+if (Math.abs(fxShown - Math.round(fxApi.ngnPerUsd)) > 1) throw new Error(`home shows $1 = ₦${fxShown}, API says ${fxApi.ngnPerUsd}`);
+ok(`naira at the live rate: $1 = ₦${fxShown.toLocaleString()} (GET /fx, ${fxApi.source})`);
+
 // $2 instant.
 await page.getByRole("button", { name: "Send", exact: true }).first().click();
 await page.getByRole("button", { name: "Bob (shop)" }).click();
@@ -321,6 +329,15 @@ await shot(page, "rearm-duress");
 const rearmed = (await page.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!))) as { decoy: string; freezeSeed: string };
 if (!rearmed.decoy || !rearmed.freezeSeed) throw new Error("re-arm did not store a decoy and a freeze-only key");
 ok("recovered phone: new decoy + duress PIN; its freeze-only key proposed on-chain (48h, vetoable)");
+
+// /proof: the judge-facing page re-checks every claim from the browser.
+await page.goto(`${WEB}/proof`);
+await page.getByTestId("proof-summary").getByText(/claims check out/).waitFor({ timeout: 180_000 });
+const proofFails = await page.getByTestId("proof-fail").count();
+const proofPass = await page.getByTestId("proof-pass").count();
+await shot(page, "proof");
+if (proofFails) throw new Error(`/proof: ${proofFails} claim(s) failed: ${(await page.getByTestId("proof-fail").allInnerTexts()).join(" | ")}`);
+ok(`/proof: ${proofPass} claims checked from the browser against testnet + GitHub, none failed`);
 
 await browser.close();
 console.log(`\nPASS: ${n} browser checks. Screenshots in docs/screenshots/`);

@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { startFx } from "@/lib/fx";
+import { useFx } from "@/lib/format";
 import { clearWallet, loadWallet, sessionFor, type Wallet } from "@/lib/lifeboat";
 import Onboard from "./Onboard";
 import Lock from "./Lock";
@@ -8,6 +10,8 @@ import { DrillCoach } from "@/components/drill";
 export default function AppRoot() {
   const [wallet, setWallet] = useState<Wallet | null>(() => loadWallet());
   const [mode, setMode] = useState<"owner" | "decoy" | null>(null);
+  useEffect(startFx, []);
+  useFx(); // re-render naira amounts when the live rate arrives
   const session = useMemo(() => (wallet && mode ? sessionFor(wallet, mode) : null), [wallet, mode]);
 
   if (!wallet) return <Onboard onDone={(w) => { setWallet(w); setMode("owner"); }} />;

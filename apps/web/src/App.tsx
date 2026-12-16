@@ -6,6 +6,7 @@ import Landing from "@/pages/Landing";
 
 const AppRoot = lazy(() => import("@/pages/AppRoot"));
 const Stats = lazy(() => import("@/pages/Stats"));
+const Proof = lazy(() => import("@/pages/Proof"));
 const GuardianJoin = lazy(() => import("@/pages/GuardianApp").then((m) => ({ default: m.GuardianJoin })));
 const GuardianHome = lazy(() => import("@/pages/GuardianApp").then((m) => ({ default: m.GuardianHome })));
 
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/guardian" element={<GuardianRoute />} />
           <Route path="/join" element={<GuardianJoin />} />
           <Route path="/stats" element={<Stats />} />
+          <Route path="/proof" element={<Proof />} />
           <Route path="*" element={<Landing />} />
         </Routes>
       </Suspense>

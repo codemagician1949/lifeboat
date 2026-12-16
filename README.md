@@ -2,7 +2,9 @@
 
 **Crypto has no undo button. Lifeboat adds one.**
 
-A Stellar smart wallet for families:
+**The one loop it is built around:** a robber forces Mum to open her wallet. Her duress PIN opens a real decoy that really pays, while the real wallet freezes in silence. Her son in London, her guardian, gets an alert with a plain-language explanation, vetoes the pending transfer and rescues her money. The rescue can go **only to her own vault**, never anywhere a guardian chooses.
+
+Everything else (limits, waiting periods, contacts, cash-out, recovery) exists to make that loop safe:
 - **Big transfers wait**, and someone you trust can stop them.
 - **A duress PIN** opens a real decoy wallet and silently freezes the real one.
 - **Rescue goes only to your own vault.** A guardian can never choose where your money goes.
@@ -15,17 +17,20 @@ A Stellar smart wallet for families:
 </p>
 
 > ### Check it in 2 minutes
+> - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
+>   - Your browser checks 20 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed.
+>   - Same checks from a terminal: `bun run proof` (**20/20**, exit code 0).
 > - **Live app (testnet):** https://lifeboat-theta.vercel.app → *Try the 2-minute practice*.
 >   - It creates a real Lifeboat on testnet with a passkey, funded with practice XLM.
 >   - No wallet or XLM needed.
 > - **Run it yourself:** `bun install && bun run demo`. This starts the local app and API against the deployed testnet contracts.
 > - **Replay every scene on testnet:** `bun run demo:e2e`. It runs 22 scenes in about 2 minutes and writes the tx hashes to [`deployments/testnet-demo.json`](deployments/testnet-demo.json).
 > - **Key transactions** (stellar.expert, testnet, from the last `demo:e2e` run):
->   - [guardian ML-DSA-65 veto](https://stellar.expert/explorer/testnet/tx/880c1cb0edb9564f01dfdfbf24c197c95030c709efa91468be8e05c99b2134bf)
->   - [decoy pays the robber](https://stellar.expert/explorer/testnet/tx/a280ae66f009ada0f9c11d79743d8300a01bdf215462ceea4f7d8ed1240b718a)
->   - [silent freeze](https://stellar.expert/explorer/testnet/tx/b7cbccc99ec7f31ca8dd8875912e30aebc6f3492ae6ab7ed89c346779091e67a)
->   - [rescue to the vault](https://stellar.expert/explorer/testnet/tx/f3e03a40bf5812774b22d1f61572da84fad6a9ce5b48571effbecbacee702198)
->   - [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/43df23ee1e0a7864a2d9136fcea3967ef30abe30dca1cdf491df1a0b061242d6)
+>   - [guardian ML-DSA-65 veto](https://stellar.expert/explorer/testnet/tx/8cc69e5fd7aa735f78278502daa07c16e3b3ce672d6993b21b932808e09fa4b3)
+>   - [decoy pays the robber](https://stellar.expert/explorer/testnet/tx/57d2825f4022018ad2273a047c47e56a7b48db9e9603b4defecd3d9e7fbe4340)
+>   - [silent freeze](https://stellar.expert/explorer/testnet/tx/6285898acbbd3940f9e11c1902e85156e30b78df09cdca0a714d7d04751f1dd9)
+>   - [rescue to the vault](https://stellar.expert/explorer/testnet/tx/bfeae2013c0d584baf198d7cd4ee0b8ef8e4f139e14cd89346651c0ad9bd3fb9)
+>   - [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/896aed345efaf528795b3aafc309ff0987c90823fe348cc96227f1e8c534eb96)
 > - **Factory:** [`CD5YHQOE…KD7Q`](https://stellar.expert/explorer/testnet/contract/CD5YHQOEZHUYJJLAZAFAKDKNRUMW3POJEKBTGTLDKLMMH2COH4I2KD7Q). It was deployed from the attested [v0.1.0 release](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0); the full table is below.
 
 ---
@@ -60,6 +65,41 @@ Remittance families are the most exposed:
 - Scam calls ("send it now, it's urgent") work the same way.
 
 Lifeboat gives that money three things: a pause, a person who can say "stop", and a place it can always be rescued to.
+
+## Who pays, and why
+
+**First buyer: the family member abroad who already sends the money.** In our story, Tunde in London pays to protect his mother's wallet in Ibadan and is her guardian. He already pays to send money home; protection is a small add-on to that habit. **The second buyer is a Stellar wallet or remittance app** that pays out USDC to recipients in Nigeria. It adds "Protected mode" with our SDK and pays per protected account for the hosted relayer, alerts and Copilot.
+
+**The market** (sources below):
+- Nigeria received about **$21.8–22.8 billion** in remittances in 2025 (CBN about $21.8bn; World Bank about $22.8bn), the most in Sub-Saharan Africa (over 35% of the region's flows).
+- Sending $200 to Sub-Saharan Africa costs about **8.5%** on average (World Bank Remittance Prices Worldwide, Q3 2025), the most expensive receiving region.
+- Nigeria ranked **6th** in Chainalysis's 2025 Global Crypto Adoption Index and **2nd** on its grassroots sub-index, with about **$92bn** received on-chain from July 2024 to June 2025.
+- "One chance" robberies, in which victims are forced to empty their accounts with PoS machines or bank apps, are reported in Lagos every month.
+
+**What it costs us to serve one family** (measured on testnet from the 15 demo transactions; see `bun run proof`):
+
+| Action | Network fee paid by our relayer |
+|---|---|
+| Create a Lifeboat (passkey-signed, deterministic deploy) | 0.98 XLM (≈ $0.11) |
+| Guardian ML-DSA-65 veto | 0.11 XLM (≈ $0.012) |
+| Silent freeze | 0.17 XLM (≈ $0.019) |
+| Rescue everything to the vault | 0.002 XLM (≈ $0.0002) |
+| **The whole robbery story, all 15 transactions** | **2.98 XLM (≈ $0.34)** |
+
+**Pricing hypothesis, not yet tested with customers:**
+- **The SDK is free (MIT).**
+- **A guardian plan at about $1.99 a month per protected parent** covers fee sponsorship, alerts and the Copilot.
+- At the average remittance cost, $1.99 is about an eighth of the fee on a single $200 transfer ($16.92).
+
+We have no paying users and no partner yet. This section states who we will ask first, not who has agreed.
+
+Sources:
+- [CBN 2025 inflows via Vanguard](https://www.vanguardngr.com/?p=2883411)
+- [World Bank figure via IntelPoint](https://intelpoint.co/insights/personal-remittance-inflows-to-nigeria-increased-3-0-year-on-year-from-22-1-billion-in-2024-to-22-8-billion-in-2025/)
+- [Remittance cost, Q3 2025](https://www.africanexponent.com/chart-of-the-day-sending-200-home-to-sub-saharan-africa-costs-8-46-percent/)
+- [Chainalysis 2025 ranking](https://technext24.com/?p=260019)
+- [Nigeria's $92bn on-chain value](https://businessamlive.com/nigeria-tops-sub-saharan-africas-crypto-market-with-92bn-in-value/)
+- [One-chance gangs and PoS transfers](https://www.vanguardngr.com/2025/08/lagos-police-nab-notorious-one-chance-gang-leader-two-others/)
 
 ## What Lifeboat guarantees
 
@@ -108,9 +148,10 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 | Command | What it proves | Last result |
 |---|---|---|
+| `bun run proof` | 20 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, CI | **20/20** |
 | `cargo test --workspace` | contracts, property tests, shared vectors | **126 passed** |
-| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval | **68 passed** |
-| `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 100 s |
+| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **83 passed** |
+| `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 124 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
 | `bun run anchor:e2e` | SEP-45 sign-in with the passkey, SEP-24 cash-out (small instant, big waits) and top-up | **6/6** |
 | `bun run airgap:e2e` | guardian veto signed offline, carried by multi-part QR | PASS |
@@ -118,12 +159,13 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress | **19/19** against the live Vercel + Railway deployment |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **21/21** against the live Vercel + Railway deployment |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 
 **Environment variables** (all optional; see `.env.example`):
 - API: `RELAYER_SECRET` (testnet fee-payer), `ANTHROPIC_API_KEY` (Copilot wording via Claude), `COPILOT_MODEL` (default `claude-sonnet-5-5`), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `VAPID_*`, `COPILOT_AUTOFREEZE_AT`, `APP_URL`, `CORS_ORIGIN`, `INDEXER_DB`, `PORT`.
-- Web: `VITE_API_URL`, `VITE_NGN_PER_USD`.
+- API: `NGN_PER_USD` (naira display fallback if both live FX sources are unreachable).
+- Web: `VITE_API_URL`, `VITE_NGN_PER_USD` (fallback until the live rate loads).
 
 ## Live deployment
 
@@ -132,6 +174,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | Web app (Vercel) | https://lifeboat-theta.vercel.app |
 | API (Railway: relayer, indexer, alerts, keeper, Copilot, MCP) | https://api-production-49a0475c.up.railway.app/health |
 | Public stats (testnet) | https://lifeboat-theta.vercel.app/stats |
+| Proof: every claim, checked live from your browser | https://lifeboat-theta.vercel.app/proof |
 
 ## Testnet contracts
 
@@ -201,7 +244,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **41 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **43 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
@@ -226,8 +269,8 @@ The full table has **41 attacks**, each with the test that proves the defence: [
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
-| TypeScript (`bun test`) | **68 passed** in 9 files |
-| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 19/19 (live) · air-gap, deposit and protected-mode PASS |
+| TypeScript (`bun test`) | **83 passed** in 11 files |
+| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 21/21 (live) · air-gap, deposit and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 
@@ -253,7 +296,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - **Practice mode keeps every role on one device,** so one person can play both sides. The separate-device guardian flow (`/join`) is real and tested.
 
 **Mocked:**
-- NGN is shown at a fixed 1,550 per USD.
+- **Naira amounts are for display only.** The rate is live: the API's `GET /fx` takes the median of two public USD/NGN sources (open.er-api.com and the jsDelivr currency-api), refreshed hourly. The home screen shows it as "$1 = ₦…". Reflector's testnet FX oracle has no NGN feed, so we can't read the rate on-chain yet. Caps and delays never use this number; they're priced in USD on-chain.
 - Practice money is testnet XLM.
 - The test recipients (Bob, Landlord, the robber) are fixed testnet addresses.
 
@@ -266,6 +309,24 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Queued transfers are visible on-chain.
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
+
+## Stellar standards we follow
+
+| Standard | Where |
+|---|---|
+| Custom account `__check_auth` (default deny) | `contracts/lifeboat-account` |
+| CAP-87 ML-DSA-65 host function (Protocol 30) | guardian veto, freeze, rescue, approve, recovery |
+| WebAuthn passkeys, OpenZeppelin's audited verifier and wire format | owner signatures, so Smart Account Kit wallets can sign the same way |
+| SEP-41 tokens / Stellar Asset Contracts | every transfer |
+| SEP-40 oracles (Reflector, RedStone) | `price-guard` median |
+| SEP-1 `stellar.toml`, SEP-45 web auth for contract accounts, SEP-24 interactive deposit and withdrawal | naira cash-out and top-up |
+| CAP-84 muxed contract addresses (`W…`) | exchange deposits |
+| Circle CCTP v2 (CctpForwarder) | deposit from Base |
+| Model Context Protocol (official `@modelcontextprotocol/sdk`) | `services/mcp`, queue-only |
+
+We use official packages where one exists. Our own SEP-45 client exists because, as of 2026-12-17, neither `@stellar/stellar-sdk` 17.5 nor `@stellar/typescript-wallet-sdk` 6.0 implements SEP-45: the wallet SDK supports SEP-10, which is for `G…` accounts only. Our client is tested end to end against SDF's test anchor (`anchor:e2e`).
+
+**For AI agents:** [`SKILL.md`](SKILL.md) explains how an agent can safely use Lifeboat, including what it can never do. [`llms.txt`](apps/web/public/llms.txt) is served at https://lifeboat-theta.vercel.app/llms.txt.
 
 ## Reused libraries and credits
 

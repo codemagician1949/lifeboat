@@ -10,24 +10,37 @@ Lifeboat
 ## Tagline
 Crypto has no undo button. Lifeboat adds one.
 
+## Check every claim first (no install)
+**https://lifeboat-theta.vercel.app/proof**: your browser checks 20 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, and the vetoed transfer can't be executed. From a terminal: `bun run proof`.
+
 ## Links
-- Live app (testnet): https://lifeboat-theta.vercel.app
+- Live app (testnet): https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (creates a real testnet Lifeboat with a passkey; no wallet needed)
 - Repo: https://github.com/codemagician1949/lifeboat
 - Video: *(add once recorded)*
 - Threat model: https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md
 
-## What it is
+## What it is: one loop
 
-Lifeboat is a Stellar smart wallet for families who receive and save dollars. It adds an undo window and a trusted person to every large payment:
+A robber forces Mum to open her wallet. **Her duress PIN opens a real decoy that really pays**, while the real wallet freezes in silence. **Her son in London, her guardian, gets an alert that explains the risk**, vetoes the pending transfer and **rescues her money, which can go only to her own vault**. Every step of that loop runs on Stellar testnet, and every step is on the proof page.
+
+The rest is what makes the loop safe:
 
 - **Big transfers wait** (24h, 48h or 72h by size), and a guardian can veto them. Small ones are instant, within a rolling 24-hour USD cap.
 - **A duress PIN** opens a real, funded decoy wallet, and at the same moment silently freezes the real one and alerts the guardian.
 - **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend.
 - **The Guardian Copilot** explains each held transfer: a 0–100 risk score with reasons in English, Pidgin, Yorùbá, Hausa or Igbo. It advises only and holds no spending key.
 
-## Who it's for
+## Who pays
 
-Remittance families first: a son in London is the guardian of his mother's wallet in Ibadan. Then savers in emerging markets facing "one chance" robberies, phone snatching, SIM swaps and urgent scam calls. Then wallets: `@lifeboat/sdk` adds "Protected mode" to any Stellar wallet in about 10 lines.
+- **First buyer: the family member abroad who already sends the money.** A son in London pays to protect his mother's wallet in Ibadan and is her guardian.
+  - Nigeria received about $22bn in remittances in 2025 (CBN about $21.8bn; World Bank about $22.8bn).
+  - Sending $200 to Sub-Saharan Africa costs about 8.5% on average (World Bank, Q3 2025).
+- **Second buyer: Stellar wallets and remittance apps** paying out USDC in Nigeria. `@lifeboat/sdk` adds "Protected mode" in about 10 lines; they pay per protected account for the hosted relayer, alerts and Copilot.
+- **Cost to serve, measured on testnet:**
+  - The whole robbery story (15 transactions: deploy, transfers, veto, freeze, rescue, vault withdrawal) cost 2.98 XLM in fees, about $0.34.
+  - A veto is about $0.012; a rescue about $0.0002.
+- **Price hypothesis:** about $1.99 a month per protected parent, roughly an eighth of the fee on one $200 transfer.
+  - It's untested. We have no paying users yet and say so.
 
 ## What's new
 
@@ -59,7 +72,8 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 *(Refresh these from docs/STATUS.md before submitting.)*
 
 - Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
-- 41 attacks in the threat model, each with the test that proves the defence.
+- `bun run proof` / `/proof`: 20 claims checked against public sources only.
+- 43 attacks in the threat model, each with the test that proves the defence.
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
 - Browser e2e with a real WebAuthn passkey; backend and MCP e2e against the live API.
 - Contracts built twice in CI, byte-identical, and released with build attestations. The testnet contracts are deployed from those release files.

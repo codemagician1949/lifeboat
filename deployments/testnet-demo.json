@@ -1,34 +1,34 @@
 {
   "network": "testnet",
-  "ranAt": "2026-12-16T17:01:01.525Z",
-  "seconds": 100,
-  "account": "CDF3SQJY256KBEMOT6Z37XIGDBOW7VBKS24P2CLQYCDQMN72ANFAVJ3L",
+  "ranAt": "2026-12-16T23:14:06.569Z",
+  "seconds": 124,
+  "account": "CDT2PA5PGYTLYSYU3EM5UOC36IDWXH7F4F7Q3KPQCRPNJT5IMELOOQNM",
   "vault": "CB2VFJLTXFNUAP7ORGIQQXXJD5KZKJUNZUOQ437XYD4BF2R2U54LAKQM",
   "decoy": "CB4ACTY5ZCOEQUMNE6JWJYRJCJMTZVAVOI2C3OGERO36TEUWMNGHMYUX",
-  "xlmUsd": "0.112778",
+  "xlmUsd": "0.113023",
   "scenes": [
     {
       "scene": "Onboard: factory deploys Mum's Lifeboat from her passkey-signed config",
       "result": "PASS",
-      "tx": "c47a48d5ff876e17680dfdb0aefebf6f4591313912a09e7bc925a75cde79cedc",
-      "link": "https://stellar.expert/explorer/testnet/tx/c47a48d5ff876e17680dfdb0aefebf6f4591313912a09e7bc925a75cde79cedc",
+      "tx": "449d8962361c0bfbd436d3a20e352dd4e22ceab6a8950249c6526cad74db9ac4",
+      "link": "https://stellar.expert/explorer/testnet/tx/449d8962361c0bfbd436d3a20e352dd4e22ceab6a8950249c6526cad74db9ac4",
       "instructions": 6370422,
-      "note": "CDF3SQJY256KBEMOT6Z37XIGDBOW7VBKS24P2CLQYCDQMN72ANFAVJ3L"
+      "note": "CDT2PA5PGYTLYSYU3EM5UOC36IDWXH7F4F7Q3KPQCRPNJT5IMELOOQNM"
     },
     {
       "scene": "Receive: Tunde tops up Mum's Lifeboat",
       "result": "PASS",
-      "tx": "b4117befe186116bd9d07b9226e1b60d6f0ef51e5afdbce905a4daed3d7fc515",
-      "link": "https://stellar.expert/explorer/testnet/tx/b4117befe186116bd9d07b9226e1b60d6f0ef51e5afdbce905a4daed3d7fc515",
+      "tx": "2982d5387e82ef546dec5212c756b861ef14180534916b204cbe9061bf228716",
+      "link": "https://stellar.expert/explorer/testnet/tx/2982d5387e82ef546dec5212c756b861ef14180534916b204cbe9061bf228716",
       "instructions": 242286,
-      "note": "2365.41 XLM (~$260)"
+      "note": "2360.42 XLM (~$260)"
     },
     {
       "scene": "Coffee ($5) is instant",
       "result": "PASS",
-      "tx": "e626e4e99af742b3d6213aee143b4b1c83fb7b8231f040d65f2da1eab4cff0d7",
-      "link": "https://stellar.expert/explorer/testnet/tx/e626e4e99af742b3d6213aee143b4b1c83fb7b8231f040d65f2da1eab4cff0d7",
-      "instructions": 7937372
+      "tx": "7d1381e58041b5b2279fbafa41e8906c48918c4b8fc49f1f42e484d752980d96",
+      "link": "https://stellar.expert/explorer/testnet/tx/7d1381e58041b5b2279fbafa41e8906c48918c4b8fc49f1f42e484d752980d96",
+      "instructions": 7937403
     },
     {
       "scene": "Thief tries $150 instantly",
@@ -38,8 +38,8 @@
     {
       "scene": "…so it is queued and waits 24h",
       "result": "PASS",
-      "tx": "9a663a0df59c9c770050722ffc88527aa4e760cb9d04f359d5396f7a194ebea1",
-      "link": "https://stellar.expert/explorer/testnet/tx/9a663a0df59c9c770050722ffc88527aa4e760cb9d04f359d5396f7a194ebea1",
+      "tx": "e163fa912dad264bf33fd5e8ced7b827c700e76a6f89b9fd4b10cab5c3a08b94",
+      "link": "https://stellar.expert/explorer/testnet/tx/e163fa912dad264bf33fd5e8ced7b827c700e76a6f89b9fd4b10cab5c3a08b94",
       "instructions": 8429051,
       "note": "transfer #1"
     },
@@ -51,16 +51,16 @@
     {
       "scene": "Tunde (guardian) vetoes it with ML-DSA-65",
       "result": "PASS",
-      "tx": "880c1cb0edb9564f01dfdfbf24c197c95030c709efa91468be8e05c99b2134bf",
-      "link": "https://stellar.expert/explorer/testnet/tx/880c1cb0edb9564f01dfdfbf24c197c95030c709efa91468be8e05c99b2134bf",
+      "tx": "8cc69e5fd7aa735f78278502daa07c16e3b3ce672d6993b21b932808e09fa4b3",
+      "link": "https://stellar.expert/explorer/testnet/tx/8cc69e5fd7aa735f78278502daa07c16e3b3ce672d6993b21b932808e09fa4b3",
       "instructions": 4429254,
       "note": "4,429,254 CPU instructions"
     },
     {
       "scene": "Thief proposes himself as a contact: waits 24h",
       "result": "PASS",
-      "tx": "755cdcc03a80d633ddfa95a27a409174bff20f1382722d58c2cee3e09a209f61",
-      "link": "https://stellar.expert/explorer/testnet/tx/755cdcc03a80d633ddfa95a27a409174bff20f1382722d58c2cee3e09a209f61",
+      "tx": "a2b7d419dafc327f491b33f1c58956287aa5e0674e62d68659be11c55882d200",
+      "link": "https://stellar.expert/explorer/testnet/tx/a2b7d419dafc327f491b33f1c58956287aa5e0674e62d68659be11c55882d200",
       "instructions": 5937288,
       "note": "proposal #1"
     },
@@ -72,15 +72,15 @@
     {
       "scene": "Guardian vetoes the contact proposal",
       "result": "PASS",
-      "tx": "0fd5f2646b5b36cefbaf71173819742ac1f38563072a74d60bb684335636b194",
-      "link": "https://stellar.expert/explorer/testnet/tx/0fd5f2646b5b36cefbaf71173819742ac1f38563072a74d60bb684335636b194",
+      "tx": "8e7e9013bd746c85549e847dec8386579e92254350ec0e907bc6958c11dfc47d",
+      "link": "https://stellar.expert/explorer/testnet/tx/8e7e9013bd746c85549e847dec8386579e92254350ec0e907bc6958c11dfc47d",
       "instructions": 4631291
     },
     {
       "scene": "Tighten instantly: instant cap $100 → $50",
       "result": "PASS",
-      "tx": "94de1301cb9ece6005ce459e7147e3b48e5a606954692c8564c161a15f74179a",
-      "link": "https://stellar.expert/explorer/testnet/tx/94de1301cb9ece6005ce459e7147e3b48e5a606954692c8564c161a15f74179a",
+      "tx": "2fb39cf91deb7f612de094892be8d6db191326c478ae87feaf159f42092d2716",
+      "link": "https://stellar.expert/explorer/testnet/tx/2fb39cf91deb7f612de094892be8d6db191326c478ae87feaf159f42092d2716",
       "instructions": 5806426
     },
     {
@@ -91,23 +91,23 @@
     {
       "scene": "Urgent rent ($120): guardian releases it early, same recipient and amount",
       "result": "PASS",
-      "tx": "43df23ee1e0a7864a2d9136fcea3967ef30abe30dca1cdf491df1a0b061242d6",
-      "link": "https://stellar.expert/explorer/testnet/tx/43df23ee1e0a7864a2d9136fcea3967ef30abe30dca1cdf491df1a0b061242d6",
-      "instructions": 4850307
+      "tx": "896aed345efaf528795b3aafc309ff0987c90823fe348cc96227f1e8c534eb96",
+      "link": "https://stellar.expert/explorer/testnet/tx/896aed345efaf528795b3aafc309ff0987c90823fe348cc96227f1e8c534eb96",
+      "instructions": 4851721
     },
     {
       "scene": "Duress PIN: the decoy wallet really pays the robber a small amount",
       "result": "PASS",
-      "tx": "a280ae66f009ada0f9c11d79743d8300a01bdf215462ceea4f7d8ed1240b718a",
-      "link": "https://stellar.expert/explorer/testnet/tx/a280ae66f009ada0f9c11d79743d8300a01bdf215462ceea4f7d8ed1240b718a",
+      "tx": "57d2825f4022018ad2273a047c47e56a7b48db9e9603b4defecd3d9e7fbe4340",
+      "link": "https://stellar.expert/explorer/testnet/tx/57d2825f4022018ad2273a047c47e56a7b48db9e9603b4defecd3d9e7fbe4340",
       "instructions": 8079659,
-      "note": "17.73 XLM"
+      "note": "17.70 XLM"
     },
     {
       "scene": "…while the freeze-only key silently freezes the real Lifeboat",
       "result": "PASS",
-      "tx": "b7cbccc99ec7f31ca8dd8875912e30aebc6f3492ae6ab7ed89c346779091e67a",
-      "link": "https://stellar.expert/explorer/testnet/tx/b7cbccc99ec7f31ca8dd8875912e30aebc6f3492ae6ab7ed89c346779091e67a",
+      "tx": "6285898acbbd3940f9e11c1902e85156e30b78df09cdca0a714d7d04751f1dd9",
+      "link": "https://stellar.expert/explorer/testnet/tx/6285898acbbd3940f9e11c1902e85156e30b78df09cdca0a714d7d04751f1dd9",
       "instructions": 2065898
     },
     {
@@ -118,24 +118,24 @@
     {
       "scene": "Guardian rescues everything to Mum's vault (the only place it can go)",
       "result": "PASS",
-      "tx": "f3e03a40bf5812774b22d1f61572da84fad6a9ce5b48571effbecbacee702198",
-      "link": "https://stellar.expert/explorer/testnet/tx/f3e03a40bf5812774b22d1f61572da84fad6a9ce5b48571effbecbacee702198",
-      "instructions": 4475471,
-      "note": "1257.04 XLM"
+      "tx": "bfeae2013c0d584baf198d7cd4ee0b8ef8e4f139e14cd89346651c0ad9bd3fb9",
+      "link": "https://stellar.expert/explorer/testnet/tx/bfeae2013c0d584baf198d7cd4ee0b8ef8e4f139e14cd89346651c0ad9bd3fb9",
+      "instructions": 4483552,
+      "note": "1254.45 XLM"
     },
     {
       "scene": "Vault withdrawal with two keys (recovery key + passkey) back to Mum's Lifeboat",
       "result": "PASS",
-      "tx": "b00a25361194ccb25f66ba04b787297334c542328cc1ebc509b3c54497edac67",
-      "link": "https://stellar.expert/explorer/testnet/tx/b00a25361194ccb25f66ba04b787297334c542328cc1ebc509b3c54497edac67",
+      "tx": "a309dc9c7f16563de60559eaf6f90d96978ca474318f80059d3f6753e443a54d",
+      "link": "https://stellar.expert/explorer/testnet/tx/a309dc9c7f16563de60559eaf6f90d96978ca474318f80059d3f6753e443a54d",
       "instructions": 7920857,
-      "note": "1256.04 XLM"
+      "note": "1253.45 XLM"
     },
     {
       "scene": "Unfreeze: Mum's passkey plus a guardian",
       "result": "PASS",
-      "tx": "a61fa7bcb99435fcb2ae700d4b1e2d62b46f6c0e0f7ff700357ea66f7b9c0cce",
-      "link": "https://stellar.expert/explorer/testnet/tx/a61fa7bcb99435fcb2ae700d4b1e2d62b46f6c0e0f7ff700357ea66f7b9c0cce",
+      "tx": "d02fcc13e106cf6627b34f22a2216aaf23e7b35f75bf056e23816afd5df4b5a5",
+      "link": "https://stellar.expert/explorer/testnet/tx/d02fcc13e106cf6627b34f22a2216aaf23e7b35f75bf056e23816afd5df4b5a5",
       "instructions": 9472710
     },
     {
@@ -146,8 +146,8 @@
     {
       "scene": "Mum cancels the pressured transfer",
       "result": "PASS",
-      "tx": "1d1aecf8c07c81d838371710770895bc7adf541df483feee4cfcc05e9ef188bf",
-      "link": "https://stellar.expert/explorer/testnet/tx/1d1aecf8c07c81d838371710770895bc7adf541df483feee4cfcc05e9ef188bf",
+      "tx": "72567b2e9e1f2601defedfe8e0654297a69fc7bf8d8c35faff8b424509e57de2",
+      "link": "https://stellar.expert/explorer/testnet/tx/72567b2e9e1f2601defedfe8e0654297a69fc7bf8d8c35faff8b424509e57de2",
       "instructions": 5928887
     },
     {

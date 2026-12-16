@@ -30,7 +30,7 @@ import { AnyChainSheet, CashOutSheet, MONEY_ACTIONS, TopUpSheet } from "@/compon
 import Guardian from "./Guardian";
 import Settings from "./Settings";
 import { client, freezeKey, snapshot, usePoll, API, type HistoryEvent, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
-import { countdown, explorer, ngn, short, usd, usd7, xlm } from "@/lib/format";
+import { countdown, explorer, ngn, ngnRateLabel, short, usd, usd7, useFx, xlm } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -189,6 +189,7 @@ function Ring({ value, max, size = 76 }: { value: number; max: number; size?: nu
 }
 
 function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMoney, refresh }: { session: Session; wallet: Wallet; snap?: Snapshot; error?: string; hist: HistoryEvent[]; onSend: () => void; onReceive: () => void; onMoney: (k: (typeof MONEY_ACTIONS)[number]["k"]) => void; refresh: () => void }) {
+  const fxNow = useFx();
   const [robbed, setRobbed] = useState(false);
   const { t } = useI18n();
   const frozen = snap?.status.frozen;
@@ -242,6 +243,9 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
             </motion.div>
             <div className="mt-1 text-sm text-muted-foreground tabular">
               {xlm(snap.balance)} XLM · ≈ {ngn(snap.balanceUsd)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-muted-foreground/70 tabular" title={fxNow.detail} data-testid="fx-rate">
+              {ngnRateLabel(fxNow)}
             </div>
           </>
         ) : error ? (

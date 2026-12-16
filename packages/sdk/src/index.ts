@@ -11,3 +11,4 @@ export * from "./policy.ts";
 export * from "./protect.ts";
 export * from "./qrparts.ts";
 export * from "./recovery.ts";
+export * from "./proof.ts";
