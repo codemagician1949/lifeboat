@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Clock, Copy, ExternalLink, Fingerprint, Loader2, Radar, Snowflake, Zap } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
+import { depositAddress } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -224,6 +225,17 @@ export function SendSheet({ open, onOpenChange, session, snap, onDone, prefill }
 }
 
 export function ReceiveSheet({ open, onOpenChange, account }: { open: boolean; onOpenChange: (o: boolean) => void; account: string }) {
+  const [mode, setMode] = useState<"plain" | "exchange">("plain");
+  // A per-account deposit id: stable across visits so an exchange whitelist keeps working.
+  const [depId, setDepId] = useState<bigint>(() => {
+    const k = `lifeboat.depositId.${account}`;
+    const saved = localStorage.getItem(k);
+    if (saved) return BigInt(saved);
+    const v = BigInt(1 + Math.floor(Math.random() * 999_999));
+    localStorage.setItem(k, v.toString());
+    return v;
+  });
+  const shown = useMemo(() => (mode === "plain" ? account : depositAddress(account, depId)), [mode, account, depId]);
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="glass mx-auto max-w-md select-text border-white/10 bg-[oklch(0.19_0.035_245/0.92)]">
@@ -233,23 +245,53 @@ export function ReceiveSheet({ open, onOpenChange, account }: { open: boolean; o
             <DrawerTitle className="font-display text-3xl font-normal">Receive</DrawerTitle>
             <DrawerDescription>Share this address. Anyone on Stellar can send XLM or USDC to it.</DrawerDescription>
           </DrawerHeader>
-          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-2 rounded-3xl bg-white p-4">
-            <QRCodeSVG value={account} size={200} />
+          <div role="tablist" className="mb-3 grid w-full grid-cols-2 gap-1 rounded-2xl bg-white/5 p-1 text-sm">
+            {(
+              [
+                ["plain", "Stellar address"],
+                ["exchange", "Exchange deposit"],
+              ] as const
+            ).map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={cn("h-10 rounded-xl transition", mode === k ? "bg-white/15 text-foreground" : "text-muted-foreground")}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <motion.div key={shown} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-2 rounded-3xl bg-white p-4">
+            <QRCodeSVG value={shown} size={200} />
           </motion.div>
-          <div className="mt-5 break-all rounded-xl bg-white/5 p-3 font-mono text-xs">{account}</div>
+          <div data-testid="receive-address" className="mt-5 break-all rounded-xl bg-white/5 p-3 font-mono text-xs">{shown}</div>
           <Button
             variant="outline"
             className="mt-4 h-11 w-full rounded-2xl"
             onClick={() => {
-              void navigator.clipboard.writeText(account);
+              void navigator.clipboard.writeText(shown);
               toast.success("Address copied");
             }}
           >
             <Copy data-icon="inline-start" /> Copy address
           </Button>
-          <p className="mt-4 text-xs text-muted-foreground">
-            This is a contract address (C…). Some exchanges can't send to it yet; see the README for the workaround.
-          </p>
+          {mode === "plain" ? (
+            <p className="mt-4 text-xs text-muted-foreground">This is a contract address (C…). If an exchange won't accept it, use “Exchange deposit”, “Any chain” or “Top up”.</p>
+          ) : (
+            <div className="mt-4 space-y-2 text-left text-xs text-muted-foreground">
+              <p>
+                A muxed contract address (W…): your Lifeboat with deposit tag <span className="font-mono text-foreground">#{depId.toString()}</span> built in. Money lands in this same Lifeboat; the tag shows up in your history so you can tell
+                exchange deposits apart.
+              </p>
+              <p>Exchange support for W… addresses varies. If yours rejects it, send to the plain address, or use “Any chain” (USDC via CCTP) or “Top up” (anchor).</p>
+              <button
+                className="underline underline-offset-2"
+                onClick={() => {
+                  const v = BigInt(1 + Math.floor(Math.random() * 999_999));
+                  localStorage.setItem(`lifeboat.depositId.${account}`, v.toString());
+                  setDepId(v);
+                }}
+              >
+                New deposit tag
+              </button>
+            </div>
+          )}
         </div>
       </DrawerContent>
     </Drawer>

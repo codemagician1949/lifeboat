@@ -31,3 +31,4 @@ fuzz/artifacts/
 fuzz/corpus/
 *.sqlite*
 .vercel/
+docs/screenshots/_failure.png

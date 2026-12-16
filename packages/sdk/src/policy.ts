@@ -59,3 +59,25 @@ export function predictTransfer(p: {
         : `${usd(p.amountUsd)} is over the ${usd(left)} left today, so it waits ${Number(delay) / 3600}h and any guardian can veto it.`,
   };
 }
+
+// ---- exchange deposit addresses (CAP-84 muxed contract addresses) -----------------------
+
+import { StrKey } from "@stellar/stellar-sdk";
+
+/**
+ * A `W…` deposit address for a Lifeboat: the same contract plus a 64-bit id
+ * (CAP-84). Money sent to it lands in the Lifeboat; the transfer event carries
+ * `to_muxed_id`, so deposits can be told apart (one id per exchange).
+ */
+export function depositAddress(lifeboat: string, id: bigint): string {
+  if (id < 0n || id >= 1n << 64n) throw new Error("id must fit in 64 bits");
+  const b = new Uint8Array(40);
+  b.set(StrKey.decodeContract(lifeboat), 0);
+  new DataView(b.buffer).setBigUint64(32, id);
+  return StrKey.encodeMuxedContract(Buffer.from(b));
+}
+
+export function parseDepositAddress(w: string): { lifeboat: string; id: bigint } {
+  const b = new Uint8Array(StrKey.decodeMuxedContract(w));
+  return { lifeboat: StrKey.encodeContract(Buffer.from(b.slice(0, 32))), id: new DataView(b.buffer, b.byteOffset).getBigUint64(32) };
+}

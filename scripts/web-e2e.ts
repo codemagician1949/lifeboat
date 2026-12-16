@@ -29,6 +29,11 @@ const shot = (p: Page, name: string) => p.screenshot({ path: `${SHOTS}${name}.pn
 const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 900 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
+process.on("unhandledRejection", async (e) => {
+  console.error(e);
+  await page.screenshot({ path: "docs/screenshots/_failure.png" }).catch(() => {});
+  process.exit(1);
+});
 page.on("pageerror", (e) => console.error("  page error:", e.message));
 
 // A platform authenticator with user verification, like Face ID / Touch ID.
@@ -92,6 +97,19 @@ await page.getByText("went to").waitFor({ timeout: 120_000 });
 ok("$2 sent instantly, signed by the browser passkey on-chain");
 await page.getByRole("button", { name: "Done" }).click();
 
+// Receive: plain C-address and the exchange deposit (muxed W…) address.
+await page.getByRole("button", { name: "Receive", exact: true }).first().click();
+const plain = (await page.getByTestId("receive-address").innerText()).trim();
+await page.getByRole("tab", { name: "Exchange deposit" }).click();
+await page.waitForTimeout(300);
+const muxed = (await page.getByTestId("receive-address").innerText()).trim();
+if (!plain.startsWith("C") || !/^W[A-Z2-7]{68}$/.test(muxed)) throw new Error(`bad receive addresses ${plain} / ${muxed}`);
+await shot(page, "receive-exchange-deposit");
+await page.mouse.click(200, 40);
+await page.getByTestId("receive-address").waitFor({ state: "hidden" });
+await page.waitForTimeout(400);
+ok("Receive shows the C-address and an exchange deposit W-address");
+
 // $15 waits.
 await page.getByRole("button", { name: "Send", exact: true }).first().click();
 await page.getByRole("button", { name: "Stranger" }).click();
@@ -105,7 +123,10 @@ ok("$15 queued: waits 24h");
 await page.getByRole("button", { name: "Done" }).click();
 
 // Guardian veto with the Copilot.
-await page.getByText("Guardian", { exact: true }).last().click();
+await page.locator("nav").getByText("Guardian", { exact: true }).first().click({ timeout: 20_000 }).catch(async (e) => {
+  await page.screenshot({ path: "docs/screenshots/_failure.png" });
+  throw e;
+});
 await page.getByText(/Guardian Copilot/).waitFor({ timeout: 60_000 });
 await page.waitForTimeout(1200);
 await shot(page, "guardian-copilot");
@@ -117,20 +138,20 @@ await page.getByText(/Vetoed #/).waitFor({ timeout: 120_000 });
 ok("guardian vetoed with ML-DSA-65 after reading the Copilot");
 
 // Languages + Parent mode.
-await page.getByText("Rules", { exact: true }).last().click();
+await page.locator("nav").getByText("Rules", { exact: true }).first().click();
 await page.getByRole("button", { name: "Yorùbá", exact: true }).click();
 await page.getByText("Lifeboat ń dáàbò bò ó").first().waitFor().catch(() => {});
 const parentRow = page.locator("div.rounded-xl", { hasText: "Ipò òbí" }).last();
 await parentRow.getByRole("switch").click();
-await page.getByText("Ilé", { exact: true }).last().click().catch(() => {});
+await page.locator("nav").getByText("Ilé", { exact: true }).first().click().catch(() => {});
 await page.getByText("Ràn mí lọ́wọ́").waitFor({ timeout: 20_000 });
 await page.waitForTimeout(800);
 await shot(page, "parent-mode-yoruba");
 ok("Parent mode in Yorùbá: big text, just Send / Receive / Help");
 await page.getByText("Fi gbogbo rẹ̀ hàn").click();
-await page.getByText("Òfin", { exact: true }).last().click();
+await page.locator("nav").getByText("Òfin", { exact: true }).first().click();
 await page.getByRole("button", { name: "English", exact: true }).click();
-await page.getByText("Home", { exact: true }).last().click();
+await page.locator("nav").getByText("Home", { exact: true }).first().click();
 await page.getByText("Protected by Lifeboat").waitFor();
 
 // Cash out through a real SEP-24 anchor (SEP-45 sign-in with the browser passkey).
@@ -178,13 +199,13 @@ await shot(gp, "guardian-inbox");
 ok(`guardian made an ML-DSA-65 key on their own device (${fingerprint.slice(0, 8)}…), encrypted + backed up`);
 await gctx.close();
 
-await page.getByText("Rules", { exact: true }).last().click();
+await page.locator("nav").getByText("Rules", { exact: true }).first().click();
 await page.getByRole("button", { name: /Invite/ }).click();
 await page.getByPlaceholder(/fingerprint/).fill(fingerprint);
 await page.getByRole("button", { name: /Add \(48h\)/ }).click();
 await page.getByText(/Guardian proposed/).waitFor({ timeout: 120_000 });
 ok("owner proposed the new guardian on-chain (active after 48h, vetoable)");
-await page.getByText("Home", { exact: true }).last().click();
+await page.locator("nav").getByText("Home", { exact: true }).first().click();
 
 // Duress: lock, enter the duress PIN.
 await page.getByRole("button", { name: "Lock", exact: true }).click();

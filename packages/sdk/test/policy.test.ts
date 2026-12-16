@@ -35,3 +35,16 @@ describe("policy prediction mirrors the contract tiers", () => {
     expect(predictTransfer({ ...base, amountUsd: 1n, frozen: true }).outcome).toBe("blocked");
   });
 });
+
+import { depositAddress, parseDepositAddress } from "../src/index.ts";
+import { Address } from "@stellar/stellar-sdk";
+
+describe("exchange deposit addresses (CAP-84 W…)", () => {
+  test("round-trips and encodes as a muxed contract ScAddress", () => {
+    const c = "CBR3O3IEFWAPH3E6BSC327LULL5K2NAEZTJ7CONUEXEL2DGKMRCLWI3X";
+    const w = depositAddress(c, 42n);
+    expect(w.startsWith("W")).toBe(true);
+    expect(parseDepositAddress(w)).toEqual({ lifeboat: c, id: 42n });
+    expect(Address.fromString(w).type).toBe("muxedContract");
+  });
+});

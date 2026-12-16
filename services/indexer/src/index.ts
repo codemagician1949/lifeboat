@@ -159,6 +159,8 @@ export class Indexer {
             const [from, to] = [String(topics[1]), String(topics[2])];
             const raw = scValToNative(e.value) as unknown;
             const amount = typeof raw === "object" && raw && "amount" in raw ? (raw as { amount: bigint }).amount : raw;
+            // CAP-84: a payment to a muxed address (W… / M…) carries the id here (e.g. an exchange deposit tag).
+            const mux = typeof raw === "object" && raw && "to_muxed_id" in raw ? (raw as { to_muxed_id: unknown }).to_muxed_id : undefined;
             for (const [who, name] of [[from, "transfer_out"], [to, "transfer_in"]] as const) {
               if (!mine.has(who)) continue;
               const row: EventRow = {
@@ -168,7 +170,7 @@ export class Indexer {
                 contract: who,
                 name,
                 topics: [name, from, to],
-                data: { from, to, amount, token: e.contractId?.contractId() ?? "" },
+                data: { from, to, amount, token: e.contractId?.contractId() ?? "", ...(mux != null && name === "transfer_in" ? { muxedId: String(mux) } : {}) },
                 tx: e.txHash,
               };
               const r = this.db

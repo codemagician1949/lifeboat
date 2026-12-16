@@ -20,6 +20,7 @@
     "cctp:e2e": "bun run scripts/cctp-e2e.ts",
     "mcp": "bun run services/mcp/src/index.ts",
     "mcp:e2e": "bun run scripts/mcp-e2e.ts",
+    "deposit:e2e": "bun run scripts/deposit-e2e.ts",
     "web": "bun --cwd apps/web run dev",
     "demo": "bun run scripts/demo.ts",
     "verify": "bun run scripts/verify.ts"

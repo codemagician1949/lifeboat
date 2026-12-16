@@ -369,6 +369,11 @@ function Pending({ session, snap, refresh }: { session: Session; snap?: Snapshot
   );
 }
 
+/** Testnet Stellar Asset Contracts (deployments/testnet.json assets). */
+const UNIT: Record<string, string> = {
+  CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC: "XLM",
+  CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA: "USDC",
+};
 const EVT: Record<string, { icon: typeof Home; tone: string; title: (e: HistoryEvent) => string }> = {
   queued: { icon: Clock, tone: "wait", title: (e) => `Transfer #${e.topics[1]} queued · ${usd(usd7(e.data.usd as string))}` },
   executed: { icon: ArrowUpRight, tone: "safe", title: (e) => `Sent ${xlm(e.data.amount as string)} XLM to ${short(e.data.to as string)}${e.data.early ? " (released early)" : ""}` },
@@ -383,6 +388,11 @@ const EVT: Record<string, { icon: typeof Home; tone: string; title: (e: HistoryE
   admin_applied: { icon: Check, tone: "safe", title: (e) => `Rule change #${e.topics[1]} applied` },
   limits_tightened: { icon: ShieldCheck, tone: "safe", title: () => "Limits tightened (instant)" },
   contact_removed: { icon: X, tone: "muted", title: () => "Contact removed" },
+  transfer_in: {
+    icon: ArrowDownLeft,
+    tone: "safe",
+    title: (e) => `Received ${xlm(e.data.amount as string)} ${UNIT[e.data.token as string] ?? "tokens"} from ${short(e.data.from as string)}${e.data.muxedId ? ` · deposit tag #${e.data.muxedId as string}` : ""}`,
+  },
 };
 const toneCls: Record<string, string> = {
   safe: "bg-safe/10 text-safe ring-safe/25",
