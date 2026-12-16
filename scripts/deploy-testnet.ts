@@ -7,6 +7,7 @@
  *   factory      immutable, account Wasm fixed at deploy
  *   account      "Mum": deployed by the factory with her passkey's signature
  *   decoy        same Wasm, its own passkey/guardian/vault, small balance
+ *   scam-radar   advisory, weighted guardian reports; reads the factory registry
  *
  * Run: stellar contract build && bun run scripts/deploy-testnet.ts
  */
@@ -75,17 +76,23 @@ export async function deploy(chain = new Chain()) {
 
   // 1. Wasm (skip if the recorded hash equals the local file's hash).
   d.wasm ??= {};
-  for (const name of ["price_guard", "lifeboat_vault", "lifeboat_factory", "lifeboat_account"]) {
+  for (const name of ["price_guard", "lifeboat_vault", "lifeboat_factory", "lifeboat_account", "scam_radar"]) {
     const bytes = new Uint8Array(readFileSync(`${root}target/wasm32v1-none/release/${name}.wasm`));
     const h = createHash("sha256").update(bytes).digest("hex");
     if (d.wasm[name] !== h) {
       await chain.uploadWasm(deployer, bytes);
+      // Older accounts and vaults keep running their Wasm; remember it.
+      if (d.wasm[name]) {
+        d.wasmHistory ??= {};
+        d.wasmHistory[name] = [...new Set([...(d.wasmHistory[name] ?? []), d.wasm[name]])];
+      }
       d.wasm[name] = h;
       console.log(`✔ uploaded ${name} ${h.slice(0, 12)}…`);
       // A new Wasm invalidates contracts built from it.
       if (name === "price_guard") delete d.priceGuard;
       if (name === "lifeboat_vault") delete d.vault;
       if (name === "lifeboat_factory" || name === "lifeboat_account") delete d.factory;
+      if (name === "scam_radar") delete d.radar;
       save(d);
     }
   }
@@ -142,8 +149,20 @@ export async function deploy(chain = new Chain()) {
     d.txs.deployFactory = link(r.hash);
     delete d.account;
     delete d.decoy;
+    delete d.radar;
     save(d);
     console.log(`✔ factory ${r.id}`);
+  }
+
+  // 4b. Scam radar: advisory, no admin; weights reports by account age and balance.
+  if (!d.radar) {
+    const r = await chain.deploy(deployer, wasm("scam_radar"), [
+      sv.struct({ assets: sv.vec([sv.addr(native), sv.addr(usdc)]), factory: sv.addr(d.factory), price_guard: sv.addr(d.priceGuard) }),
+    ]);
+    d.radar = r.id;
+    d.txs.deployRadar = link(r.hash);
+    save(d);
+    console.log(`✔ scam radar ${r.id}`);
   }
 
   // 5. Accounts through the factory, each authorized by its own passkey.

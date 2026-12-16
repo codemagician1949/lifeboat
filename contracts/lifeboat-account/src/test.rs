@@ -390,6 +390,34 @@ fn unknown_contract_call_is_denied_by_default() {
 }
 
 #[test]
+fn sep45_anchor_sign_in_is_allowed_but_cannot_carry_a_transfer() {
+    let s = Setup::new(1);
+    let anchor_auth = Address::generate(&s.env);
+    let sign_in = ctx(&s.env, &anchor_auth, "web_auth_verify", vec![&s.env]);
+    assert_eq!(s.check(vec![&s.env, sign_in.clone()]), Ok(()));
+    // Any token movement bundled with it is still checked on its own.
+    let thief = Address::generate(&s.env);
+    assert_eq!(
+        s.check(vec![
+            &s.env,
+            sign_in,
+            ctx(
+                &s.env,
+                &s.usdc,
+                "transfer",
+                vec![
+                    &s.env,
+                    s.acct.address.into_val(&s.env),
+                    thief.into_val(&s.env),
+                    (1_000 * USD).into_val(&s.env)
+                ]
+            )
+        ]),
+        Err(Error::OverInstantCap)
+    );
+}
+
+#[test]
 fn allowlisted_call_needs_the_48h_path() {
     let s = Setup::new(1);
     s.env.mock_all_auths();

@@ -147,3 +147,15 @@ fn same_config_cannot_be_deployed_twice() {
     s.f.deploy(&c, &sign(&s, &s.victim, &c));
     assert!(s.f.try_deploy(&c, &sign(&s, &s.victim, &c)).is_err());
 }
+
+#[test]
+fn records_when_each_account_was_deployed() {
+    use soroban_sdk::testutils::Ledger;
+    let s = setup();
+    s.env.ledger().set_timestamp(1_000_000);
+    let c = config(&s, &s.victim, &Address::generate(&s.env), 1);
+    let a = s.f.deploy(&c, &sign(&s, &s.victim, &c));
+    assert_eq!(s.f.deployed_at(&a), Some(1_000_000));
+    // Anything not deployed by this factory has no record.
+    assert_eq!(s.f.deployed_at(&Address::generate(&s.env)), None);
+}

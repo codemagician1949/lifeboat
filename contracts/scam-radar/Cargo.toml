@@ -1,0 +1,19 @@
+[package]
+name = "scam-radar"
+description = "Shared, advisory scam radar: guardian vetoes flag recipient addresses for every Lifeboat. Never blocks or moves funds."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+lifeboat-common = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+test-utils = { workspace = true }

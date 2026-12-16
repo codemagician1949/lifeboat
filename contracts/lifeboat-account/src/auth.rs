@@ -10,6 +10,7 @@
 //! | this account's own functions    | allowed (each function enforces its own rules)              |
 //! | token `transfer(from=us, ..)`   | not frozen; priced; within the instant or contact 24h cap   |
 //! | token `approve(from=us, ..)`    | not frozen; full allowance priced and counted against the cap |
+//! | SEP-45 `web_auth_verify`        | allowed: an anchor sign-in moves nothing (see below)        |
 //! | any other contract function     | only if (contract, function) is allowlisted, not frozen     |
 //! | contract creation               | denied                                                      |
 //!
@@ -22,7 +23,7 @@ use soroban_sdk::{
     crypto::Hash,
     symbol_short,
     xdr::ToXdr,
-    Address, BytesN, Env, MuxedAddress, TryFromVal, Val, Vec,
+    Address, BytesN, Env, MuxedAddress, Symbol, TryFromVal, Val, Vec,
 };
 
 use crate::policy::Ring;
@@ -137,6 +138,13 @@ fn check_contract_context(
     }
     if c.fn_name == symbol_short!("approve") {
         return check_approve(e, cfg, me, frozen, &c.contract, &c.args, rings);
+    }
+    // SEP-45 web authentication (signing in to an anchor for a naira
+    // cash-out). The call only checks signatures and moves nothing. If the
+    // contract tried to move our tokens inside it, that `transfer` would
+    // need its own authorization context, which this loop checks on its own.
+    if c.fn_name == Symbol::new(e, "web_auth_verify") {
+        return Ok(());
     }
     if storage::allowed(e, &c.contract, &c.fn_name) {
         return if frozen { Err(Error::Frozen) } else { Ok(()) };

@@ -7,11 +7,12 @@
   "txs": {
     "deployPriceGuard": "https://stellar.expert/explorer/testnet/tx/b5c4790fb1ce57f1d1b452b7548292aec2653508b69d8d31bf97e72a002eda9f",
     "deployVault": "https://stellar.expert/explorer/testnet/tx/d6bd1b5eb7d8edc334e1f6d54c336bdfc4d4d3540d6e2fb7ccae410b60563598",
-    "deployFactory": "https://stellar.expert/explorer/testnet/tx/63832c381130ef6c8f5ad5e4ec16a964b5e3def23cffbf561a3b51b645bdb0bc",
-    "deployAccount": "https://stellar.expert/explorer/testnet/tx/4a9ad2d576c1445f5dd3d1b1e0af9d2a24cc155ead23d25c119b012c3edf9d38",
-    "fundAccount": "https://stellar.expert/explorer/testnet/tx/60b8f6017de58145517fa5ca5ac0c52b3d270a1328e78b75eca0d269c24c1128",
-    "deployDecoy": "https://stellar.expert/explorer/testnet/tx/93593d4f2e4d3dd2d5b66f9ff70af4a62598e6a3b60830ec8ae379197a28b52b",
-    "fundDecoy": "https://stellar.expert/explorer/testnet/tx/60d69e5cc56d37256c6dd633f0ba89518e3d011a3c88cb638e52e1773dfe7fcc"
+    "deployFactory": "https://stellar.expert/explorer/testnet/tx/54ca7b0b968bc4d22e3f6ff56f0172aaf91df0c6b523a68065f93988c61e1993",
+    "deployAccount": "https://stellar.expert/explorer/testnet/tx/a5204b8db2c5b7ba26f4018fb43e6f6c7b1da04fe5558903e51434dabc2967da",
+    "fundAccount": "https://stellar.expert/explorer/testnet/tx/a4bd04449e8d5c3bb0fc9f0442c017a1ec6b16fbf9d54fc98de5064ee66f42d3",
+    "deployDecoy": "https://stellar.expert/explorer/testnet/tx/5a3c916e7c67670cb089f4caa29dc32b8d50cfde02f34d393d9ac876312ab7ba",
+    "fundDecoy": "https://stellar.expert/explorer/testnet/tx/6706cc25df4f372a2aa236e2536d8c5d173499587b8d974e513f2787843059df",
+    "deployRadar": "https://stellar.expert/explorer/testnet/tx/62ebcb28f1e413a63e90466e402e2b81792971446bada6ebe927cbd171bd7d54"
   },
   "deployer": "GA6MAXWHCGOBXPTYNRGCBJVHNBEAYATL6MDP2UQZX6CWKVJP6Y5SGLDN",
   "people": {
@@ -24,13 +25,23 @@
   "wasm": {
     "price_guard": "a1023e2edffea54dab61fe8ef65784ad04db6a8da043af4b0e95d1a6a2ae1762",
     "lifeboat_vault": "84c13c4715ba3748eda851ecea238ec35a767c4de82f98a0617a97597af8e5dc",
-    "lifeboat_factory": "bd3c22d2a5a8bbc331e91d5d4deceb249ef38dd271e2b77ad1204e4da9f16b3c",
-    "lifeboat_account": "3cf25aa23f16ea805247cdee069724509ad5eb881ff2314691661fe44bc9c6ce"
+    "lifeboat_factory": "4db0bc72d940551078420df97eff9b44f2dc4f8392bdfe2b6bb47dfe2d87a4e1",
+    "lifeboat_account": "c736ca0c21b35ca5d5da2d7cd7515edb64fa07fcb8f21df29cc11ebea7ff1301",
+    "scam_radar": "040a84e46ddbec6770310069c1dc556475081ac1f2bddba32fca24db0b1918b1"
   },
   "priceGuard": "CA7PYEED35GT37U377O4JL4CV7G3UER5FV3T6UOXMGWY5MH3TVODWYE3",
   "vault": "CDKHTSYVDRAC5LOKOJCUUUB37VVKNZ2YDXLAJBYTKE2EQXGUTE4DUJS5",
-  "factory": "CBIH7Z5BU5JCRHKGNGPNB2VO467AXGC4QEW32SOFHB35VCJE46NQWZRU",
-  "account": "CA5EU53L7ERJUXA6RPSL2MFVOPNCKAPOUZ4VKVJC4WQU4ZIPOKC3YN5M",
-  "decoy": "CDQ5GNQUMQMBDFKQJ7WEGIHLOHPTZFW5SBERLC3GZNOLWS4WEMFRB244",
-  "updatedAt": "2026-12-15T18:01:09.942Z"
+  "updatedAt": "2026-12-15T23:29:29.152Z",
+  "factory": "CBPJAYFEZL237X3YXIH4VRCP2EY6PS7ML7LRCJDJGW6BTBTUFY7W5YQQ",
+  "radar": "CD34ZUMVQKRPNQ6PQH3CQWUMKH23FOSFKFIIRCLAKBBAUR5GUL2Q5J4B",
+  "account": "CDWRPGWG2PYL6NCKUFCLPY44X24PAKBUX4OSDPFHZTQO3F2RWNPAHBBZ",
+  "decoy": "CAFAEIUVMA6H77QE5XXAONHOH3J5QEYOMOEPGJXZQ57DDJDBJ5FNABTG",
+  "wasmHistory": {
+    "lifeboat_account": [
+      "3cf25aa23f16ea805247cdee069724509ad5eb881ff2314691661fe44bc9c6ce"
+    ],
+    "lifeboat_factory": [
+      "bd3c22d2a5a8bbc331e91d5d4deceb249ef38dd271e2b77ad1204e4da9f16b3c"
+    ]
+  }
 }

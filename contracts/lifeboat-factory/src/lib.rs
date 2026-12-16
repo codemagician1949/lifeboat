@@ -14,6 +14,7 @@
 //!
 //! The factory keeps **no admin, upgrade or pause power** over what it
 //! deploys: it has no admin functions, and accounts never reference it.
+//! It only records *when* each account was deployed (`deployed_at`).
 #![no_std]
 
 use lifeboat_common::{
@@ -30,7 +31,13 @@ pub const DOMAIN: &[u8; 18] = b"LIFEBOAT-DEPLOY-v1";
 #[derive(Clone)]
 enum Key {
     AccountWasm,
+    /// When an account was deployed by this factory (read by the scam radar
+    /// to tell real, established Lifeboats from fresh ones).
+    Deployed(Address),
 }
+
+const DAY_LEDGERS: u32 = 17_280;
+const REGISTRY_TTL: u32 = 365 * DAY_LEDGERS;
 
 #[contractevent]
 pub struct AccountDeployed {
@@ -92,12 +99,30 @@ impl LifeboatFactory {
                 soroban_sdk::ContractExecutable::Wasm(wasm),
                 (config.clone(),),
             );
+        let key = Key::Deployed(account.clone());
+        e.storage().persistent().set(&key, &e.ledger().timestamp());
+        e.storage()
+            .persistent()
+            .extend_ttl(&key, REGISTRY_TTL, REGISTRY_TTL);
         AccountDeployed {
             account: account.clone(),
             config_hash: config_hash(&e, &config),
         }
         .publish(&e);
         Ok(account)
+    }
+
+    /// When `account` was deployed by this factory, or `None` if it wasn't.
+    /// A record only; it gives the factory no power over the account.
+    pub fn deployed_at(e: Env, account: Address) -> Option<u64> {
+        let key = Key::Deployed(account);
+        let t: Option<u64> = e.storage().persistent().get(&key);
+        if t.is_some() {
+            e.storage()
+                .persistent()
+                .extend_ttl(&key, REGISTRY_TTL / 2, REGISTRY_TTL);
+        }
+        t
     }
 
     pub fn account_wasm(e: Env) -> BytesN<32> {
