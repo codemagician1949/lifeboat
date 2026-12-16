@@ -17,6 +17,7 @@
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "playwright-core";
+import { fillAnchorForm } from "./lib/anchor-form.ts";
 
 const WEB = process.env.WEB_URL ?? "http://localhost:4173";
 const API = process.env.API_URL ?? "http://localhost:8787";
@@ -86,7 +87,20 @@ await page.getByRole("button", { name: /Create my Lifeboat/ }).click();
 await page.getByText("Building your Lifeboat").waitFor();
 await page.waitForTimeout(2500);
 await shot(page, "onboard-building");
-await page.getByText("Your vault's offline key.").waitFor({ timeout: 240_000 });
+{
+  // Wait for the Recovery Kit, but fail fast (with the app's own error text)
+  // if a deploy step fails, e.g. the relayer's per-IP faucet limit.
+  const kit = page.getByText("Your vault's offline key.");
+  const err = page.getByTestId("onboard-error");
+  const first = await Promise.race([
+    kit.waitFor({ timeout: 240_000 }).then(() => "kit"),
+    err.waitFor({ timeout: 240_000 }).then(() => "error"),
+  ]);
+  if (first === "error") {
+    await page.screenshot({ path: `${SHOTS}_failure.png` }).catch(() => {});
+    throw new Error(`onboarding failed in the app: ${(await err.innerText()).trim()}`);
+  }
+}
 ok("passkey created; vault, Lifeboat and decoy deployed via relayer; faucet funded");
 await shot(page, "recovery-kit");
 for (const label of ["I wrote it down or printed it", "It is not stored only on this phone", "Nobody else has seen it"]) await page.getByText(label).click();
@@ -174,12 +188,13 @@ await page.locator("input[inputmode=decimal]").last().fill("2");
 const popupP = page.waitForEvent("popup");
 await page.getByRole("button", { name: /^Cash out$/ }).last().click();
 const pop = await popupP;
-await pop.locator("#amount").waitFor({ timeout: 90_000 });
-for (const [id, v] of Object.entries({ amount: "2", name: "Adunni", surname: "Test", email: "adunni@example.com", bank: "Test Bank", account: "0123456789" })) {
-  if (await pop.locator(`#${id}`).count()) await pop.fill(`#${id}`, v);
-}
-await pop.getByRole("button", { name: /submit/i }).click();
-await page.getByText("Paid to the anchor").waitFor({ timeout: 180_000 });
+await fillAnchorForm(pop, "2");
+await page.getByText("Paid to the anchor").waitFor({ timeout: 180_000 }).catch(async (e) => {
+  await page.screenshot({ path: "docs/screenshots/_failure.png" }).catch(() => {});
+  await pop.screenshot({ path: "docs/screenshots/_failure-popup.png" }).catch(() => {});
+  console.error("  page says:", (await page.locator("[role=dialog], [data-vaul-drawer]").last().innerText().catch(() => "")).slice(0, 400));
+  throw e;
+});
 await shot(page, "cash-out");
 ok("cash-out: passkey SEP-45 sign-in, anchor form, instant payment to the anchor's muxed address");
 await page.getByRole("button", { name: "Done" }).click();

@@ -1,38 +1,72 @@
 # AGENTS.md: how an AI agent runs and checks this repo
 
-Everything runs against **Stellar testnet**. No secrets are needed.
+Everything runs against **Stellar testnet**. No secrets are needed: scripts make throwaway keys and fund them from friendbot.
 
 ## Setup
 
 ```bash
 bun install            # Bun ≥ 1.4
 # contracts only: Rust ≥ 1.91 with target wasm32v1-none, stellar-cli 30.0.1
+# formal proofs only: cargo install --locked kani-verifier && cargo kani setup
 ```
 
 ## Commands and expected output
 
+Offline:
+
 | Command | Expected last lines | Time |
 |---|---|---|
-| `bun run verify` | `PASS: all 7 steps` | ~3 min |
-| `SKIP_TESTNET=1 bun run verify` | `PASS: all 6 steps` (offline only) | ~1 min |
-| `cargo test --workspace` | `test result: ok.` for each crate; 98 tests total | ~30 s |
-| `bun test` | `28 pass` / `0 fail` | ~2 s |
+| `SKIP_TESTNET=1 bun run verify` | `PASS: all 6 steps` (fmt, clippy, cargo test, bun test, tsc, web build) | ~2 min |
+| `cargo test --workspace` | `test result: ok.` for each crate; 124 tests in total | ~1 min |
+| `bun test` | `68 pass` / `0 fail` (9 files) | ~3 s |
+| `cargo kani -p policy-proofs` plus one `--harness` flag per name in `.github/workflows/ci.yml` | `Complete - 8 successfully verified harnesses, 0 failures` | ~5 min. `rolling_cap_is_never_exceeded` has not finished in our runs |
+
+Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
+
+| Command | Expected last lines | Time |
+|---|---|---|
+| `bun run verify` | `PASS: all 12 steps (1 skipped, see above)`: 13 steps, of which CCTP is skipped (see below) | ~8 min |
 | `bun run demo:e2e` | `PASS: 22 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
-| `API_URL=https://api-production-49a0475c.up.railway.app bun run services:e2e` | `PASS: 12 backend checks` | ~1 min |
-| `WEB_URL=https://lifeboat-theta.vercel.app API_URL=https://api-production-49a0475c.up.railway.app bun run web:e2e` | `PASS: 8 browser checks` (needs Google Chrome) | ~2 min |
+| `bun run deposit:e2e` | 3 `✔` lines (balance +25 XLM, recipient is the C-address, `to_muxed_id`), then `PASS` | ~30 s |
+| `bun run example:protected` | `PASS: 5 checks` | ~1 min |
+| `bun run airgap:e2e` | `PASS: 5 checks` (the guardian response is carried by 10 QR codes) | ~1 min |
+| `bun run recovery:e2e` | `PASS: 6 checks` | ~1 min |
+| `bun run anchor:e2e` | `6/6 passed  PASS`. It may also log the test anchor's own "Empty collection" status for a withdrawal paid inside a contract call; that's the anchor's bookkeeping, see README | ~2 min |
+| `bun run cctp:e2e` | `SKIPPED: fund 0x… on Base Sepolia …` (exit code 2) unless that EVM key holds ETH and test USDC | 5 s |
+
+Against the live backend (`API=https://api-production-49a0475c.up.railway.app`):
+
+| Command | Expected last lines | Time |
+|---|---|---|
+| `curl $API/health` | `{"ok":true,"service":"lifeboat-api","network":"testnet",…}` | |
+| `API_URL=$API bun run services:e2e` | `PASS: 20 backend checks` | ~2 min |
+| `API_URL=$API bun run mcp:e2e` | `8/8 PASS` | ~1 min |
+| `WEB_URL=https://lifeboat-theta.vercel.app API_URL=$API bun run web:e2e` | `PASS: 17 browser checks` (needs Google Chrome) | ~5 min |
+| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 17 browser checks` | ~5 min |
 | `bun run demo` | `[api] lifeboat-api on :8787 …` then `Open http://localhost:5173` | 10 s |
-| `curl https://api-production-49a0475c.up.railway.app/health` | `{"ok":true,"service":"lifeboat-api","network":"testnet",…}` | |
+
+`bun run verify` also runs `services:e2e` and `mcp:e2e` when `API_URL` is set, `web:e2e` when `WEB_URL` is set, and Kani when `KANI=1` is set.
+
+Note: the relayer's practice faucet is rate-limited per IP (10 new Lifeboats an hour). Running `web:e2e` against the live API many times in an hour fails at onboarding with the app's own message, "rate limit".
 
 ## Layout
 
-- `contracts/`: `lifeboat-account` (the core: `__check_auth`, queue/veto/freeze/rescue, admin queue, schedules, inheritance), `lifeboat-vault`, `lifeboat-factory`, `price-guard`, `lifeboat-common` (pure policy math), `test-vectors`.
-- `packages/sdk`: TypeScript client, canonical ML-DSA payload builder, relay client. `packages/cli`: guardian CLI.
-- `services/`: relayer, indexer, alerts, keeper and copilot, served together by `services/api`.
-- `apps/web`: the PWA (owner, guardian and decoy modes).
-- `scripts/`: deploy, gate, demo, the three e2e suites, verify.
-- `deployments/testnet.json`: contract IDs. `deployments/testnet-demo.json`: the last demo run's tx hashes.
+- `contracts/`
+  - `lifeboat-account`: the core. `__check_auth`, queue/veto/freeze/rescue, admin queue, schedules, inheritance, recovery.
+  - `lifeboat-vault`, `lifeboat-factory`, `price-guard`, `scam-radar`.
+  - `lifeboat-common`: the pure policy math.
+  - `policy-proofs`: Kani harnesses on that same file.
+  - `test-vectors`.
+- `packages/sdk`: TypeScript client, canonical ML-DSA payload builder, relay client, CCTP, SEP-45/24, QR and recovery codes.
+- `packages/cli`: the guardian CLI (`lifeboat --help`): keygen, veto/freeze/rescue/recover, air-gapped `request` / `sign` / `submit`.
+- `services/`: relayer, indexer, alerts, keeper, copilot and mcp. They're served together by `services/api`.
+- `apps/web`: the PWA (owner, guardian, decoy and recovery modes).
+- `examples/protected-wallet`: "Protected mode" added to a plain wallet.
+- `scripts/`: deploy, gate, demo and the e2e suites, plus `verify`.
+- `deployments/testnet.json`: contract IDs, Wasm hashes, the release and Registry records. `deployments/testnet-demo.json`: the last demo run's tx hashes.
+- `.github/workflows/`: `ci.yml` (every push) and `release-contracts.yml` (tags: reproducible, attested Wasm).
 
 ## Rules
 
 - Testnet only. Don't commit keys: the relayer key comes from `RELAYER_SECRET` or is generated per run.
-- Refusals in the e2e output (`refused by the contract with X`) are simulations: the contract rejected the call and nothing was submitted. That is the expected result for those scenes.
+- Refusals in the e2e output (`refused by the contract with X`) are simulations. The contract rejected the call and nothing was submitted. That's the expected result for those scenes.

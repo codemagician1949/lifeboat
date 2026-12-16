@@ -1,43 +1,65 @@
 # STATUS (2026-12-16)
 
+Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet (E4 needs the user's explicit approval).
+
 ## Works, with proof
 
 | Area | Proof |
 |---|---|
-| Contracts: account, vault, factory, price-guard | 98 Rust tests incl. 3 property tests; deployed on testnet (`deployments/testnet.json`) |
-| Guardian ML-DSA-65 veto, freeze, rescue, early approval | `demo:e2e` on testnet, 22/22 scenes, hashes in `deployments/testnet-demo.json`; veto costs 4,396,319 CPU instructions |
-| Decoy + silent freeze | `demo:e2e` scenes; `web:e2e` steps 7–8 in a real browser |
-| Passkey owner signing from the browser | `web:e2e` with Chrome's virtual WebAuthn authenticator: real P-256 signatures accepted on-chain |
-| Relayer (fees sponsored, allowlist, rate limits, faucet) | `services:e2e` 12/12 against Railway |
-| Indexer, alerts feed, stats | `services:e2e` checks 6, 7, 12 |
-| Copilot (rules, 5 languages; Claude wording optional) | `bun test` eval: 13 synthetic cases, precision/recall 100% |
-| Guardian CLI incl. air-gapped request/sign/submit | manual testnet run (freeze tx `f6078005…`) |
-| Deployment | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app |
+| **Contracts:** account, vault, factory, price-guard, scam-radar | 124 Rust tests (account 62, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
+| **Verified build** | Release [v0.1.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0). Built twice in CI, byte-identical; Sigstore attestation per Wasm; `source_repo`/`source_rev`/`source_sha256` in the Wasm metadata. **All six testnet contracts were deployed from these files**: on-chain Wasm hash = `SHA256SUMS` (checked with `stellar contract fetch`) |
+| **Stellar Registry** (testnet) | 5 Wasm published as `unverified/lifeboat-*@0.1.0`; factory, price-guard and scam-radar registered by name. Tx links in `deployments/testnet.json → registry` |
+| **Guardian ML-DSA-65:** veto, freeze, rescue, early release | `demo:e2e`: 22/22 scenes on the release-built contracts. Veto = 4,429,254 CPU instructions. Hashes in `deployments/testnet-demo.json` |
+| **Duress:** decoy + silent freeze | `demo:e2e`; `web:e2e` steps 16–17 in a real browser |
+| **Passkey owner signing** in the browser | `web:e2e` with Chrome's virtual WebAuthn authenticator: real P-256 signatures accepted on-chain |
+| **Owner recovery** after a lost phone | Web flow (new passkey → code/QR → guardian signs → 7-day countdown → finish). CLI `recover` online and air-gapped. `recovery:e2e` 6/6; `web:e2e` steps 13–15; Rust `recovery_by_guardian_waits_7_days_owner_can_cancel` |
+| **Owner sees and cancels pending rule changes** | "Changes waiting" in Rules, with a red banner for a guardian-started recovery (`web:e2e` step 15) |
+| **Exchange deposits** (CAP-84 `W…` muxed addresses) | `deposit:e2e` (SAC credits the C-address; `to_muxed_id` shown as "deposit tag") |
+| **Naira ramp via SEP-24** (SDF test anchor stands in for a naira anchor) | `anchor:e2e` 6/6: SEP-45 sign-in with the passkey; small cash-out instant; big cash-out queues and keeps the memo id; top-up |
+| **Protected mode for any wallet** | `examples/protected-wallet` (~10-line diff); `example:protected` on testnet |
+| **Air-gapped guardian** | `airgap:e2e`: request (1 QR) → sign offline → 10 QR parts → submit in any order |
+| **Backend** (relayer, indexer, alerts, keeper, Copilot, scam radar, push, decoy activity) | `services:e2e` 20/20 against the live Railway API |
+| **MCP server** (read + request-only writes) | `mcp:e2e` 8/8 against the live API; 7 tools |
+| **Copilot** (rules; Claude wording optional) | `bun test` eval: 13 synthetic cases, precision/recall 100% |
+| **Kani proofs of the policy math** | 8 of 9 harnesses verified (`cargo kani -p policy-proofs`; CI runs these 8). The rolling-cap harness hasn't finished: even with bounded values the solver runs for a long time. The rolling cap is still covered by unit tests and the proptest `rolling_ring_never_exceeds_cap`. See the table in `docs/THREAT-MODEL.md` |
+| **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
+| **TS** | `bun test`: 68 tests in 9 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval) |
+| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **17/17** (2026-12-16) |
 
 ## Partial
 
-- Scheduled payments, inheritance (account and vault), guardian removal, owner recovery: contract + tests only, no UI.
-- Telegram alerts: code works with a bot token; no bot token is configured on the live API.
-- Languages: Copilot only; app UI is English. Translations not yet reviewed by native speakers.
-- Keeper: TTL extension and opt-in execute work; no decoy background activity.
-- Practice mode puts owner, guardian and freeze keys on one device. No separate guardian invite/PRF flow.
+- **CCTP "deposit from any chain":** SDK, relayer rule and UI are built and unit-tested. `cctp:e2e` reports SKIPPED: it needs a Base Sepolia key funded with ETH and testnet USDC, which we don't have.
+- **Anchor completion inside a contract call:** the SDF test anchor marks a withdrawal as "error: Empty collection can't be reduced" when the payment is made inside a contract call (`execute` / `guardian_approve`). It completes payments whose top-level operation is the token transfer. The money arrives; the anchor's bookkeeping doesn't match it. Anchor-side, logged by `anchor:e2e`.
+- **Alerts:** Telegram and WhatsApp code works with tokens (unit-tested), but no bot token is configured on the live API. Web Push is live (subscription tested; delivery depends on the browser).
+- **Languages:** 5 languages in the app and Copilot. Non-English strings are machine-assisted and **not yet reviewed by native speakers**; the app says so in Settings.
+- **Guardian key encryption:** PRF (passkey) or passphrase. The browser e2e covers the passphrase path; the PRF path hasn't been automated, because Chrome's virtual authenticator doesn't provide PRF.
+- **Practice mode** keeps owner, guardian, recovery and freeze keys on one device so one person can play both roles. The separate-device guardian flow (`/join`) is real and tested.
+- **A recovered phone** is owner-only: no duress PIN or decoy until those are set up again, and that setup isn't built.
+- **stellar.expert "verified source":** the release workflow reports each hash to stellar.expert's validation API (answer `{"ok":1}`), but we haven't seen a badge on the testnet contract pages. We don't claim one.
+- **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
 
-## Not built
+## Mocked or simulated
 
-CCTP inflow, SEP-24 anchor ramp, muxed exchange deposits, scam radar, WhatsApp / Web Push, Parent mode, guided drills beyond onboarding, Protected-mode sample wallet, MCP server, Registry badge, Kani proofs, mainnet.
-
-## Mocked
-
-- NGN rate is fixed (1,550/USD).
-- Practice money is testnet XLM from friendbot via the relayer's faucet.
-- Test recipients (Bob, Landlord, Stranger) are fixed testnet addresses.
+- The NGN rate is fixed at 1,550 per USD.
+- Practice money is testnet XLM from friendbot, through the relayer's faucet (rate-limited per IP).
+- Test recipients (Bob, Landlord, robber) are fixed testnet addresses.
+- The SDF test anchor stands in for a Nigerian anchor.
 
 ## Known issues
 
-- The air-gapped CLI response (~9.6 KB) is too large for one QR code; it needs multi-part QR or a file.
-- The indexer doesn't record plain SAC transfer events (instant sends, incoming payments); the app keeps a local log for those.
-- RPC event retention is ~7 days, so the indexer can't backfill older history.
+- RPC event retention is about 7 days, so the indexer can't backfill older history; stats cover that window.
+- The 7-day recovery wait and the 180-day inheritance can't be shown on testnet in real time. Rust tests cover them with ledger-time jumps.
+- `policy-proofs` re-runs the 9 policy unit tests, so `cargo test` counts them twice. The table above lists them separately.
+- The SDF test anchor's form is a React page that can clear its inputs while it finishes loading. Scripts that fill it automatically (`anchor:e2e`, `web:e2e`) now wait for it to settle, check the values stuck and resubmit if needed (`scripts/lib/anchor-form.ts`). A person typing into it isn't affected.
+- Fixed on 2026-12-16: after paying the anchor, the cash-out sheet waited without a time limit for the anchor to acknowledge, so a slow anchor could hide the receipt even though the payment was final. It now waits at most 45 s, then shows the receipt.
+- The relayer's practice faucet allows 10 new Lifeboats per IP per hour (it was 5), so repeated live test runs from one machine can hit it. The app then shows "the sponsor's rate limit was hit".
+- A stray Vercel project named `dist` was created by mistake during a redeploy. It's unused; the user can delete it.
 
-## How to run
+## Not done
 
-See README → How to run, and AGENTS.md for exact commands and expected output.
+- **E4 mainnet:** not deployed; it needs the user's explicit approval.
+- **Real-user quotes:** none yet. We won't add any until real people have tried it.
+
+## How to run everything
+
+See README → How to run, and `AGENTS.md` for every command with its expected output.

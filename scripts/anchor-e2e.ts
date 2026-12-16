@@ -34,6 +34,7 @@ import {
   scval as sv,
 } from "../packages/sdk/src/index.ts";
 import { loadKeys, fromHex } from "./lib/keys.ts";
+import { fillAnchorForm } from "./lib/anchor-form.ts";
 
 const d = await Bun.file("deployments/testnet.json").json();
 const chain = new Chain();
@@ -59,20 +60,7 @@ const fail = (name: string, detail: string) => {
 
 async function fill(page: Page, url: string, amount: string) {
   await page.goto(url);
-  await page.locator("#amount").waitFor({ timeout: 30_000 });
-  const values: Record<string, string> = {
-    amount,
-    name: "Adunni",
-    surname: "Test",
-    email: "adunni@example.com",
-    bank: "Test Bank",
-    account: "0123456789",
-  };
-  for (const [id, v] of Object.entries(values)) {
-    const el = page.locator(`#${id}`);
-    if (await el.count()) await el.fill(v);
-  }
-  await page.getByRole("button", { name: /submit/i }).click();
+  await fillAnchorForm(page, amount);
 }
 
 async function waitFor(a: Awaited<ReturnType<typeof anchorInfo>>, jwt: string, id: string, want: string[], tries = 40): Promise<Sep24Tx> {
@@ -95,6 +83,19 @@ async function waitFor(a: Awaited<ReturnType<typeof anchorInfo>>, jwt: string, i
   return t;
 }
 
+/** Fill the anchor's form; if the test anchor drops the submit (it stays
+ * "incomplete"), fill it once more before giving up. */
+async function fillAndWait(page: Page, a: Awaited<ReturnType<typeof anchorInfo>>, jwt: string, url: string, id: string, amount: string, want: string[]) {
+  await fill(page, url, amount);
+  let t = await waitFor(a, jwt, id, want, 15);
+  if (t.status === "incomplete") {
+    console.log("    (the test anchor ignored the form; submitting it again)");
+    await fill(page, url, amount);
+    t = await waitFor(a, jwt, id, want);
+  }
+  return t;
+}
+
 const muxFor = (t: Sep24Tx) => new MuxedAccount(new Account(t.withdraw_anchor_account!, "0"), t.withdraw_memo!).accountId();
 const stroops = (s: string) => BigInt(Math.round(Number(s) * 1e7));
 
@@ -111,8 +112,7 @@ try {
   {
     const w = await sep24Start(a, jwt, "withdraw", "native", d.account, "5");
     const page = await browser.newPage();
-    await fill(page, w.url, "5");
-    const t = await waitFor(a, jwt, w.id, ["pending_user_transfer_start"]);
+    const t = await fillAndWait(page, a, jwt, w.url, w.id, "5", ["pending_user_transfer_start"]);
     if (t.status !== "pending_user_transfer_start") throw new Error(`small cash-out: anchor stuck at ${t.status}`);
     const mux = muxFor(t);
     const r = await acct.transfer(owner, XLM, mux, stroops(t.amount_in!));
@@ -127,8 +127,7 @@ try {
   {
     const w = await sep24Start(a, jwt, "withdraw", "native", d.account, "10");
     const page = await browser.newPage();
-    await fill(page, w.url, "10");
-    const t = await waitFor(a, jwt, w.id, ["pending_user_transfer_start"]);
+    const t = await fillAndWait(page, a, jwt, w.url, w.id, "10", ["pending_user_transfer_start"]);
     if (t.status !== "pending_user_transfer_start") throw new Error(`big cash-out: anchor stuck at ${t.status}`);
     const mux = muxFor(t);
     const q = await acct.queue(owner, XLM, mux, stroops(t.amount_in!));

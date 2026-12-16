@@ -68,9 +68,11 @@ async function signIn(session: Session, a: AnchorInfo) {
   return jwt;
 }
 
-async function poll(a: AnchorInfo, jwt: string, id: string, want: string[], stop: () => boolean, onTick?: (t: Sep24Tx) => void) {
+async function poll(a: AnchorInfo, jwt: string, id: string, want: string[], stop: () => boolean, onTick?: (t: Sep24Tx) => void, timeoutMs = Infinity) {
+  const until = Date.now() + timeoutMs;
   for (;;) {
     if (stop()) throw new Error("cancelled");
+    if (Date.now() > until) throw new Error("timeout");
     const t = await sep24Status(a, jwt, id).catch(() => null);
     if (t) {
       onTick?.(t);
@@ -130,7 +132,10 @@ export function CashOutSheet({ open, onOpenChange, session, snap, onDone }: { op
         const r = await c.transfer(session.owner, cfg.assets.XLM, mux, stroops);
         addLocal(session.account, { hash: r.hash, kind: "sent", to: t.withdraw_anchor_account!, usd: usdAmt ?? 0, at: new Date().toISOString() });
         setAt(3);
-        await poll(a, jwt, s.id, ["completed", "pending_external", "pending_anchor"], () => cancelled.current).catch(() => null);
+        // The payment is final on-chain at this point. Give the anchor up to
+        // 45s to acknowledge it, but never hold the receipt hostage to the
+        // anchor's bookkeeping (its status page still shows the progress).
+        await poll(a, jwt, s.id, ["completed", "pending_external", "pending_anchor", "pending_stellar"], () => cancelled.current, undefined, 45_000).catch(() => null);
         setResult({ kind: "sent", hash: r.hash, usd: usdAmt ?? 0 });
       } else {
         const r = await c.queue(session.owner, cfg.assets.XLM, mux, stroops);

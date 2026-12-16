@@ -28,6 +28,19 @@ mod proofs {
         }
     }
 
+    /// Bucket-by-bucket equality. (`==` on the arrays lowers to a byte-wise
+    /// memcmp of 576 bytes, which would need a far higher unwind bound.)
+    fn same(a: &Ring, b: &Ring) -> bool {
+        let mut i = 0;
+        while i < BUCKETS {
+            if a.hour[i] != b.hour[i] || a.usd[i] != b.usd[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+
     fn any_ring() -> Ring {
         Ring {
             hour: kani::any(),
@@ -35,39 +48,62 @@ mod proofs {
         }
     }
 
-    /// A well-formed ring: every bucket holds 0..=u64::MAX micro-units
-    /// (u64::MAX at 7 decimals is about $1.8 trillion per hour, far above any
-    /// real balance). Corrupt (negative) and i128-sized buckets are covered
-    /// by `window_total_is_never_negative`, which uses the full i128 range.
-    fn any_wellformed_ring() -> Ring {
+    /// A ring seen from time `now`: each bucket is stamped with an hour
+    /// within 128 hours either side of `now` (so every live, recently stale
+    /// and future-stamped case occurs, including the 24h boundary) and holds
+    /// 0..=255. `now` itself is any u64. These bounds keep the exact-sum
+    /// assertion tractable for the SAT solver (a fully symbolic ring with
+    /// u64 hours ran for hours without an answer); the logic under test
+    /// (which bucket is live, stale-slot reuse, the window boundary, refusal
+    /// leaving state untouched) doesn't depend on value width. Full-width
+    /// i128 values, saturation and corrupt (negative) buckets are covered by
+    /// `window_total_is_never_negative` and `negative_spend_or_cap_is_refused`.
+    fn any_ring_near(now: u64) -> Ring {
+        let now_hour = now / HOUR;
         let mut r = Ring::new();
         let mut i = 0;
         while i < BUCKETS {
-            r.hour[i] = kani::any();
-            r.usd[i] = kani::any::<u64>() as i128;
+            let d: i8 = kani::any();
+            r.hour[i] = now_hour.wrapping_sub(d as i64 as u64);
+            r.usd[i] = kani::any::<u8>() as i128;
             i += 1;
         }
         r
     }
 
-    /// Rolling cap: a successful spend never leaves the window above the cap,
-    /// and a refused spend changes nothing. Holds for every well-formed ring,
-    /// every time, and every i128 amount and cap (no overflow, no panic).
+    /// Rolling cap: a successful spend never leaves the 24h window above the
+    /// cap and adds exactly the amount; a refused spend changes nothing.
+    /// For every `now`, every ring above, amount 0..=255 and cap 0..=65_535
+    /// (no overflow, no panic).
     #[kani::proof]
     #[kani::unwind(26)]
     fn rolling_cap_is_never_exceeded() {
-        let mut r = any_wellformed_ring();
+        let now: u64 = kani::any();
+        let mut r = any_ring_near(now);
+        let before = r;
+        let usd = kani::any::<u8>() as i128;
+        let cap = kani::any::<u16>() as i128;
+        if r.try_spend(now, usd, cap) {
+            assert!(r.total(now) <= cap);
+            assert!(r.total(now) == before.total(now) + usd);
+        } else {
+            assert!(same(&r, &before));
+        }
+    }
+
+    /// Negative amounts and caps are always refused and change nothing,
+    /// for every ring state (full i128 range) and time.
+    #[kani::proof]
+    #[kani::unwind(26)]
+    fn negative_spend_or_cap_is_refused() {
+        let mut r = any_ring();
         let before = r;
         let now: u64 = kani::any();
         let usd: i128 = kani::any();
         let cap: i128 = kani::any();
-        if r.try_spend(now, usd, cap) {
-            assert!(usd >= 0);
-            assert!(r.total(now) <= cap);
-            assert!(r.total(now) == before.total(now) + usd);
-        } else {
-            assert!(r == before);
-        }
+        kani::assume(usd < 0 || cap < 0);
+        assert!(!r.try_spend(now, usd, cap));
+        assert!(same(&r, &before));
     }
 
     /// Total is never negative (a corrupt bucket reads as i128::MAX: blocks spending).

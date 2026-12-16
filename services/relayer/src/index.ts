@@ -63,7 +63,7 @@ export class Relayer {
   private kinds = new Map<string, "account" | "vault" | "other">();
   private perAccount = new RateLimiter(60, 60 * 60 * 1000);
   private perIp = new RateLimiter(200, 60 * 60 * 1000);
-  private faucetIp = new RateLimiter(5, 60 * 60 * 1000);
+  private faucetIp = new RateLimiter(10, 60 * 60 * 1000);
   private fauceted = new Set<string>();
   /** Accounts the relayer has seen (deployed or used): the indexer follows them. */
   readonly onAccount = new Set<(id: string) => void>();

@@ -246,8 +246,8 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
               })}
             </div>
             {error && (
-              <div className="mt-6 rounded-2xl bg-danger/10 p-4 text-sm text-danger ring-1 ring-danger/30">
-                {error}
+              <div data-testid="onboard-error" className="mt-6 rounded-2xl bg-danger/10 p-4 text-sm text-danger ring-1 ring-danger/30">
+                <span>{error}</span>
                 <Button variant="outline" className="mt-3 w-full" onClick={go}>
                   Try again
                 </Button>
