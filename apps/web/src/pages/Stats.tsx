@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Ban, Clock, Snowflake, Timer, Users, Vault } from "lucide-react";
+import { ArrowLeft, Ban, Clock, FastForward, Radar, Scale, Snowflake, Timer, Users, Vault } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { API } from "@/lib/api";
@@ -15,6 +15,8 @@ interface Stats {
   frozen: number;
   rescued: number;
   adminVetoed: number;
+  scamReports?: number;
+  appeals?: number;
   usdHeldForReview: number;
   medianVetoSeconds: number | null;
 }
@@ -28,6 +30,9 @@ export default function StatsPage() {
         { icon: Ban, l: "Vetoed by guardians", v: (data.vetoed + data.adminVetoed).toLocaleString() },
         { icon: Snowflake, l: "Freezes", v: data.frozen.toLocaleString() },
         { icon: Vault, l: "Rescues to a vault", v: data.rescued.toLocaleString() },
+        { icon: FastForward, l: "Released early by guardians", v: data.earlyApproved.toLocaleString() },
+        { icon: Radar, l: "Scam-radar reports", v: (data.scamReports ?? 0).toLocaleString() },
+        { icon: Scale, l: "Appeals filed", v: (data.appeals ?? 0).toLocaleString() },
         { icon: Timer, l: "Median time to veto", v: data.medianVetoSeconds == null ? "—" : data.medianVetoSeconds < 120 ? `${Math.round(data.medianVetoSeconds)}s` : `${Math.round(data.medianVetoSeconds / 60)}m` },
       ]
     : [];
@@ -42,7 +47,7 @@ export default function StatsPage() {
           Every veto, counted.
         </motion.h1>
         <p className="mt-3 max-w-xl text-muted-foreground">
-          Live numbers from the Lifeboat indexer. <span className="text-wait">Testnet only</span>: these are practice accounts and demo runs, not real users. Covers the RPC's retention window (about 7 days).
+          Live numbers from the Lifeboat indexer. <span className="text-wait">Testnet only</span>: these are practice accounts and demo runs, not real users. Covers the RPC's retention window (about 7 days). Scam-radar reports are advisory: they warn, they never block or move money.
         </p>
         {error && <div className="mt-8 text-danger">Backend unavailable: {error}</div>}
         {data && (

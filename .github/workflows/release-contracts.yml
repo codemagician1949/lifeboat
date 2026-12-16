@@ -1,0 +1,70 @@
+# Verified-source releases (CLAUDE.md §7 12.15).
+#
+# On a `v*` tag, stellar.expert's reusable workflow builds each contract on a
+# clean GitHub runner, publishes the Wasm as a GitHub release, attaches a
+# Sigstore build-provenance attestation, and reports the Wasm hash to
+# stellar.expert's contract-validation service. The testnet contracts are then
+# deployed from exactly those release files (`WASM_DIR=… bun run deploy`), so
+# anyone can check that the on-chain bytes came from this repo at this commit:
+#
+#   gh attestation verify lifeboat-account_v0.1.0.wasm -R codemagician1949/lifeboat
+#   stellar contract info meta --wasm lifeboat-account_v0.1.0.wasm   # source_repo=github:…
+#
+# See docs/ARCHITECTURE.md → "Verified builds".
+name: release-contracts
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: "Release name (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: write
+  attestations: write
+
+jobs:
+  lifeboat-account:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
+      release_description: "Lifeboat smart account (testnet)"
+      package: lifeboat-account
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+  lifeboat-vault:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
+      release_description: "Lifeboat vault (testnet)"
+      package: lifeboat-vault
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+  lifeboat-factory:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
+      release_description: "Lifeboat factory (testnet)"
+      package: lifeboat-factory
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+  price-guard:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
+      release_description: "Lifeboat price guard (testnet)"
+      package: price-guard
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+  scam-radar:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
+      release_description: "Lifeboat scam radar (testnet)"
+      package: scam-radar
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}

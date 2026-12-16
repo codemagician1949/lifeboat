@@ -11,7 +11,7 @@
  *
  * Run: stellar contract build && bun run scripts/deploy-testnet.ts
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { Asset, Keypair } from "@stellar/stellar-sdk";
@@ -77,7 +77,12 @@ export async function deploy(chain = new Chain()) {
   // 1. Wasm (skip if the recorded hash equals the local file's hash).
   d.wasm ??= {};
   for (const name of ["price_guard", "lifeboat_vault", "lifeboat_factory", "lifeboat_account", "scam_radar"]) {
-    const bytes = new Uint8Array(readFileSync(`${root}target/wasm32v1-none/release/${name}.wasm`));
+    // WASM_DIR: deploy the attested GitHub-release builds (release-contracts.yml)
+    // instead of local ones, so the on-chain bytes match a verifiable release.
+    const file = process.env.WASM_DIR
+      ? `${process.env.WASM_DIR}/${readdirSync(process.env.WASM_DIR).find((f) => f.startsWith(`${name.replace(/_/g, "-")}_v`) && f.endsWith(".wasm"))}`
+      : `${root}target/wasm32v1-none/release/${name}.wasm`;
+    const bytes = new Uint8Array(readFileSync(file));
     const h = createHash("sha256").update(bytes).digest("hex");
     if (d.wasm[name] !== h) {
       await chain.uploadWasm(deployer, bytes);

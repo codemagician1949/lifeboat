@@ -1329,6 +1329,52 @@ fn state_survives_near_expiry_with_ttl_extension() {
     }
 }
 
+/// CLAUDE.md §5.1 "storage and archival": every write sets the TTL to exactly
+/// `BUMP_TO`, and if nobody touches the account for longer than that, the
+/// archived state comes back intact when it is restored (Protocol 23+
+/// restores automatically on access; `stellar contract restore` does it
+/// explicitly). Nothing resets: the freeze, the queued transfer and its
+/// destination survive, and "missing" is never read as "allowed".
+#[test]
+fn archived_state_is_restored_intact_never_reset() {
+    use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    let bob = Address::generate(&s.env);
+    let id = s.acct.queue(&s.usdc, &bob, &(500 * USD));
+    s.acct.freeze(&FreezeAuth::Owner);
+    s.env.as_contract(&s.acct.address, || {
+        assert_eq!(
+            s.env.storage().instance().get_ttl(),
+            crate::storage::BUMP_TO
+        );
+        assert_eq!(
+            s.env
+                .storage()
+                .persistent()
+                .get_ttl(&crate::storage::Key::Transfer(id)),
+            crate::storage::BUMP_TO
+        );
+    });
+    // Nobody touches the account for 30 days longer than its TTL.
+    let l = s.env.ledger().sequence();
+    s.env
+        .ledger()
+        .set_sequence_number(l + crate::storage::BUMP_TO + 30 * crate::storage::DAY_LEDGERS);
+    // Restored with the same contents.
+    assert!(s.acct.status().frozen, "still frozen after restore");
+    let t = s.acct.get_transfer(&id).expect("queued transfer restored");
+    assert_eq!((t.to.clone(), t.amount), (bob.clone(), 500 * USD));
+    assert_eq!(t.status, TransferStatus::Pending);
+    // ...and every rule still applies: a frozen account can't execute it.
+    assert!(s.acct.try_execute(&id).is_err());
+    // The owner's next signed action re-extends the TTL to the full window.
+    s.acct.heartbeat();
+    s.env.as_contract(&s.acct.address, || {
+        assert!(s.env.storage().instance().get_ttl() >= crate::storage::BUMP_WHEN_BELOW);
+    });
+}
+
 #[test]
 fn cost_of_guardian_veto_and_passkey_auth() {
     let s = Setup::new(1);

@@ -9,3 +9,4 @@ export * from "./anchor.ts";
 export * from "./cctp.ts";
 export * from "./policy.ts";
 export * from "./protect.ts";
+export * from "./qrparts.ts";

@@ -8,8 +8,11 @@
  *   lifeboat pending <account>                     queued transfers with countdowns
  *   lifeboat veto|freeze|rescue|approve ...        sign online and submit
  *   lifeboat request <account> <action> [arg]      build an unsigned request (QR + text) for an air-gapped signer
- *   lifeboat sign <keyfile> <request>              OFFLINE: sign a request, print the response blob
- *   lifeboat submit <response>                     submit a response blob produced offline
+ *   lifeboat sign <keyfile> <request> [--qr | --png <dir> | --parts]
+ *                                                  OFFLINE: sign a request; print the response as text,
+ *                                                  as numbered terminal QR codes (--qr), or as PNG files (--png)
+ *   lifeboat submit <response | file | part...>    submit a response produced offline (whole text, a file,
+ *                                                  or the scanned QR parts in any order)
  *   lifeboat queue <account> <ownerKeyfile> <asset> <to> <amount>   owner (device Ed25519 key)
  *   lifeboat setup                                 deploy everything to testnet (scripts/deploy-testnet.ts)
  *
@@ -27,6 +30,9 @@ import {
   Ed25519Key,
   GuardianKey,
   LifeboatClient,
+  qrParts,
+  isQrPart,
+  joinQrParts,
   TESTNET,
   actionDigest,
   contractErrorName,
@@ -223,13 +229,35 @@ async function main() {
       const digest = actionDigest(req.passphrase, req.account, action, BigInt(req.nonce), req.expiry);
       const sig = g.signDigest(digest);
       const resp = { v: 1, req, publicKey: Buffer.from(g.publicKey).toString("base64"), signature: Buffer.from(sig).toString("base64") };
-      out(enc(resp));
-      out(`\n(${enc(resp).length} chars: too large for one QR, so carry it back as text or a file.)`);
+      const text = enc(resp);
+      const parts = qrParts(text);
+      const pi = args.indexOf("--png");
+      if (pi >= 0) {
+        const dir = args[pi + 1] ?? die("--png needs a directory");
+        mkdirSync(dir, { recursive: true });
+        for (const [i, p] of parts.entries()) await QRCode.toFile(`${dir}/lifeboat-response-${i + 1}-of-${parts.length}.png`, p, { errorCorrectionLevel: "L", margin: 2 });
+        out(`✔ wrote ${parts.length} QR codes to ${dir}/ (scan them in any order, then: lifeboat submit <part> <part> ...)`);
+      } else if (args.includes("--parts")) {
+        // The text a QR scanner reads from each code: one part per line.
+        for (const p of parts) out(p);
+      } else if (args.includes("--qr")) {
+        for (const [i, p] of parts.entries()) {
+          out(`\n── part ${i + 1} of ${parts.length} ──`);
+          out(await QRCode.toString(p, { type: "terminal", small: true, errorCorrectionLevel: "L" }));
+        }
+        out(`\nScan all ${parts.length} parts in any order, then: lifeboat submit <part> <part> ...`);
+      } else {
+        out(text);
+        out(`\n(${text.length} chars. For QR transport use --qr (terminal) or --png <dir>: ${parts.length} parts.)`);
+      }
       return;
     }
     case "submit": {
-      const blob = args[0] ?? die("usage: lifeboat submit <response>");
-      const resp = dec<{ req: SignRequest; publicKey: string; signature: string }>(existsSync(blob) ? readFileSync(blob, "utf8") : blob);
+      if (!args.length) die("usage: lifeboat submit <response | file | part...>");
+      // Accept the whole response, a file holding it, or QR parts (as args or lines of a file).
+      const inputs = args.flatMap((x) => (existsSync(x) ? readFileSync(x, "utf8").split(/\r?\n/) : [x])).map((x) => x.trim()).filter(Boolean);
+      const blob = inputs.every(isQrPart) ? joinQrParts(inputs) : inputs.join("");
+      const resp = dec<{ req: SignRequest; publicKey: string; signature: string }>(blob);
       const c = chain();
       if (resp.req.passphrase !== c.passphrase) die("this response was signed for a different network");
       const a = new LifeboatClient(c, resp.req.account, await submitter(c));

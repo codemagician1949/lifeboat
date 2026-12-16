@@ -1,0 +1,14 @@
+[package]
+name = "policy-proofs"
+description = "Kani model-checking harnesses for lifeboat-common's policy arithmetic (compiles the same source file, no dependencies)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
