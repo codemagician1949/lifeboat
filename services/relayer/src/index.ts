@@ -13,10 +13,12 @@
  *   - any function of a Lifeboat account     (Wasm hash checked on-chain)
  *   - a SAC transfer *from* a Lifeboat       (the account's own __check_auth decides)
  *   - any function of a Lifeboat vault       (Wasm hash checked on-chain)
+ *   - radar.report for a Lifeboat            (the radar checks veto + ML-DSA sig)
+ *   - CCTP forwarder.mint_and_forward        (only if the message forwards to a Lifeboat)
  * with per-account and per-IP rate limits.
  */
-import { Address, Keypair, rpc, xdr } from "@stellar/stellar-sdk";
-import { Chain, contractErrorName, scval as sv } from "@lifeboat/sdk";
+import { Address, Keypair, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { CCTP_TESTNET, Chain, contractErrorName, isDepositTo, parseCctpMessage, scval as sv } from "@lifeboat/sdk";
 
 export interface Deployments {
   factory: string;
@@ -102,6 +104,20 @@ export class Relayer {
       const acct = Address.fromScVal(args[0]).toString();
       if ((await this.kind(acct)) !== "account") throw new RelayError(403, "not a Lifeboat account");
       return acct;
+    }
+    // "Deposit from any chain": minting CCTP USDC into a Lifeboat. Money only
+    // comes in; the forwarder checks Circle's attestation.
+    if (r.contract === CCTP_TESTNET.stellar.forwarder) {
+      if (r.fn !== "mint_and_forward" || !args[0]) throw new RelayError(403, "only forwarder.mint_and_forward is sponsored");
+      let to: string | undefined;
+      try {
+        const m = parseCctpMessage(new Uint8Array(scValToNative(args[0]) as Buffer));
+        if (m.forwardTo && isDepositTo(m, m.forwardTo)) to = m.forwardTo;
+      } catch {
+        throw new RelayError(400, "not a CCTP message");
+      }
+      if (!to || (await this.kind(to)) !== "account") throw new RelayError(403, "CCTP message does not forward to a Lifeboat");
+      return to;
     }
     const k = await this.kind(r.contract);
     if (k === "account" || k === "vault") return r.contract;

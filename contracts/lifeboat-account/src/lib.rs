@@ -36,7 +36,7 @@ use soroban_sdk::{
     crypto::Hash,
     panic_with_error,
     token::TokenClient,
-    Address, BytesN, Env, Symbol, Vec,
+    Address, BytesN, Env, MuxedAddress, Symbol, Vec,
 };
 
 use crate::policy::{elapsed, DAY};
@@ -103,6 +103,19 @@ fn pay(e: &Env, asset: &Address, to: &Address, amount: i128) {
     TokenClient::new(e, asset).transfer(&e.current_contract_address(), to, &amount);
 }
 
+/// Pays a queued transfer to exactly the destination the owner signed,
+/// including a muxed id (an anchor's memo) if there was one.
+fn pay_transfer(e: &Env, tr: &PendingTransfer) {
+    match storage::muxed_to(e, tr.id) {
+        Some(s) => TokenClient::new(e, &tr.asset).transfer(
+            &e.current_contract_address(),
+            MuxedAddress::from_string(&s),
+            &tr.amount,
+        ),
+        None => pay(e, &tr.asset, &tr.to, tr.amount),
+    }
+}
+
 fn new_proposal(e: &Env, change: AdminChange, proposer: Proposer) -> Result<u64, Error> {
     let id = storage::new_proposal_id(e);
     let t = now(e);
@@ -167,7 +180,9 @@ impl LifeboatAccount {
 
     /// Owner: queue a transfer that is over the instant cap. It waits its
     /// delay tier (24h / 48h / 72h by USD value; unpriced waits 72h).
-    pub fn queue(e: Env, asset: Address, to: Address, amount: i128) -> Result<u64, Error> {
+    /// `to` may be a plain address or a muxed one (`M…`/`W…`, e.g. an
+    /// anchor's deposit address with a memo id). It is paid exactly as given.
+    pub fn queue(e: Env, asset: Address, to: MuxedAddress, amount: i128) -> Result<u64, Error> {
         require_owner(&e);
         storage::bump_instance(&e);
         if storage::is_frozen(&e) {
@@ -181,6 +196,10 @@ impl LifeboatAccount {
         let delay = cfg.limits.p().delay_for(usd);
         let id = storage::new_transfer_id(&e);
         let t = now(&e);
+        if to.id().is_some() {
+            storage::set_muxed_to(&e, id, &to.to_strkey());
+        }
+        let to = to.address();
         let tr = PendingTransfer {
             id,
             asset: asset.clone(),
@@ -229,7 +248,7 @@ impl LifeboatAccount {
         tr.status = TransferStatus::Executed;
         storage::set_transfer(&e, &tr);
         storage::close_transfer(&e, id);
-        pay(&e, &tr.asset, &tr.to, tr.amount);
+        pay_transfer(&e, &tr);
         events::Executed {
             id,
             asset: tr.asset,
@@ -291,7 +310,7 @@ impl LifeboatAccount {
         tr.status = TransferStatus::Executed;
         storage::set_transfer(&e, &tr);
         storage::close_transfer(&e, id);
-        pay(&e, &tr.asset, &tr.to, tr.amount);
+        pay_transfer(&e, &tr);
         events::EarlyApproved { id, guardians: who }.publish(&e);
         events::Executed {
             id,
@@ -727,6 +746,12 @@ impl LifeboatAccount {
 
     pub fn get_transfer(e: Env, id: u64) -> Option<PendingTransfer> {
         storage::transfer(&e, id)
+    }
+
+    /// The muxed destination (M... strkey) of a queued transfer, if it was
+    /// queued to one, e.g. an anchor cash-out with a memo id.
+    pub fn muxed_to(e: Env, id: u64) -> Option<soroban_sdk::String> {
+        storage::muxed_to(&e, id)
     }
 
     /// Open admin proposals.

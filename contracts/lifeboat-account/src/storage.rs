@@ -63,6 +63,9 @@ pub enum Key {
     /// Last nonce per guardian key hash, or per freeze key.
     Nonce(BytesN<32>),
     Inheritance,
+    /// Full muxed destination (strkey) of a queued transfer, when it has an
+    /// id: e.g. an anchor's `M…` address for a cash-out.
+    MuxedTo(u64),
 }
 
 pub fn bump_instance(e: &Env) {
@@ -186,6 +189,14 @@ pub fn transfer(e: &Env, id: u64) -> Option<PendingTransfer> {
 
 pub fn set_transfer(e: &Env, t: &PendingTransfer) {
     put(e, &Key::Transfer(t.id), t)
+}
+
+pub fn muxed_to(e: &Env, id: u64) -> Option<soroban_sdk::String> {
+    get(e, &Key::MuxedTo(id))
+}
+
+pub fn set_muxed_to(e: &Env, id: u64, strkey: &soroban_sdk::String) {
+    put(e, &Key::MuxedTo(id), strkey)
 }
 
 // ---- proposals ------------------------------------------------------------

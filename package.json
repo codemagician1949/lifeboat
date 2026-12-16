@@ -16,6 +16,8 @@
     "api": "bun run services/api/src/server.ts",
     "services:e2e": "bun run scripts/services-e2e.ts",
     "web:e2e": "bun run scripts/web-e2e.ts",
+    "anchor:e2e": "bun run scripts/anchor-e2e.ts",
+    "cctp:e2e": "bun run scripts/cctp-e2e.ts",
     "web": "bun --cwd apps/web run dev",
     "demo": "bun run scripts/demo.ts",
     "verify": "bun run scripts/verify.ts"
@@ -23,7 +25,8 @@
   "devDependencies": {
     "bun-types": "^1.4.5",
     "playwright-core": "1.66.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "viem": "2.58.13"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

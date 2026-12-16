@@ -5,11 +5,11 @@ extern crate std;
 use price_guard::{AssetConfig, PriceGuard, Settings, Source};
 use soroban_sdk::{
     auth::{Context, ContractContext, CreateContractHostFnContext},
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, Ledger, MuxedAddress as _},
     token::{StellarAssetClient, TokenClient},
     vec,
     xdr::ToXdr,
-    Address, BytesN, Env, IntoVal, Symbol, Val, Vec,
+    Address, BytesN, Env, IntoVal, MuxedAddress, Symbol, Val, Vec,
 };
 use test_utils::{Ed25519Key, Guardian, Passkey};
 
@@ -599,6 +599,50 @@ fn queued_transfer_waits_its_tier_then_executes() {
     assert_eq!(s.bal(&s.usdc, &bob), 500 * USD);
     assert_eq!(s.acct.try_execute(&id), Err(Ok(Error::NotPending)));
     assert_eq!(s.acct.pending().len(), 0);
+}
+
+/// A token that records where `transfer` was told to pay, muxed id included.
+/// (The test SAC would need a trustline for a generated G account.)
+#[soroban_sdk::contract]
+pub struct RecordingToken;
+
+#[soroban_sdk::contractimpl]
+impl RecordingToken {
+    pub fn transfer(e: Env, _from: Address, to: MuxedAddress, amount: i128) {
+        e.storage()
+            .instance()
+            .set(&Symbol::new(&e, "to"), &to.to_strkey());
+        e.storage().instance().set(&Symbol::new(&e, "amt"), &amount);
+    }
+    pub fn paid_to(e: Env) -> Option<soroban_sdk::String> {
+        e.storage().instance().get(&Symbol::new(&e, "to"))
+    }
+}
+
+#[test]
+fn queued_transfer_to_a_muxed_address_keeps_its_memo_id() {
+    // Anchor cash-outs (SEP-24) pay a muxed address: the memo id tells the
+    // anchor which withdrawal the money is for. A big cash-out queues, so the
+    // id must survive the wait and reach the token transfer unchanged.
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    let tok = s.env.register(RecordingToken, ());
+    let mx = MuxedAddress::generate(&s.env);
+    let id = s.acct.queue(&tok, &mx, &(500 * USD));
+    let t = s.acct.get_transfer(&id).unwrap();
+    assert_eq!(t.to, mx.address(), "the policy sees the base account");
+    assert_eq!(s.acct.muxed_to(&id), Some(mx.to_strkey()));
+    s.advance(3 * DAY);
+    s.acct.execute(&id);
+    let paid = RecordingTokenClient::new(&s.env, &tok).paid_to();
+    assert_eq!(paid, Some(mx.to_strkey()), "memo id reached the token");
+    let plain = Address::generate(&s.env);
+    let id2 = s.acct.queue(&s.usdc, &plain, &(500 * USD));
+    assert_eq!(
+        s.acct.muxed_to(&id2),
+        None,
+        "plain addresses store nothing extra"
+    );
 }
 
 #[test]

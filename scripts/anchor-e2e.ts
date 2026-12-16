@@ -1,0 +1,192 @@
+/**
+ * Cash-out and top-up through a real SEP-24 anchor, from a Lifeboat.
+ *
+ *   bun run anchor:e2e
+ *
+ * Uses the SDF test anchor (testanchor.stellar.org) on testnet. It stands in
+ * for a naira anchor: the flow is identical, only the asset differs.
+ *
+ *  1. SEP-45 sign-in: the Lifeboat (a contract account) signs the anchor's
+ *     `web_auth_verify` challenge with Mum's passkey and gets a JWT.
+ *  2. Small cash-out: the anchor gives a muxed address (account + memo id);
+ *     the Lifeboat pays it instantly (under the instant cap).
+ *  3. Big cash-out: same, but the owner queues it. The memo id survives the
+ *     wait (the contract stores the M-address). Here the guardian releases
+ *     it early; without that it would wait its tier and could be vetoed.
+ *  4. Top-up: a SEP-24 deposit to the Lifeboat's C-address.
+ *
+ * The anchor's interactive page is filled with a headless browser.
+ * Results are written to deployments/testnet-anchor.json.
+ */
+import { Keypair, MuxedAccount, Account } from "@stellar/stellar-sdk";
+import { chromium, type Page } from "playwright-core";
+import {
+  Chain,
+  SoftPasskey,
+  GuardianKey,
+  LifeboatClient,
+  ownerSigner,
+  anchorInfo,
+  sep45Token,
+  sep24Start,
+  sep24Status,
+  type Sep24Tx,
+  scval as sv,
+} from "../packages/sdk/src/index.ts";
+import { loadKeys, fromHex } from "./lib/keys.ts";
+
+const d = await Bun.file("deployments/testnet.json").json();
+const chain = new Chain();
+const keys = loadKeys();
+const passkey = new SoftPasskey(fromHex(keys.ownerPasskey));
+const g1 = new GuardianKey(fromHex(keys.guardians[0]!));
+const owner = { index: 0, passkey };
+const sponsor = Keypair.random();
+await chain.fund(sponsor.publicKey());
+const acct = new LifeboatClient(chain, d.account, sponsor);
+const XLM = d.assets.XLM as string;
+
+const results: { name: string; ok: boolean; detail: string }[] = [];
+const out: Record<string, unknown> = { anchor: "testanchor.stellar.org", account: d.account, at: new Date().toISOString() };
+const ok = (name: string, detail = "") => {
+  results.push({ name, ok: true, detail });
+  console.log(`  ✔ ${name}${detail ? `  ${detail}` : ""}`);
+};
+const fail = (name: string, detail: string) => {
+  results.push({ name, ok: false, detail });
+  console.log(`  ✘ ${name}  ${detail}`);
+};
+
+async function fill(page: Page, url: string, amount: string) {
+  await page.goto(url);
+  await page.locator("#amount").waitFor({ timeout: 30_000 });
+  const values: Record<string, string> = {
+    amount,
+    name: "Adunni",
+    surname: "Test",
+    email: "adunni@example.com",
+    bank: "Test Bank",
+    account: "0123456789",
+  };
+  for (const [id, v] of Object.entries(values)) {
+    const el = page.locator(`#${id}`);
+    if (await el.count()) await el.fill(v);
+  }
+  await page.getByRole("button", { name: /submit/i }).click();
+}
+
+async function waitFor(a: Awaited<ReturnType<typeof anchorInfo>>, jwt: string, id: string, want: string[], tries = 40): Promise<Sep24Tx> {
+  const status = async () => {
+    for (let i = 0; ; i++) {
+      try {
+        return await sep24Status(a, jwt, id);
+      } catch (e) {
+        if (i >= 4) throw e; // the test anchor drops a connection now and then
+        await Bun.sleep(3000);
+      }
+    }
+  };
+  let t = await status();
+  for (let i = 0; i < tries && !want.includes(t.status); i++) {
+    if (t.status === "error") break;
+    await Bun.sleep(4000);
+    t = await status();
+  }
+  return t;
+}
+
+const muxFor = (t: Sep24Tx) => new MuxedAccount(new Account(t.withdraw_anchor_account!, "0"), t.withdraw_memo!).accountId();
+const stroops = (s: string) => BigInt(Math.round(Number(s) * 1e7));
+
+console.log(`\nLifeboat × SEP-24 anchor (testnet)\n  account ${d.account}\n`);
+const a = await anchorInfo("testanchor.stellar.org");
+
+// 1. SEP-45 sign-in
+const jwt = await sep45Token(a, d.account, ownerSigner(d.account, owner), await chain.latestLedger(), chain.passphrase);
+jwt.split(".").length === 3 ? ok("SEP-45: Lifeboat signs in to the anchor with the owner's passkey") : fail("SEP-45", "no JWT");
+
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  // 2. Small cash-out, instant
+  {
+    const w = await sep24Start(a, jwt, "withdraw", "native", d.account, "5");
+    const page = await browser.newPage();
+    await fill(page, w.url, "5");
+    const t = await waitFor(a, jwt, w.id, ["pending_user_transfer_start"]);
+    if (t.status !== "pending_user_transfer_start") throw new Error(`small cash-out: anchor stuck at ${t.status}`);
+    const mux = muxFor(t);
+    const r = await acct.transfer(owner, XLM, mux, stroops(t.amount_in!));
+    const done = await waitFor(a, jwt, w.id, ["completed"]);
+    out.smallCashOut = { id: w.id, muxed: mux, tx: r.hash, status: done.status };
+    done.status === "completed"
+      ? ok("Small cash-out: paid the anchor's muxed address instantly; anchor says completed", r.hash)
+      : fail("Small cash-out", `anchor status ${done.status}`);
+  }
+
+  // 3. Big cash-out, queued, memo id kept, released by the guardian
+  {
+    const w = await sep24Start(a, jwt, "withdraw", "native", d.account, "10");
+    const page = await browser.newPage();
+    await fill(page, w.url, "10");
+    const t = await waitFor(a, jwt, w.id, ["pending_user_transfer_start"]);
+    if (t.status !== "pending_user_transfer_start") throw new Error(`big cash-out: anchor stuck at ${t.status}`);
+    const mux = muxFor(t);
+    const q = await acct.queue(owner, XLM, mux, stroops(t.amount_in!));
+    const id = BigInt(q.returnValue as bigint);
+    const stored = (await chain.read(sponsor.publicKey(), d.account, "muxed_to", [sv.u64(id)])) as string | undefined;
+    stored === mux
+      ? ok("Big cash-out queues; the contract keeps the anchor's memo id through the wait", q.hash)
+      : fail("Big cash-out queue", `stored ${stored} != ${mux}`);
+    const still = await sep24Status(a, jwt, w.id);
+    still.status === "pending_user_transfer_start"
+      ? ok("While queued, nothing has reached the anchor (it can still be vetoed)")
+      : fail("Queued cash-out", `anchor already at ${still.status}`);
+    const appr = await acct.approve([g1], id);
+    const done = await waitFor(a, jwt, w.id, ["completed", "error"]);
+    out.bigCashOut = {
+      id: w.id,
+      muxed: mux,
+      queueTx: q.hash,
+      approveTx: appr.hash,
+      status: done.status,
+      anchorMessage: done.message,
+      anchorSawTx: done.stellar_transaction_id,
+    };
+    // What we can prove: the payment landed on the anchor's muxed address and
+    // the anchor matched it (memo id) to this withdrawal.
+    done.stellar_transaction_id === appr.hash
+      ? ok("Guardian releases it early; the anchor matches the payment to this withdrawal by memo id", appr.hash)
+      : fail("Big cash-out release", `anchor did not match the payment (status ${done.status})`);
+    if (done.status === "completed") ok("Anchor completes the released cash-out");
+    else
+      console.log(
+        `  ! Known anchor-side limit: the test anchor then reports "${done.status}: ${done.message}".\n` +
+          `    It completes payments whose top-level operation is the token transfer (step 2), but not one made\n` +
+          `    inside a contract call (guardian_approve / execute). See docs/STATUS.md.`,
+      );
+  }
+
+  // 4. Top-up (deposit) to the contract account
+  {
+    const before = BigInt((await chain.read(sponsor.publicKey(), XLM, "balance", [sv.addr(d.account)])) as bigint);
+    const dep = await sep24Start(a, jwt, "deposit", "native", d.account, "5");
+    const page = await browser.newPage();
+    await fill(page, dep.url, "5");
+    const t = await waitFor(a, jwt, dep.id, ["completed"], 45);
+    const after = BigInt((await chain.read(sponsor.publicKey(), XLM, "balance", [sv.addr(d.account)])) as bigint);
+    out.topUp = { id: dep.id, status: t.status, received: (after - before).toString(), tx: t.stellar_transaction_id };
+    t.status === "completed" && after > before
+      ? ok("Top-up: the anchor deposits to the Lifeboat's C-address", t.stellar_transaction_id ?? "")
+      : fail("Top-up", `anchor status ${t.status}${t.message ? ` (${t.message})` : ""}; balance change ${after - before}`);
+  }
+} catch (e) {
+  fail("anchor flow", (e as Error).message);
+} finally {
+  await browser.close();
+}
+
+out.results = results;
+await Bun.write("deployments/testnet-anchor.json", JSON.stringify(out, null, 2) + "\n");
+const passed = results.filter((r) => r.ok).length;
+console.log(`\n${passed}/${results.length} passed${passed === results.length ? "  PASS" : "  FAIL"}\n`);
+process.exit(passed === results.length ? 0 : 1);
