@@ -1,70 +1,106 @@
-# Verified-source releases (CLAUDE.md §7 12.15).
+# Verified-source contract releases (CLAUDE.md §7 12.15).
 #
-# On a `v*` tag, stellar.expert's reusable workflow builds each contract on a
-# clean GitHub runner, publishes the Wasm as a GitHub release, attaches a
-# Sigstore build-provenance attestation, and reports the Wasm hash to
-# stellar.expert's contract-validation service. The testnet contracts are then
-# deployed from exactly those release files (`WASM_DIR=… bun run deploy`), so
-# anyone can check that the on-chain bytes came from this repo at this commit:
+# On a `v*` tag this builds every contract on a clean GitHub runner with a
+# pinned toolchain, builds them a SECOND time from scratch and fails unless
+# the bytes are identical (reproducible build), then publishes a GitHub
+# release with:
+#   - <package>_v<version>.wasm for each contract
+#   - the exact source archive (`stellar contract build archive`, SEP-58)
+#   - SHA256SUMS
+#   - a Sigstore build-provenance attestation for every .wasm
+# Each Wasm carries `source_repo`, `source_rev`, `source_uri` and
+# `source_sha256` in its contract metadata. Finally the hashes are reported
+# to stellar.expert's contract-validation service, the same call stellar.expert's
+# own soroban-build-workflow makes (that workflow pins stellar-cli 28.1, and
+# soroban-sdk 30 refuses to build with a CLI older than 30, so we can't use it
+# directly).
 #
+# The testnet contracts are deployed from these files
+# (`WASM_DIR=<dir> bun run deploy`). Check it yourself:
+#   gh release download v0.1.0 -R codemagician1949/lifeboat
 #   gh attestation verify lifeboat-account_v0.1.0.wasm -R codemagician1949/lifeboat
-#   stellar contract info meta --wasm lifeboat-account_v0.1.0.wasm   # source_repo=github:…
-#
-# See docs/ARCHITECTURE.md → "Verified builds".
+#   sha256sum -c SHA256SUMS   # and compare with deployments/testnet.json → wasm
+#   stellar contract info meta --wasm lifeboat-account_v0.1.0.wasm
 name: release-contracts
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      release_name:
-        description: "Release name (e.g. v0.1.0)"
-        required: true
-        type: string
 
 permissions:
   id-token: write
   contents: write
   attestations: write
 
+env:
+  RUST_TOOLCHAIN: "1.97.1"
+  STELLAR_CLI: "30.0.1"
+
 jobs:
-  lifeboat-account:
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
-    with:
-      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
-      release_description: "Lifeboat smart account (testnet)"
-      package: lifeboat-account
-    secrets:
-      release_token: ${{ secrets.GITHUB_TOKEN }}
-  lifeboat-vault:
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
-    with:
-      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
-      release_description: "Lifeboat vault (testnet)"
-      package: lifeboat-vault
-    secrets:
-      release_token: ${{ secrets.GITHUB_TOKEN }}
-  lifeboat-factory:
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
-    with:
-      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
-      release_description: "Lifeboat factory (testnet)"
-      package: lifeboat-factory
-    secrets:
-      release_token: ${{ secrets.GITHUB_TOKEN }}
-  price-guard:
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
-    with:
-      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
-      release_description: "Lifeboat price guard (testnet)"
-      package: price-guard
-    secrets:
-      release_token: ${{ secrets.GITHUB_TOKEN }}
-  scam-radar:
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
-    with:
-      release_name: ${{ github.event.inputs.release_name || github.ref_name }}
-      release_description: "Lifeboat scam radar (testnet)"
-      package: scam-radar
-    secrets:
-      release_token: ${{ secrets.GITHUB_TOKEN }}
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (pinned)
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32v1-none
+          rustup default "$RUST_TOOLCHAIN"
+          curl -sSL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI}/stellar-cli-${STELLAR_CLI}-x86_64-unknown-linux-gnu.tar.gz" | sudo tar xz -C /usr/local/bin stellar
+          rustc --version && stellar --version
+      - name: Source archive (SEP-58 source_sha256)
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p "$RUNNER_TEMP/out"
+          stellar contract build archive -o "$RUNNER_TEMP/out/lifeboat-src-${TAG}.tar.gz"
+          SRC_SHA=$(sha256sum "$RUNNER_TEMP/out/lifeboat-src-${TAG}.tar.gz" | cut -d' ' -f1)
+          echo "SRC_SHA=$SRC_SHA" >> "$GITHUB_ENV"
+          echo "SRC_URI=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/lifeboat-src-${TAG}.tar.gz" >> "$GITHUB_ENV"
+      - name: Build twice from clean (reproducibility check)
+        run: |
+          build() {
+            stellar contract build --locked --out-dir "$1" \
+              --meta source_repo="github:${GITHUB_REPOSITORY}" \
+              --meta source_rev="${GITHUB_SHA}" \
+              --meta source_uri="${SRC_URI}" \
+              --meta source_sha256="${SRC_SHA}" \
+              --meta bldopt=--locked
+          }
+          build "$RUNNER_TEMP/a"
+          cargo clean
+          build "$RUNNER_TEMP/b"
+          echo "first build:";  (cd "$RUNNER_TEMP/a" && sha256sum *.wasm)
+          echo "second build:"; (cd "$RUNNER_TEMP/b" && sha256sum *.wasm)
+          diff <(cd "$RUNNER_TEMP/a" && sha256sum *.wasm) <(cd "$RUNNER_TEMP/b" && sha256sum *.wasm)
+          echo "reproducible: both clean builds are byte-identical"
+      - name: Name, hash
+        run: |
+          V=$(cargo metadata --format-version=1 --no-deps | jq -r '.packages[] | select(.name=="lifeboat-account") | .version')
+          cd "$RUNNER_TEMP/a"
+          for f in *.wasm; do
+            pkg=$(basename "$f" .wasm | tr '_' '-')
+            cp "$f" "$RUNNER_TEMP/out/${pkg}_v${V}.wasm"
+          done
+          cd "$RUNNER_TEMP/out" && sha256sum *.wasm lifeboat-src-*.tar.gz > SHA256SUMS && cat SHA256SUMS
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "${{ runner.temp }}/out/*.wasm"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/* \
+            --title "Lifeboat contracts $GITHUB_REF_NAME (testnet)" \
+            --notes "Built twice from ${GITHUB_SHA} with Rust ${RUST_TOOLCHAIN} and stellar-cli ${STELLAR_CLI}; both builds byte-identical. Each .wasm has a build-provenance attestation (gh attestation verify <file> -R ${GITHUB_REPOSITORY}). Testnet contracts are deployed from these files; see deployments/testnet.json."
+      - name: Report hashes to stellar.expert contract validation
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP/out"
+          for f in *.wasm; do
+            H=$(sha256sum "$f" | cut -d' ' -f1)
+            PKG=$(echo "$f" | sed 's/_v[0-9].*//')
+            BODY=$(jq -nc --arg r "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --arg c "$GITHUB_SHA" --arg j "$GITHUB_JOB" --arg run "$GITHUB_RUN_ID" --arg h "$H" --arg p "$PKG" \
+              '{repository:$r, commitHash:$c, jobId:$j, runId:$run, contractHash:$h, packageName:$p}')
+            echo "$BODY"
+            curl -sS -X POST "https://api.stellar.expert/explorer/public/contract-validation/match" -H "Content-Type: application/json" -d "$BODY" --max-time 15 || true
+            echo
+          done

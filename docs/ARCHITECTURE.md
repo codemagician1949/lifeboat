@@ -178,12 +178,20 @@ We have not watched a real testnet account archive: the minimum persistent TTL m
 
 ## Verified builds
 
-`.github/workflows/release-contracts.yml` runs on a `v*` tag. It uses stellar.expert's reusable `soroban-build-workflow` to build each contract on a clean GitHub runner, publish the Wasm as a GitHub release with a Sigstore build-provenance attestation, embed `source_repo=github:codemagician1949/lifeboat` in the Wasm metadata, and report the hash to stellar.expert's contract-validation service. The testnet contracts are deployed from those release files (`WASM_DIR=<dir> bun run deploy`), so:
+`.github/workflows/release-contracts.yml` runs on a `v*` tag, on a clean GitHub runner with pinned Rust 1.97.1 and stellar-cli 30.0.1:
+
+1. Archives the exact source (`stellar contract build archive`, SEP-58 `source_sha256`).
+2. Builds every contract **twice from clean** and fails unless the bytes are identical.
+3. Embeds `source_repo`, `source_rev` (the commit), `source_uri` and `source_sha256` in each Wasm's contract metadata.
+4. Publishes a GitHub release with the Wasm files, the source archive, `SHA256SUMS`, and a Sigstore build-provenance attestation per Wasm.
+5. Reports the hashes to stellar.expert's contract-validation service, the same call stellar.expert's own build workflow makes. We can't use that workflow directly, because it pins stellar-cli 28.1 and soroban-sdk 30 needs 30+.
+
+The testnet contracts are deployed from those release files (`WASM_DIR=<dir> bun run deploy`). Anyone can check:
 
 ```bash
-gh release download <tag> -R codemagician1949/lifeboat -p '*.wasm'
+gh release download v0.1.0 -R codemagician1949/lifeboat
 gh attestation verify lifeboat-account_v0.1.0.wasm -R codemagician1949/lifeboat
-sha256sum lifeboat-account_v0.1.0.wasm          # = deployments/testnet.json → wasm.lifeboat_account
+sha256sum -c SHA256SUMS                # then compare with deployments/testnet.json → wasm
 stellar contract info meta --wasm lifeboat-account_v0.1.0.wasm
 ```
 

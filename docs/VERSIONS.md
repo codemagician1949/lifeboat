@@ -75,3 +75,16 @@ See `docs/VERIFY.md` for how each was checked.
 | `playwright-core` | 1.66.0 | browser e2e with Chrome's virtual WebAuthn authenticator |
 
 Hosting: API on Railway (Dockerfile, `oven/bun:1.4.2-slim`, SQLite on a volume); web on Vercel (static build).
+
+## Added during Phase B (2026-12-16)
+
+| Package / tool | Version | Where | Note |
+|---|---|---|---|
+| `viem` | 2.58.13 | SDK (CCTP), `scripts/cctp-e2e.ts` | Base Sepolia `depositForBurnWithHook` |
+| `@modelcontextprotocol/sdk` | 1.32.2 | `services/mcp` | stdio MCP server |
+| `zod` | 3.25.x | `services/mcp` | tool input schemas |
+| `web-push` | 4.0.0 | `services/alerts` | VAPID Web Push |
+| `qrcode` | 1.5.x | `packages/cli` | multi-part QR PNGs and terminal QR |
+| Kani (`cargo-kani`) | 0.67.0 | `contracts/policy-proofs` | proofs of the policy math (CBMC, CaDiCaL) |
+| Release workflow | own (`.github/workflows/release-contracts.yml`) | GitHub Actions | Rust 1.97.1 + stellar-cli 30.0.1 pinned; builds twice and requires identical bytes; `actions/attest-build-provenance@v2`. **Deviation:** stellar.expert's `soroban-build-workflow` pins stellar-cli 28.1.0, and soroban-sdk 30's build script refuses CLIs older than 30 (`soroban-sdk requires stellar-cli v30.0.0+`, seen in our run 49789751736), so we replicate its steps, including the hash report to stellar.expert |
+| `stellar-registry-cli` | 0.3.2 | `stellar registry …` | Stellar Registry publishing |
