@@ -118,7 +118,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress | **18/18** against the live Vercel + Railway deployment |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress | **19/19** against the live Vercel + Railway deployment |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 
 **Environment variables** (all optional; see `.env.example`):
@@ -227,7 +227,7 @@ The full table has **41 attacks**, each with the test that proves the defence: [
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **68 passed** in 9 files |
-| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 18/18 (live) · air-gap, deposit and protected-mode PASS |
+| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 19/19 (live) · air-gap, deposit and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 

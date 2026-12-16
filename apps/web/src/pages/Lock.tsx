@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useAnimationControls } from "framer-motion";
 import { Delete } from "lucide-react";
 import { Logo } from "@/components/brand";
@@ -38,6 +38,24 @@ export default function Lock({ wallet, onUnlock }: { wallet: Wallet; onUnlock: (
     await shake.start({ x: [0, -12, 12, -8, 8, 0], transition: { duration: 0.4 } });
     setPin("");
   };
+
+  // Typing on a keyboard works too: digits (top row or numpad), Backspace/Delete, Escape clears.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        void press(e.key);
+      } else if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        setPin((p) => (p.length >= 4 ? p : p.slice(0, -1)));
+      } else if (e.key === "Escape") {
+        setPin((p) => (p.length >= 4 ? p : ""));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   return (
     <div className="ocean-bg grain flex min-h-screen flex-col items-center justify-center px-6">

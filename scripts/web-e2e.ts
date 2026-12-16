@@ -303,8 +303,12 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.getByText("Enter your PIN").waitFor();
-for (const d of "1234") await page.getByRole("button", { name: d, exact: true }).click();
+// Unlock from a physical keyboard this time (with a typo fixed by Backspace).
+await page.keyboard.type("129");
+await page.keyboard.press("Backspace");
+await page.keyboard.type("34");
 await page.getByText("Protected by Lifeboat").waitFor();
+ok("PIN typed on a keyboard (digits + Backspace) unlocks the wallet");
 await navTo(page, "Rules");
 const rearm = page.getByTestId("rearm-duress");
 await rearm.locator("input").fill("5555");

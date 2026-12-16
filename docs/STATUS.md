@@ -24,7 +24,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Kani proofs of the policy math** | 8 of 9 harnesses verified (`cargo kani -p policy-proofs`; CI runs these 8). The rolling-cap harness hasn't finished: even with bounded values the solver runs for a long time. The rolling cap is still covered by unit tests and the proptest `rolling_ring_never_exceeds_cap`. See the table in `docs/THREAT-MODEL.md` |
 | **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
 | **TS** | `bun test`: 68 tests in 9 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval) |
-| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **18/18** (2026-12-16) |
+| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **19/19** (2026-12-16) |
 
 ## Partial
 
