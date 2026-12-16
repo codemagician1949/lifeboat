@@ -171,19 +171,8 @@ export async function createLifeboat(
   if (onchain.vault !== v.id || onchain.guardians.length !== 1) throw new Error("Deployed config does not match what you signed. Not funding it.");
 
   onStep("decoy");
-  const decoyOwner = new Ed25519Key(unhex(w.decoySeed!));
-  const decoyCfg: sv.Config = {
-    owners: [{ ed25519: decoyOwner.publicKey }],
-    guardians: [guardianFrom(w.decoyGuardianSeed!).keyHash],
-    freezeKey: null,
-    vault: Keypair.random().publicKey(), // the decoy's own "vault": a plain address, unlinked to the real one
-    heir: null,
-    priceGuard: cfg.priceGuard,
-    limits: { ...DEFAULT_LIMITS, instantCap: 25n * USD, contactCap: 25n * USD },
-  };
-  const dd = deployDigest(chain.passphrase, cfg.factory, decoyCfg);
-  const decoy = await chain.invoke(relay, cfg.factory, "deploy", [sv.config(decoyCfg), sv.ownerProof({ ed25519: decoyOwner.sign(dd) })]);
-  w.decoy = decoy.returnValue as string;
+  const decoy = await deployDecoy(w.decoySeed!, w.decoyGuardianSeed!);
+  w.decoy = decoy.id;
   w.txs!.decoy = decoy.hash;
 
   onStep("fund");
@@ -197,6 +186,64 @@ export async function createLifeboat(
   saveWallet(w as Wallet);
   onStep("done");
   return w as Wallet;
+}
+
+/** The decoy: same Wasm, its own device key and guardian, a small instant
+ * cap and an unlinked "vault". The contract never knows it's a decoy. */
+async function deployDecoy(decoySeed: string, decoyGuardianSeed: string) {
+  const { cfg, chain, relay } = await env();
+  const decoyOwner = new Ed25519Key(unhex(decoySeed));
+  const decoyCfg: sv.Config = {
+    owners: [{ ed25519: decoyOwner.publicKey }],
+    guardians: [guardianFrom(decoyGuardianSeed).keyHash],
+    freezeKey: null,
+    vault: Keypair.random().publicKey(), // the decoy's own "vault": a plain address, unlinked to the real one
+    heir: null,
+    priceGuard: cfg.priceGuard,
+    limits: { ...DEFAULT_LIMITS, instantCap: 25n * USD, contactCap: 25n * USD },
+  };
+  const dd = deployDigest(chain.passphrase, cfg.factory, decoyCfg);
+  const r = await chain.invoke(relay, cfg.factory, "deploy", [sv.config(decoyCfg), sv.ownerProof({ ed25519: decoyOwner.sign(dd) })]);
+  return { id: r.returnValue as string, hash: r.hash };
+}
+
+export type RearmStep = "decoy" | "fund" | "propose" | "done";
+
+/**
+ * A phone that took over through owner recovery has no decoy and no
+ * freeze-only key (they were on the lost phone). This sets them up again:
+ * a new decoy wallet, a new freeze-only key proposed through the 48h
+ * vetoable admin path (guardians are alerted), and a duress PIN.
+ * Until the key change applies, the duress PIN opens the decoy but can't
+ * freeze the real wallet: the app says so.
+ */
+export async function rearmDuress(w: Wallet, duressPin: string, onStep: (s: RearmStep) => void): Promise<Wallet> {
+  const duressHash = await pinHash(duressPin, w.account);
+  if (duressHash === w.pinHash) throw new Error("The duress PIN must be different from your everyday PIN.");
+  const { chain, relay } = await env();
+  const next: Wallet = { ...w, freezeSeed: seed(), decoySeed: seed(), decoyGuardianSeed: seed(), txs: { ...w.txs } };
+  onStep("decoy");
+  const d = await deployDecoy(next.decoySeed, next.decoyGuardianSeed);
+  next.decoy = d.id;
+  next.txs.decoy = d.hash;
+  onStep("fund");
+  next.txs.fundDecoy = (await api<{ hash: string }>("/faucet", { account: d.id, amount: 60 })).hash;
+  onStep("propose");
+  const owner = sessionFor(w, "owner").owner;
+  const r = await new LifeboatClient(chain, w.account, relay).propose(owner, { type: "SetFreezeKey", key: freezeKey(next).publicKey });
+  next.txs.freezeKeyProposal = r.hash;
+  next.duressHash = duressHash;
+  saveWallet(next);
+  onStep("done");
+  return next;
+}
+
+/** True once the account's on-chain freeze-only key is this device's key. */
+export async function freezeKeyActive(w: Wallet) {
+  if (!w.freezeSeed) return false;
+  const cfg = await (await client(w.account)).config();
+  const k = cfg.freeze_key as Uint8Array | Buffer | null | undefined;
+  return !!k && hex(new Uint8Array(k)) === hex(freezeKey(w).publicKey);
 }
 
 // ---- reads -------------------------------------------------------------------------------

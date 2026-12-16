@@ -8,7 +8,8 @@
  *   Yorùbá + Parent mode -> cash-out via SEP-24 anchor -> drill coach ->
  *   guardian joins from a second device -> owner proposes them ->
  *   lost phone: new device + guardian-signed recovery -> owner cancels it ->
- *   lock -> duress PIN opens the decoy and silently freezes the real wallet
+ *   lock -> duress PIN opens the decoy and silently freezes the real wallet ->
+ *   a recovered phone sets up a new decoy, freeze-only key and duress PIN
  *
  * Needs: the API running (bun run api) and the web app served
  * (WEB_URL, default http://localhost:4173 via `vite preview`).
@@ -290,6 +291,32 @@ for (let i = 0; i < 30 && !frozen; i++) {
 }
 if (!frozen) throw new Error("the real wallet was not frozen by the duress PIN");
 ok("…and the real Lifeboat was frozen silently by the freeze-only key");
+
+// A recovered phone sets up its duress protection again. (A real recovery
+// takes 7 days, so the wallet on this page is marked as recovered: no decoy,
+// no freeze-only key. The owner passkey and everything on-chain are real.)
+await page.getByRole("button", { name: "Lock", exact: true }).click();
+await page.evaluate(() => {
+  const w = JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!);
+  Object.assign(w, { recovered: true, decoy: "", decoySeed: "", decoyGuardianSeed: "", freezeSeed: "", duressHash: "", recoverySeed: "" });
+  localStorage.setItem("lifeboat.wallet.v1", JSON.stringify(w));
+});
+await page.reload();
+await page.getByText("Enter your PIN").waitFor();
+for (const d of "1234") await page.getByRole("button", { name: d, exact: true }).click();
+await page.getByText("Protected by Lifeboat").waitFor();
+await navTo(page, "Rules");
+const rearm = page.getByTestId("rearm-duress");
+await rearm.locator("input").fill("5555");
+await rearm.getByRole("button", { name: /Set up duress PIN/ }).click();
+await page.getByTestId("freeze-key-pending").waitFor({ timeout: 180_000 });
+await page.getByTestId("owner-proposals").getByText("Change the freeze-only key").waitFor({ timeout: 60_000 });
+await page.getByTestId("freeze-key-pending").scrollIntoViewIfNeeded();
+await page.waitForTimeout(800);
+await shot(page, "rearm-duress");
+const rearmed = (await page.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!))) as { decoy: string; freezeSeed: string };
+if (!rearmed.decoy || !rearmed.freezeSeed) throw new Error("re-arm did not store a decoy and a freeze-only key");
+ok("recovered phone: new decoy + duress PIN; its freeze-only key proposed on-chain (48h, vetoable)");
 
 await browser.close();
 console.log(`\nPASS: ${n} browser checks. Screenshots in docs/screenshots/`);

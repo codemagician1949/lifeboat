@@ -1077,6 +1077,58 @@ fn vault_swap_waits_48h_and_can_be_vetoed() {
 }
 
 #[test]
+fn new_freeze_key_waits_48h_then_replaces_the_old_one() {
+    // A recovered phone re-arms duress by proposing its own freeze-only key.
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    let new_key = Ed25519Key::from_seed([42; 32]);
+    let freeze_with = |k: &Ed25519Key, n: u64| {
+        let exp = s.env.ledger().sequence() + 10;
+        let d = s.acct.action_digest(&GuardianAction::Freeze, &n, &exp);
+        FreezeAuth::FreezeKey(FreezeKeySig {
+            signature: k.sign(&s.env, &d.to_array()),
+            nonce: n,
+            expiry_ledger: exp,
+        })
+    };
+    let id = s
+        .acct
+        .propose(&AdminChange::SetFreezeKey(Some(new_key.public_key(&s.env))));
+    assert_eq!(s.acct.try_apply(&id, &None), Err(Ok(Error::TooEarly)));
+    // Not applied yet: the new key can't freeze (a bad signature traps).
+    assert!(s.acct.try_freeze(&freeze_with(&new_key, 1)).is_err());
+    assert!(!s.acct.status().frozen);
+    s.advance(2 * DAY + 1);
+    s.acct.apply(&id, &None);
+    assert_eq!(s.acct.config().freeze_key, Some(new_key.public_key(&s.env)));
+    // The old key (on the lost phone) no longer works; the new one does.
+    assert!(s.acct.try_freeze(&freeze_with(&s.freeze_key, 1)).is_err());
+    s.acct.freeze(&freeze_with(&new_key, 1));
+    assert!(s.acct.status().frozen);
+}
+
+#[test]
+fn freeze_key_change_can_be_vetoed() {
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    let rogue = Ed25519Key::from_seed([66; 32]);
+    let id = s
+        .acct
+        .propose(&AdminChange::SetFreezeKey(Some(rogue.public_key(&s.env))));
+    s.acct
+        .veto_proposal(&id, &s.gsig(0, GuardianAction::VetoAdmin(id)));
+    s.advance(3 * DAY);
+    assert_eq!(
+        s.acct.try_apply(&id, &None),
+        Err(Ok(Error::ProposalNotPending))
+    );
+    assert_eq!(
+        s.acct.config().freeze_key,
+        Some(s.freeze_key.public_key(&s.env))
+    );
+}
+
+#[test]
 fn loosening_cannot_apply_while_frozen() {
     let s = Setup::new(1);
     s.env.mock_all_auths();

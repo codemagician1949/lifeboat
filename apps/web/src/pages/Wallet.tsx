@@ -55,7 +55,7 @@ export function useHistory(account: string) {
   return usePoll<HistoryEvent[]>(async () => (await fetch(`${API}/history/${account}`)).json(), [account], 7000);
 }
 
-export default function WalletApp({ wallet, session, onLock, onReset }: { wallet: Wallet; session: Session; onLock: () => void; onReset: () => void }) {
+export default function WalletApp({ wallet, session, onLock, onReset, onWallet }: { wallet: Wallet; session: Session; onLock: () => void; onReset: () => void; onWallet: (w: Wallet) => void }) {
   const [tab, setTab] = useState<Tab>("home");
   const { parent } = useI18n();
   const [send, setSend] = useState(false);
@@ -118,7 +118,7 @@ export default function WalletApp({ wallet, session, onLock, onReset }: { wallet
                 <p className="mt-2">This phone took over your Lifeboat through recovery. It is the owner only. Your guardians keep their own keys on their own phones, and they still see every big transfer and rule change.</p>
               </div>
             )}
-            {tab === "settings" && <Settings session={session} wallet={wallet} snap={snap.data} refresh={refresh} onReset={onReset} prefillContact={prefillContact} />}
+            {tab === "settings" && <Settings session={session} wallet={wallet} snap={snap.data} refresh={refresh} onReset={onReset} onWallet={onWallet} prefillContact={prefillContact} />}
           </motion.main>
         </AnimatePresence>
       </div>
@@ -198,7 +198,12 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
     setRobbed(true);
     try {
       const c = await client(session.account);
-      const r = session.mode === "owner" && wallet.freezeSeed ? await c.freezeWithKey(freezeKey(wallet)) : await c.freezeAsOwner(session.owner);
+      // The freeze-only key needs no passkey prompt. If it isn't active on-chain
+      // yet (a recovered phone re-arming it), fall back to the owner's passkey.
+      const r =
+        session.mode === "owner" && wallet.freezeSeed
+          ? await c.freezeWithKey(freezeKey(wallet)).catch(() => c.freezeAsOwner(session.owner))
+          : await c.freezeAsOwner(session.owner);
       toast.success(t("home.robbedDone"), { action: { label: "View", onClick: () => window.open(explorer(r.hash)) } });
       refresh();
     } catch (e) {

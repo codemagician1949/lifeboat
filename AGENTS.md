@@ -17,7 +17,7 @@ Offline:
 | Command | Expected last lines | Time |
 |---|---|---|
 | `SKIP_TESTNET=1 bun run verify` | `PASS: all 6 steps` (fmt, clippy, cargo test, bun test, tsc, web build) | ~2 min |
-| `cargo test --workspace` | `test result: ok.` for each crate; 124 tests in total | ~1 min |
+| `cargo test --workspace` | `test result: ok.` for each crate; 126 tests in total | ~1 min |
 | `bun test` | `68 pass` / `0 fail` (9 files) | ~3 s |
 | `cargo kani -p policy-proofs` plus one `--harness` flag per name in `.github/workflows/ci.yml` | `Complete - 8 successfully verified harnesses, 0 failures` | ~5 min. `rolling_cap_is_never_exceeded` has not finished in our runs |
 
@@ -41,8 +41,8 @@ Against the live backend (`API=https://api-production-49a0475c.up.railway.app`):
 | `curl $API/health` | `{"ok":true,"service":"lifeboat-api","network":"testnet",…}` | |
 | `API_URL=$API bun run services:e2e` | `PASS: 20 backend checks` | ~2 min |
 | `API_URL=$API bun run mcp:e2e` | `8/8 PASS` | ~1 min |
-| `WEB_URL=https://lifeboat-theta.vercel.app API_URL=$API bun run web:e2e` | `PASS: 17 browser checks` (needs Google Chrome) | ~5 min |
-| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 17 browser checks` | ~5 min |
+| `WEB_URL=https://lifeboat-theta.vercel.app API_URL=$API bun run web:e2e` | `PASS: 18 browser checks` (needs Google Chrome) | ~5 min |
+| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 18 browser checks` | ~5 min |
 | `bun run demo` | `[api] lifeboat-api on :8787 …` then `Open http://localhost:5173` | 10 s |
 
 `bun run verify` also runs `services:e2e` and `mcp:e2e` when `API_URL` is set, `web:e2e` when `WEB_URL` is set, and Kani when `KANI=1` is set.

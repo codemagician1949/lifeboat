@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { scval as sv } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { client, env, guardianKey, vaultClient, xlmFor, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { client, env, freezeKeyActive, guardianKey, rearmDuress, vaultClient, xlmFor, type RearmStep, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { passkeySigner } from "@/lib/passkey";
 import { explorer, short, usd, xlm } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
@@ -45,7 +45,7 @@ function Row({ icon: Icon, title, desc, children, tone = "safe" }: { icon: typeo
   );
 }
 
-export default function Settings({ session, wallet, snap, refresh, onReset, prefillContact }: { session: Session; wallet: Wallet; snap?: Snapshot; refresh: () => void; onReset: () => void; prefillContact?: string | null }) {
+export default function Settings({ session, wallet, snap, refresh, onReset, onWallet, prefillContact }: { session: Session; wallet: Wallet; snap?: Snapshot; refresh: () => void; onReset: () => void; onWallet?: (w: Wallet) => void; prefillContact?: string | null }) {
   const [limits, setLimits] = useState<sv.Limits | null>(null);
   const [cap, setCap] = useState("");
   const [contact, setContact] = useState(prefillContact ?? "");
@@ -191,9 +191,12 @@ export default function Settings({ session, wallet, snap, refresh, onReset, pref
 
       {session.mode === "owner" && !!wallet.freezeSeed && <FreezeBotSection session={session} wallet={wallet} />}
 
+      {session.mode === "owner" && wallet.recovered && !wallet.decoy && <RearmDuress wallet={wallet} onWallet={(w) => { onWallet?.(w); refresh(); }} />}
+
       {session.mode === "owner" && !!wallet.decoy && (
         <Row icon={Siren} tone="danger" title="Duress PIN" desc="Lock the app and enter your duress PIN to see what a robber sees: a real decoy wallet. Meanwhile the real one freezes silently.">
           <div className="text-xs text-muted-foreground">Decoy: {short(wallet.decoy, 6)} · instant-only, small balance</div>
+          {wallet.recovered && <FreezeKeyState wallet={wallet} />}
           <DecoyActivity wallet={wallet} />
         </Row>
       )}
@@ -210,6 +213,55 @@ export default function Settings({ session, wallet, snap, refresh, onReset, pref
         </Button>
         {snap?.priceUsd && <div className="mt-2 text-center text-[11px] text-muted-foreground">XLM {usd(snap.priceUsd, 4)} from the price guard · {String(xlmFor(1, snap.priceUsd) / 10_000_000n)} XLM ≈ $1</div>}
       </div>
+    </div>
+  );
+}
+
+const REARM_LABEL: Record<RearmStep, string> = {
+  decoy: "Creating a new decoy wallet…",
+  fund: "Putting a small real balance in it…",
+  propose: "Proposing this phone's freeze-only key (sign with your passkey)…",
+  done: "Done",
+};
+
+/** Recovered phone: set up the decoy, freeze-only key and duress PIN again. */
+function RearmDuress({ wallet, onWallet }: { wallet: Wallet; onWallet: (w: Wallet) => void }) {
+  const [pin, setPin] = useState("");
+  const [step, setStep] = useState<RearmStep | null>(null);
+  const go = async () => {
+    try {
+      const w = await rearmDuress(wallet, pin, setStep);
+      toast.success("Duress PIN set. The freeze-only key applies in 48h.");
+      onWallet(w);
+    } catch (e) {
+      toast.error(friendlyError(e));
+      setStep(null);
+    }
+  };
+  return (
+    <Row icon={Siren} tone="danger" title="Set up a duress PIN on this phone" desc="Your old phone held the decoy wallet and the freeze-only key. Make new ones here: a decoy with a small real balance, and a freeze-only key your guardians can veto for 48h.">
+      <div data-testid="rearm-duress" className="space-y-2">
+        <Input type="password" inputMode="numeric" maxLength={4} placeholder="New duress PIN (4 digits)" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} disabled={!!step} />
+        <Button className="w-full rounded-xl" disabled={pin.length !== 4 || !!step} onClick={go}>
+          {step ? <><Loader2 className="animate-spin" /> {REARM_LABEL[step]}</> : "Set up duress PIN"}
+        </Button>
+      </div>
+    </Row>
+  );
+}
+
+/** Whether the duress PIN can freeze yet (the new key waits 48h on-chain). */
+function FreezeKeyState({ wallet }: { wallet: Wallet }) {
+  const [active, setActive] = useState<boolean | null>(null);
+  useEffect(() => {
+    freezeKeyActive(wallet).then(setActive, () => setActive(null));
+  }, [wallet]);
+  if (active == null) return null;
+  return active ? (
+    <div className="mt-1 text-xs text-safe">This phone's freeze-only key is active: the duress PIN also freezes the real wallet.</div>
+  ) : (
+    <div data-testid="freeze-key-pending" className="mt-1 text-xs text-wait">
+      This phone's freeze-only key is waiting its 48h (see "Changes waiting", then Apply). Until then the duress PIN opens the decoy but can't freeze the real wallet.
     </div>
   );
 }

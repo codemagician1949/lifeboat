@@ -27,6 +27,7 @@ export default function AppRoot() {
       wallet={wallet}
       session={session}
       onLock={() => setMode(null)}
+      onWallet={setWallet}
       onReset={() => {
         clearWallet();
         setMode(null);

@@ -85,7 +85,7 @@ Money can leave a Lifeboat only in these five ways. No other way exists, and a p
 |---|---|---|
 | Everyday | Instant small sends; big sends wait with a countdown and can be cancelled; receive (C-address, exchange `W…` deposit address, QR); deposit from Base over CCTP; naira-style cash-out and top-up through a SEP-24 anchor | Inbox with Copilot explanation → **Veto / Freeze / Rescue / Release early** |
 | Rules | Contacts (24h activation), limits, scheduled payments, heir, new guardians: each change waits 48h and is shown under "Changes waiting" with Cancel | Vetoes any rule change; can never apply one for the owner |
-| Emergencies | Duress PIN → decoy + silent freeze; "I've been robbed" freeze; **lost phone → recover** (new passkey, guardian signs, 7-day wait the old phone can cancel) | Signs a recovery from a code or QR; air-gapped signing with the CLI over multi-part QR |
+| Emergencies | Duress PIN → decoy + silent freeze; "I've been robbed" freeze; **lost phone → recover** (new passkey, guardian signs, 7-day wait the old phone can cancel), then set up a new decoy and duress PIN | Signs a recovery from a code or QR; air-gapped signing with the CLI over multi-part QR |
 | Accessibility | Parent mode (big text, Send / Receive / Help), 5 languages, practice drills | Joins from their own device (`/join`); key encrypted with passkey PRF or a passphrase, plus a backup file |
 
 Public testnet stats are at [`/stats`](https://lifeboat-theta.vercel.app/stats).
@@ -108,7 +108,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `cargo test --workspace` | contracts, property tests, shared vectors | **124 passed** |
+| `cargo test --workspace` | contracts, property tests, shared vectors | **126 passed** |
 | `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval | **68 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 100 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
@@ -118,7 +118,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress | **17/17** against the live Vercel + Railway deployment |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress | **18/18** against the live Vercel + Railway deployment |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 
 **Environment variables** (all optional; see `.env.example`):
@@ -201,7 +201,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **40 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **41 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
@@ -222,12 +222,12 @@ The full table has **40 attacks**, each with the test that proves the defence: [
 
 | Layer | Result |
 |---|---|
-| Rust unit + property tests (account 62, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **124 passed** |
+| Rust unit + property tests (account 64, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **126 passed** |
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **68 passed** in 9 files |
-| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 17/17 (live) · air-gap, deposit and protected-mode PASS |
+| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 18/18 (live) · air-gap, deposit and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 
@@ -247,7 +247,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - **Alerts:** the Telegram and WhatsApp code is unit-tested, but no bot token is configured on the live API. Web Push is live.
 - **Languages:** non-English strings are machine-assisted and **not yet reviewed by native speakers**. The app says so in Settings.
 - **The PRF path for encrypting the guardian key** isn't covered by automated tests, because Chrome's virtual authenticator has no PRF. The passphrase path is tested.
-- **A recovered phone is owner-only:** setting up a new duress PIN and decoy after recovery isn't built yet.
+- **A recovered phone re-arms duress in 48h:** it can make a new decoy and duress PIN at once, but its new freeze-only key waits the 48h vetoable path. Until then the duress PIN opens the decoy without freezing the real wallet, and the app says so.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
 - **stellar.expert:** the release workflow submits every hash to stellar.expert's validation API, which answered `{"ok":1}`. We haven't seen a "verified" badge on the testnet pages, so we don't claim one.
 - **Practice mode keeps every role on one device,** so one person can play both sides. The separate-device guardian flow (`/join`) is real and tested.

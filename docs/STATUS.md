@@ -6,11 +6,11 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 
 | Area | Proof |
 |---|---|
-| **Contracts:** account, vault, factory, price-guard, scam-radar | 124 Rust tests (account 62, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
+| **Contracts:** account, vault, factory, price-guard, scam-radar | 126 Rust tests (account 64, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
 | **Verified build** | Release [v0.1.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0). Built twice in CI, byte-identical; Sigstore attestation per Wasm; `source_repo`/`source_rev`/`source_sha256` in the Wasm metadata. **All six testnet contracts were deployed from these files**: on-chain Wasm hash = `SHA256SUMS` (checked with `stellar contract fetch`) |
 | **Stellar Registry** (testnet) | 5 Wasm published as `unverified/lifeboat-*@0.1.0`; factory, price-guard and scam-radar registered by name. Tx links in `deployments/testnet.json → registry` |
 | **Guardian ML-DSA-65:** veto, freeze, rescue, early release | `demo:e2e`: 22/22 scenes on the release-built contracts. Veto = 4,429,254 CPU instructions. Hashes in `deployments/testnet-demo.json` |
-| **Duress:** decoy + silent freeze | `demo:e2e`; `web:e2e` steps 16–17 in a real browser |
+| **Duress:** decoy + silent freeze | `demo:e2e`; `web:e2e` steps 16–17 in a real browser; re-arming on a recovered phone: step 18 |
 | **Passkey owner signing** in the browser | `web:e2e` with Chrome's virtual WebAuthn authenticator: real P-256 signatures accepted on-chain |
 | **Owner recovery** after a lost phone | Web flow (new passkey → code/QR → guardian signs → 7-day countdown → finish). CLI `recover` online and air-gapped. `recovery:e2e` 6/6; `web:e2e` steps 13–15; Rust `recovery_by_guardian_waits_7_days_owner_can_cancel` |
 | **Owner sees and cancels pending rule changes** | "Changes waiting" in Rules, with a red banner for a guardian-started recovery (`web:e2e` step 15) |
@@ -24,7 +24,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Kani proofs of the policy math** | 8 of 9 harnesses verified (`cargo kani -p policy-proofs`; CI runs these 8). The rolling-cap harness hasn't finished: even with bounded values the solver runs for a long time. The rolling cap is still covered by unit tests and the proptest `rolling_ring_never_exceeds_cap`. See the table in `docs/THREAT-MODEL.md` |
 | **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
 | **TS** | `bun test`: 68 tests in 9 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval) |
-| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **17/17** (2026-12-16) |
+| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **18/18** (2026-12-16) |
 
 ## Partial
 
@@ -34,7 +34,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 - **Languages:** 5 languages in the app and Copilot. Non-English strings are machine-assisted and **not yet reviewed by native speakers**; the app says so in Settings.
 - **Guardian key encryption:** PRF (passkey) or passphrase. The browser e2e covers the passphrase path; the PRF path hasn't been automated, because Chrome's virtual authenticator doesn't provide PRF.
 - **Practice mode** keeps owner, guardian, recovery and freeze keys on one device so one person can play both roles. The separate-device guardian flow (`/join`) is real and tested.
-- **A recovered phone** is owner-only: no duress PIN or decoy until those are set up again, and that setup isn't built.
+- **A recovered phone** starts owner-only. Settings → "Set up a duress PIN on this phone" makes a new decoy and proposes a new freeze-only key (48h, vetoable); until that change applies, the duress PIN opens the decoy but can't freeze the real wallet, and the app says so. Tested by `web:e2e` step 18 and two Rust tests; the 48h apply itself is covered in Rust, not in real time on testnet.
 - **stellar.expert "verified source":** the release workflow reports each hash to stellar.expert's validation API (answer `{"ok":1}`), but we haven't seen a badge on the testnet contract pages. We don't claim one.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
 
