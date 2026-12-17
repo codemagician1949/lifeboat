@@ -29,6 +29,7 @@ Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 | `bun run verify` | `PASS: all 14 steps`: including `proof` and CCTP (on a fresh clone without the funded EVM key, CCTP reports SKIPPED and the summary reads `PASS: all 13 steps (1 skipped)`) | ~8 min |
 | `bun run demo:e2e` | `PASS: 22 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
 | `bun run deposit:e2e` | 3 `✔` lines (balance +25 XLM, recipient is the C-address, `to_muxed_id`), then `PASS` | ~30 s |
+| `bun run migrate:e2e` | A plan line (moves 9998 XLM, 2 XLM stays), 2 `✔` lines (Lifeboat +9998 XLM, old wallet keeps its reserve), then `PASS` | ~30 s |
 | `bun run example:protected` | `PASS: 5 checks` | ~1 min |
 | `bun run airgap:e2e` | `PASS: 5 checks` (the guardian response is carried by 10 QR codes) | ~1 min |
 | `bun run recovery:e2e` | `PASS: 6 checks` | ~1 min |
@@ -45,7 +46,7 @@ Against the live backend (`API=https://api-production-49a0475c.up.railway.app`):
 | `API_URL=$API bun run services:e2e` | `PASS: 20 backend checks` | ~2 min |
 | `API_URL=$API bun run mcp:e2e` | `8/8 PASS` | ~1 min |
 | `WEB_URL=https://lifeboat-theta.vercel.app API_URL=$API bun run web:e2e` | `PASS: 22 browser checks` (needs Google Chrome) | ~5 min |
-| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 22 browser checks` | ~5 min |
+| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 23 browser checks (adds Move in)` | ~5 min |
 | `bun run demo` | `[api] lifeboat-api on :8787 …` then `Open http://localhost:5173` | 10 s |
 
 `bun run verify` also runs `services:e2e` and `mcp:e2e` when `API_URL` is set, `web:e2e` when `WEB_URL` is set, and Kani when `KANI=1` is set.

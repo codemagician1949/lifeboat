@@ -55,6 +55,26 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 
 **Every veto protects everyone, and you don't have to say who was targeted.** A guardian can report a scammer to the shared scam radar *anonymously*: a Semaphore zero-knowledge proof, made on the guardian's phone and verified on-chain with Protocol 30's BN254 host functions, says "a guardian of an established Lifeboat reports this address" without saying which one.
 
+### How it compares (checked Dec 17, 2026)
+
+- **Stellar wallets today** (Freighter, LOBSTR, xBull): no undo window, no guardian veto, no duress mode.
+- **Building blocks:** OpenZeppelin's Stellar smart accounts ship spending-limit policies, and the Smart Account Kit ships passkeys. Lifeboat uses OpenZeppelin's passkey verifier and builds its rules on top.
+- **Guardian-recovery smart wallets** on Stellar (several community and hackathon projects): recovery, timelocks and limits, the Argent pattern. None of them has a decoy or vault-only rescue.
+- **Duress wallets elsewhere** (Edge, BlueWallet, Coldcard): a duress PIN or a hidden wallet, but no on-chain freeze, guardian or rescue behind it.
+
+The design choice that matters most: some duress designs give a "vault" or recovery key an **instant withdrawal to any address**. Whoever steals or forces that one key gets everything, at once, wherever they like. **Lifeboat has no key like that.** No key, guardian or post-quantum signature can send big money quickly to a destination that wasn't committed in advance:
+- big owner transfers wait and can be vetoed;
+- rescue pays only the vault fixed at setup;
+- changing the vault waits 48h, and a guardian can veto it.
+
+Our decoy also has a believable history, because an empty decoy looks fake.
+
+### Already have a Stellar wallet?
+
+**Move it in** (home screen → *Move in*). Connect Freighter, or paste a testnet wallet's secret key or 12/24-word phrase (SEP-5). The key signs in the page and is never saved or sent. One transfer per asset then moves your XLM and USDC into the Lifeboat; the old account keeps Stellar's minimum reserve.
+
+An ordinary Stellar account can't be protected in place, because its key can always move its money. Once the money is in the Lifeboat, a leaked old phrase can't touch it. Proven live by `bun run migrate:e2e` and `web:e2e`.
+
 ## The problem
 
 In Lagos, "one chance" is a bus that isn't a bus. Once you're inside, they take your phone, unlock it, and make you send everything. Crypto makes it worse: a transfer is final in five seconds.
@@ -159,6 +179,7 @@ Status labels:
 | Feature | Status |
 |---|---|
 | Exchange deposits to a muxed `W…` address | Live: `deposit:e2e` |
+| Move an existing Stellar wallet in (Freighter, or a secret key / SEP-5 phrase signed in the page) | Live: `migrate:e2e` ([sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf)), `web:e2e` (key path). The Freighter path is built on `@stellar/freighter-api` but not yet clicked through with the real extension |
 | Shared scam radar (advisory, weighted, appeals) | Live: `services:e2e`; Rust tests |
 | **Anonymous scam reports**: Semaphore v4 zero-knowledge proofs (Groth16 on BN254), group kept on-chain | **Proof verification live on testnet**: `zk:live` ([a real proof checked on-chain](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e), 32,681,227 CPU instructions), `zk:browser` (proof made in Chrome in ~4 s, accepted by the testnet radar), and /proof re-checks it. 11 Rust tests with real proofs. **Not yet run live end to end:** `join` needs a Lifeboat at least 7 days old, and our testnet accounts reach that from Dec 21 |
 | MCP server for agents (read tools; writes only queue or propose) | Live: `mcp:e2e` 8/8 |
@@ -201,7 +222,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **22/22** against the live Vercel + Railway deployment |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **23/23** locally (Dec 17, with Move in); **22/22** against the live Vercel + Railway deployment, which doesn't have Move in yet |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
 | `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
@@ -277,6 +298,8 @@ flowchart LR
   - Any other call must be on a delayed allowlist.
   - Contract deploys are rejected.
 - **Owner signatures** use OpenZeppelin's WebAuthn verifier unchanged, so passkeys work from Safari, Chrome and Android.
+  - The phone unlocks the passkey its own way: Face ID, Touch ID, an Android fingerprint or face unlock, Windows Hello, or just the device passcode. Lifeboat never sees a face or a fingerprint, only a signature.
+  - A biometric can't say "I'm being forced": a robber can hold the phone up to your face. That is why duress is a second PIN, not a biometric. Face ID proves it's you; only a PIN can say you're in danger.
 - **Guardian signatures** are ML-DSA-65 over `SHA-256("LIFEBOAT-v1" ‖ network ‖ contract ‖ action ‖ params ‖ nonce ‖ expiry)`.
   - Each guardian has its own nonce, and every signature carries an expiry ledger and domain separation.
   - Key binding and the `sig_data` encoding follow the Starseal / Perch / nido format.
@@ -289,7 +312,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **47 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **48 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|

@@ -225,6 +225,15 @@ export class Chain {
     const { tx, sim } = await this.prepare(source.publicKey(), op, signers, label, presigned);
     const ready = rpc.assembleTransaction(tx, sim).build();
     ready.sign(source);
+    return this.send(ready, label, Number(sim.transactionData.build().resources.instructions));
+  }
+
+  /** Submit a transaction someone else signed (e.g. a browser wallet) and wait for it. */
+  async submitXdr(signedXdr: string, label = "transaction"): Promise<InvokeResult> {
+    return this.send(TransactionBuilder.fromXDR(signedXdr, this.passphrase) as Transaction, label, 0);
+  }
+
+  private async send(ready: Transaction, label: string, instructions: number): Promise<InvokeResult> {
     const sent = await this.server.sendTransaction(ready);
     if (sent.status === "ERROR") throw new ContractError(`${label} rejected`, JSON.stringify(sent.errorResult?.toXDR("base64")));
     for (let i = 0; i < 60; i++) {
@@ -234,7 +243,7 @@ export class Chain {
           hash: sent.hash,
           returnValue: got.returnValue ? scValToNative(got.returnValue) : undefined,
           ledger: got.ledger,
-          instructions: Number(sim.transactionData.build().resources.instructions),
+          instructions,
           fee: ready.fee,
         };
       }

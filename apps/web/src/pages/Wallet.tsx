@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand";
 import { SendSheet, ReceiveSheet, type SendPrefill } from "@/components/send";
 import { AnyChainSheet, CashOutSheet, MONEY_ACTIONS, TopUpSheet } from "@/components/money";
+import { MoveInSheet } from "@/components/movein";
 import Guardian from "./Guardian";
 import Settings from "./Settings";
 import { client, freezeKey, snapshot, usePoll, API, type HistoryEvent, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
@@ -128,6 +129,7 @@ export default function WalletApp({ wallet, session, onLock, onReset, onWallet }
       <CashOutSheet open={money === "cashout"} onOpenChange={(o) => !o && setMoney(null)} session={session} snap={snap.data} onDone={refresh} />
       <TopUpSheet open={money === "topup"} onOpenChange={(o) => !o && setMoney(null)} session={session} onDone={refresh} />
       <AnyChainSheet open={money === "anychain"} onOpenChange={(o) => !o && setMoney(null)} session={session} onDone={refresh} />
+      <MoveInSheet open={money === "movein"} onOpenChange={(o) => !o && setMoney(null)} session={session} onDone={refresh} />
     </div>
   );
 }
@@ -282,7 +284,7 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
 
       <div className="flex gap-2">
         {MONEY_ACTIONS.map((a) => (
-          <motion.button key={a.k} whileTap={{ scale: 0.95 }} onClick={() => onMoney(a.k)} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.07]">
+          <motion.button key={a.k} whileTap={{ scale: 0.95 }} onClick={() => onMoney(a.k)} className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/[0.04] px-2 py-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.07]">
             <a.icon className="size-4 text-safe" /> {a.l}
           </motion.button>
         ))}

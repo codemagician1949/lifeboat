@@ -26,6 +26,7 @@ if (!process.env.SKIP_TESTNET) {
   steps.push(["testnet demo replay (22 scenes)", ["bun", "run", "scripts/demo-e2e.ts"]]);
   steps.push(["proof: claims checked against testnet + GitHub only", ["bun", "run", "scripts/proof.ts"]]);
   steps.push(["exchange deposit to a muxed W… address", ["bun", "run", "scripts/deposit-e2e.ts"]]);
+  steps.push(["move an existing wallet in (SEP-5 phrase → sweep)", ["bun", "run", "scripts/migrate-e2e.ts"]]);
   steps.push(["Protected-mode sample wallet", ["bun", "run", "examples/protected-wallet/run.ts"]]);
   steps.push(["air-gapped guardian veto via multi-part QR (CLI)", ["bun", "run", "scripts/airgap-e2e.ts"]]);
   steps.push(["owner recovery after a lost phone (CLI, online + air-gapped)", ["bun", "run", "scripts/recovery-e2e.ts"]]);

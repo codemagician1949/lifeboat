@@ -223,6 +223,34 @@ ok(`any-chain deposit: Base or Ethereum Sepolia; status shown honestly ("${cctpN
 await page.keyboard.press("Escape");
 await page.waitForTimeout(600);
 
+// Move an existing wallet in: a friendbot-funded test wallet's secret key signs one sweep in the page.
+{
+  const { Keypair } = await import("@stellar/stellar-sdk");
+  const { Chain, scval } = await import("../packages/sdk/src/index.ts");
+  const cfg = (await (await fetch(`${API}/config`)).json()) as { rpcUrl: string; passphrase: string; assets: { XLM: string } };
+  const chain = new Chain(cfg.rpcUrl, cfg.passphrase);
+  const old = Keypair.random();
+  await chain.fund(old.publicKey());
+  const xlmOf = async () => BigInt((await chain.read(old.publicKey(), cfg.assets.XLM, "balance", [scval.addr(account)])) as bigint);
+  const before = await xlmOf();
+  await page.getByRole("button", { name: /^Move in$/ }).click();
+  await page.getByText("Move your wallet in").waitFor();
+  await page.getByText(/Not found in this browser|Your key stays in Freighter/).waitFor(); // no extension in headless Chrome
+  await page.getByRole("button", { name: /Secret key or recovery phrase/ }).click();
+  await page.locator("#movein-secret").fill(old.secret());
+  await page.getByRole("button", { name: /Check this wallet/ }).click();
+  await page.getByTestId("movein-plan").getByText(/9998 moves/).waitFor({ timeout: 30_000 });
+  if ((await page.locator("#movein-secret").count()) !== 0) throw new Error("the secret box should be gone once the key is read");
+  await shot(page, "move-in");
+  await page.getByRole("button", { name: /Move it into my Lifeboat/ }).click();
+  await page.getByTestId("movein-done").getByText(/\+9998 XLM/).waitFor({ timeout: 90_000 });
+  const gained = (await xlmOf()) - before;
+  if (gained !== 9998_0000000n) throw new Error(`Lifeboat should gain 9998 XLM, gained ${gained}`);
+  ok("move-in: an existing wallet's secret key signed a sweep in the page; +9998 XLM landed in the Lifeboat");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.waitForTimeout(600);
+}
+
 // Practice drill coach.
 await page.getByRole("button", { name: /Phone-theft drill/ }).click();
 await page.getByText(/step 1\/3/).waitFor();

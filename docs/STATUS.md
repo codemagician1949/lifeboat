@@ -15,6 +15,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Owner recovery** after a lost phone | Web flow (new passkey → code/QR → guardian signs → 7-day countdown → finish). CLI `recover` online and air-gapped. `recovery:e2e` 6/6; `web:e2e` (recovery steps); Rust `recovery_by_guardian_waits_7_days_owner_can_cancel` |
 | **Owner sees and cancels pending rule changes** | "Changes waiting" in Rules, with a red banner for a guardian-started recovery (`web:e2e` ("old phone cancels recovery" step)) |
 | **Exchange deposits** (CAP-84 `W…` muxed addresses) | `deposit:e2e` (SAC credits the C-address; `to_muxed_id` shown as "deposit tag") |
+| **Move an existing wallet in** (Freighter, or a secret key / SEP-5 phrase signed in the page; one SAC transfer per asset; old account keeps its reserve) | `migrate:e2e` PASS ([tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf)); `web:e2e` key path. Freighter path not yet clicked through with the real extension |
 | **Naira ramp via SEP-24** (SDF test anchor stands in for a naira anchor) | `anchor:e2e` 6/6: SEP-45 sign-in with the passkey; small cash-out instant; big cash-out queues and keeps the memo id; top-up |
 | **Protected mode for any wallet** | `examples/protected-wallet` (~10-line diff); `example:protected` on testnet |
 | **Air-gapped guardian** | `airgap:e2e`: request (1 QR) → sign offline → 10 QR parts → submit in any order |

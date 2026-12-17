@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDownToLine, Banknote, Check, Clock, ExternalLink, Globe2, Landmark, Loader2, Wallet as WalletIcon } from "lucide-react";
+import { ArrowDownToLine, Banknote, Check, Clock, ExternalLink, Globe2, Landmark, Loader2, PackageOpen, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Account, MuxedAccount } from "@stellar/stellar-sdk";
 import {
@@ -448,4 +448,5 @@ export const MONEY_ACTIONS = [
   { k: "cashout", icon: Landmark, l: "Cash out" },
   { k: "topup", icon: ArrowDownToLine, l: "Top up" },
   { k: "anychain", icon: Globe2, l: "Any chain" },
+  { k: "movein", icon: PackageOpen, l: "Move in" },
 ] as const;
