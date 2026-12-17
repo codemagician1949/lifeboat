@@ -10,11 +10,9 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 - **Rescue goes only to your own vault.** A guardian can never choose where your money goes.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="190" alt="Wallet home" />
-  <img src="docs/screenshots/send-waits.png" width="190" alt="Send: waits 24h" />
-  <img src="docs/screenshots/guardian-copilot.png" width="190" alt="Guardian with Copilot" />
-  <img src="docs/screenshots/decoy-home.png" width="190" alt="Decoy wallet" />
+  <img src="docs/lifeboat.gif" width="720" alt="Lifeboat in 20 seconds: a big transfer waits, the guardian's Copilot explains it, a duress PIN opens a decoy that really pays, and /proof checks every claim on testnet" />
 </p>
+<p align="center"><sub>Real screens from the live app, captured by <code>web:e2e</code>; rebuild with <code>python3 scripts/make-gif.py</code>.</sub></p>
 
 > ### Check it in 2 minutes
 > - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof

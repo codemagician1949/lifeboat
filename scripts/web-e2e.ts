@@ -155,6 +155,9 @@ await page.getByRole("button", { name: "Send", exact: true }).first().click();
 await page.getByRole("button", { name: "Stranger" }).click();
 await page.getByRole("button", { name: "$15", exact: true }).click();
 await page.getByText("Waits 24h").first().waitFor();
+// Let the previous verdict card finish its exit animation before the screenshot.
+await page.getByText("Goes instantly").waitFor({ state: "detached" }).catch(() => {});
+await page.waitForTimeout(400);
 await shot(page, "send-waits");
 await page.getByRole("button", { name: /Queue it/ }).click();
 await page.getByText(/Waiting · #/).waitFor({ timeout: 120_000 });
