@@ -6,8 +6,10 @@
 
 Everything else (limits, waiting periods, contacts, cash-out, recovery) exists to make that loop safe:
 - **Big transfers wait**, and someone you trust can stop them.
-- **A duress PIN** opens a real decoy wallet and silently freezes the real one.
+- **A duress PIN** opens a real, funded decoy wallet that really pays, and silently freezes the real one.
 - **Rescue goes only to your own vault.** A guardian can never choose where your money goes.
+- **A guardian can't be rushed.** For 24 hours after any freeze or unfreeze, the contract blocks early release; above $1,000 it needs two guardians.
+- **Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 23 claims live in your browser.
 
 <p align="center">
   <img src="docs/lifeboat.gif" width="720" alt="Lifeboat in 20 seconds: a big transfer waits, the guardian's Copilot explains it, a duress PIN opens a decoy that really pays, and /proof checks every claim on testnet" />
@@ -16,8 +18,8 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 
 > ### Check it in 2 minutes
 > - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
->   - Your browser checks 22 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for.
->   - Same checks from a terminal: `bun run proof` (**22/22**, exit code 0).
+>   - Your browser checks 23 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for; the page itself can't send data to unlisted servers.
+>   - Same checks from a terminal: `bun run proof` (**22/22**, exit code 0; the browser-lock check needs a browser).
 > - **Live app (testnet):** https://lifeboat-theta.vercel.app → *Try the 2-minute practice*.
 >   - It creates a real Lifeboat on testnet with a passkey, funded with practice XLM.
 >   - No wallet or XLM needed.
