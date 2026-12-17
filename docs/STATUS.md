@@ -27,7 +27,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
 | **TS** | `bun test`: 89 tests in 11 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval, FX median, proof judge) |
 | **Proof** | `bun run proof` and https://lifeboat-theta.vercel.app/proof: **22/22** claims checked against testnet RPC, Horizon and GitHub only (release hashes, factory interface, 9 demo txs with their balance changes, live config, a refused `execute`, a Semaphore proof verified live by the scam radar, the CCTP deposit, CI) |
-| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **22/22**, including the live naira rate, PIN typed on a keyboard and `/proof` in the browser (2026-12-17) |
+| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **23/23** (with Move in), including the live naira rate, PIN typed on a keyboard and `/proof` in the browser (2026-12-17) |
 
 ## Partial
 
