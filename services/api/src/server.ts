@@ -218,8 +218,12 @@ async function route(req: Request, ip: string): Promise<Response> {
       });
     case "GET /relay":
       return json({ publicKey: key.publicKey() });
-    case "POST /relay":
-      return json(await relayer.relay(body as any, ip));
+    case "POST /relay": {
+      const out = await relayer.relay(body as any, ip);
+      // Who created this Lifeboat: "visitor" only when the web app says so; anything else is ours.
+      if (out.account) indexer.setSource(out.account, body.source === "visitor" ? "visitor" : body.source === "team" ? "team" : "script");
+      return json(out);
+    }
     case "POST /faucet":
       if (!isAccount(body.account)) return json({ error: "account required" }, 400);
       return json(await relayer.faucet(body.account, ip, body.amount ? BigInt(Math.floor(Number(body.amount))) : 250n));

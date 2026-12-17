@@ -44,6 +44,10 @@ export class Indexer {
       CREATE TABLE IF NOT EXISTS contracts (id TEXT PRIMARY KEY, kind TEXT, added_at TEXT);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
     `);
+    // Who created each Lifeboat (visitor / team / script). Rows from before this column existed stay NULL and count as ours.
+    const cols = this.db.query("PRAGMA table_info(contracts)").all() as { name: string }[];
+    if (!cols.some((c) => c.name === "source")) this.db.exec("ALTER TABLE contracts ADD COLUMN source TEXT");
+    if (!this.meta("sourceTrackingSince")) this.setMeta("sourceTrackingSince", new Date().toISOString());
   }
 
   onEvent(f: (e: EventRow) => void) {
@@ -53,6 +57,12 @@ export class Indexer {
   track(id: string, kind = "account") {
     const r = this.db.query("INSERT OR IGNORE INTO contracts (id, kind, added_at) VALUES (?, ?, ?)").run(id, kind, new Date().toISOString());
     if (r.changes) this.pendingBackfill.add(id);
+  }
+
+  /** Labels a Lifeboat's creator once; a later label never overwrites the first. */
+  setSource(id: string, source: "visitor" | "team" | "script") {
+    this.track(id, "account");
+    this.db.query("UPDATE contracts SET source = ? WHERE id = ? AND source IS NULL").run(source, id);
   }
 
   contracts(kind?: string): string[] {
@@ -310,9 +320,13 @@ export class Indexer {
       const usd = JSON.parse(r.data).usd;
       return s + (usd ? Number(usd) / 1e7 : 0);
     }, 0);
+    const bySource = (where: string) => (this.db.query(`SELECT COUNT(*) AS n FROM contracts WHERE kind = 'account' AND ${where}`).get() as { n: number }).n;
     return {
       network: "testnet",
       accounts,
+      // Outside = created in the web app by someone other than us. Everything else is ours:
+      // our test runs and devices ("team"), scripts, demo accounts, and anything from before labels existed.
+      createdBy: { outside: bySource("source = 'visitor'"), ours: bySource("(source IS NULL OR source != 'visitor')"), since: this.meta("sourceTrackingSince") },
       queued: count("queued"),
       vetoed: count("vetoed"),
       earlyApproved: count("early_approved"),

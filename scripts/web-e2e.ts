@@ -47,6 +47,14 @@ async function navTo(p: Page, label: string) {
 
 const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 900 }, deviceScaleFactor: 2 });
+// This test run is ours: label it, so /stats never counts it as outside use. AS_VISITOR=1 skips the
+// label to test the visitor path, and is refused against anything but a local API (it would add a fake outside user).
+const asVisitor = process.env.AS_VISITOR === "1";
+if (asVisitor && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(API)) throw new Error("AS_VISITOR=1 only runs against a local API");
+if (!asVisitor) await ctx.addInitScript(() => localStorage.setItem("lifeboat.team", "1"));
+type Who = { outside: number; ours: number };
+const who = async () => ((await (await fetch(`${API}/stats`)).json()) as { createdBy: Who }).createdBy;
+const whoBefore = await who();
 const page = await ctx.newPage();
 process.on("unhandledRejection", async (e) => {
   console.error(e);
@@ -138,6 +146,14 @@ await page.getByText(/XLM ·/).waitFor({ timeout: 60_000 });
 await page.waitForTimeout(1500);
 await shot(page, "home");
 const account = (await page.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!).account)) as string;
+{
+  const w = await who();
+  // Onboarding makes two Lifeboats (the wallet and its decoy). "ours" can also grow from other runs
+  // in parallel (the indexer sees every factory deploy), so only the direction is checked there.
+  const okSplit = asVisitor ? w.outside === whoBefore.outside + 2 : w.outside === whoBefore.outside && w.ours >= whoBefore.ours + 2;
+  if (!okSplit) throw new Error(`/stats split after onboarding: before ${JSON.stringify(whoBefore)}, after ${JSON.stringify(w)}`);
+  ok(asVisitor ? `/stats: an unmarked visitor's Lifeboat counts as outside (${w.outside})` : `/stats: this test run's Lifeboat counts as ours, not outside (outside still ${w.outside})`);
+}
 ok(`wallet home loaded for ${account.slice(0, 8)}…`);
 
 // Naira shown at the live market rate (median of two public sources via GET /fx), not a fixed guess.

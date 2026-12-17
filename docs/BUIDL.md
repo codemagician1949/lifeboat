@@ -2,6 +2,8 @@
 
 Before submitting, check that every number and link matches `docs/STATUS.md`.
 
+**Rule for this text:** if a judge can't reach a feature in the live app or check it with a link (a transaction, /proof, or a test file), it isn't in this description.
+
 ---
 
 ## Name
@@ -11,7 +13,7 @@ Lifeboat
 Crypto has no undo button. Lifeboat adds one.
 
 ## Check every claim first (no install)
-**https://lifeboat-theta.vercel.app/proof**: your browser checks 21 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, and the vetoed transfer can't be executed. From a terminal: `bun run proof`.
+**https://lifeboat-theta.vercel.app/proof**: your browser checks 23 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 22 that don't need a browser).
 
 ## Links
 - Live app (testnet): https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (creates a real testnet Lifeboat with a passkey; no wallet needed)
@@ -28,7 +30,7 @@ The rest is what makes the loop safe:
 - **Big transfers wait** (24h, 48h or 72h by size), and a guardian can veto them. Small ones are instant, within a rolling 24-hour USD cap.
 - **A duress PIN** opens a real, funded decoy wallet, and at the same moment silently freezes the real one and alerts the guardian.
 - **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend.
-- **The Guardian Copilot** explains each held transfer: a 0–100 risk score with reasons in English, Pidgin, Yorùbá, Hausa or Igbo. It advises only and holds no spending key.
+- **A helper for the guardian, not the innovation:** the Guardian Copilot explains each held transfer with a 0–100 risk score and reasons in English, Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key; an LLM only rewords it. It advises only and holds no spending key.
 
 ## Who pays
 
@@ -44,19 +46,21 @@ The rest is what makes the loop safe:
 
 ## What's new
 
-Spending limits, timelocks and guardians are old ideas (Argent, 2019). Three things here are new:
+Spending limits, timelocks and guardians are old ideas (Argent, 2019). What's new is guarantees the contract enforces, not an AI layer:
 
 1. A **believable decoy** under duress that really pays, combined with a silent freeze. The contract never knows about duress.
 2. **Vault-only rescue**, so a guardian can never redirect money.
-3. An **explained veto**: the guardian sees why before deciding.
+3. **Guardian powers that hold up under pressure.** Early release is blocked for 24 hours after any freeze or unfreeze, and above $1,000 it needs two guardians, because "approve it now, it's urgent" is exactly what a robber or scammer forces.
 
 The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). We don't pitch "quantum-safe": rescue is simply the most powerful action, so it uses the hardest key to forge.
 
 ## Features by tier (each feature's status is in the README)
 
 - **Core, live on testnet and checked on /proof:** a big send waits → the guardian reads the Copilot → ML-DSA-65 veto, or rescue to the vault only; duress PIN → real decoy pays + silent freeze.
-- **Key supporting, live:** rolling USD cap with an oracle median, 48h vetoable rule changes, early release with limits, two-key vault, passkeys, lost-phone recovery, a factory with no authority, verified build, Protected-mode SDK, SEP-24/45 naira cash-out (SDF test anchor), Parent mode in 5 languages, practice drills.
-- **Also built:** muxed exchange deposits, scam radar, MCP (queue-only), air-gapped QR signing, keeper, Web Push (all live); Telegram/WhatsApp (needs a bot token); scheduled payments and inheritance (Rust-tested); CCTP from Ethereum Sepolia (live); Kani (8 of 9 proofs).
+- **Key supporting, live:** move an existing Stellar wallet in (Freighter or a test wallet's phrase; [sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf); the page can only reach listed servers), rolling USD cap with an oracle median, 48h vetoable rule changes, early release with limits, two-key vault, passkeys, lost-phone recovery, a factory with no authority, verified build, Protected-mode SDK, SEP-24/45 naira cash-out (SDF test anchor), Parent mode in 5 languages, practice drills.
+- **Also built, live:** USDC in from Ethereum Sepolia via Circle CCTP ([burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95); in the app: home screen → Any chain), muxed exchange deposits, scam radar, air-gapped QR signing, keeper, Web Push, Telegram bot [@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot).
+- **Agents (MCP):** an AI agent can read status and request a transfer, and that's all. A request waits like any big send, so an agent can't move money or change a rule.
+- **In the contracts, proven by tests (not in the app):** scheduled payments and the inheritance switch (Rust tests, linked from the [threat model](https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md)); Kani proofs of the policy math (8 of 9 finish).
 
 ## How it's built
 
@@ -67,10 +71,10 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 - **Backend** (Railway, holds no user keys):
   - a relayer that sponsors fees;
   - an indexer;
-  - alerts via Web Push (live); Telegram and WhatsApp are coded and unit-tested but need a bot token;
+  - alerts via Web Push and a Telegram bot (both live);
   - a keeper for TTLs and auto-execute;
   - the Copilot (rules engine, with optional Claude wording);
-  - an MCP server that can only read, or request transfers that still wait.
+  - an MCP server that can only read, or request transfers that still wait: it can't move money.
 - **PWA** (React, Tailwind, shadcn/ui, framer-motion): passkey sign-in, Parent mode, 5 languages, guided robbery and phone-theft drills, guardian mode with PRF-encrypted ML-DSA keys, and an air-gapped CLI using multi-part QR.
 
 ## Proof
@@ -78,11 +82,15 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 *(Refresh these from docs/STATUS.md before submitting.)*
 
 - Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
-- `bun run proof` / `/proof`: 21 claims checked against public sources only.
+- `/proof`: 23 claims checked in your browser against public sources only (`bun run proof`: the 22 that don't need a browser).
 - 48 attacks in the threat model, each with the test that proves the defence.
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
-- Browser e2e with a real WebAuthn passkey; backend and MCP e2e against the live API.
+- Browser e2e with a real WebAuthn passkey: 26/26 against the live site, including Move in with every request and all storage searched for the phrase. Backend and MCP e2e against the live API.
 - Contracts built twice in CI, byte-identical, and released with build attestations. The testnet contracts are deployed from those release files.
+
+## Traction (honest)
+
+No one outside the team has used Lifeboat yet. Every Lifeboat and transaction so far comes from our test runs, scripts and our own devices. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats by who made them, counted so outside use can only be understated. We're running 2-minute practice sessions with real people now (plan: `docs/USER-INTERVIEWS.md`) and will add only what they actually say, with consent.
 
 ## Honest limits
 

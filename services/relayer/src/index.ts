@@ -164,6 +164,8 @@ export class Relayer {
       } else if ((await this.kind(r.contract)) === "account") for (const f of this.onAccount) f(r.contract);
       const rv = res.returnValue;
       return {
+        // The Lifeboat this call created, if it was a factory deploy.
+        account: r.contract === this.d.factory && typeof rv === "string" ? rv : undefined,
         hash: res.hash,
         ledger: res.ledger,
         instructions: res.instructions,

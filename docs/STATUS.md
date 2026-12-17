@@ -27,7 +27,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
 | **TS** | `bun test`: 89 tests in 11 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval, FX median, proof judge) |
 | **Proof** | `bun run proof` and https://lifeboat-theta.vercel.app/proof: **22/22** claims checked against testnet RPC, Horizon and GitHub only (release hashes, factory interface, 9 demo txs with their balance changes, live config, a refused `execute`, a Semaphore proof verified live by the scam radar, the CCTP deposit, CI) |
-| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **25/25** (with Move in, "kept nothing" and the browser lock; /proof 23 claims in the browser), including the live naira rate, PIN typed on a keyboard and `/proof` in the browser (2026-12-17) |
+| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **26/26** (with Move in, "kept nothing" and the browser lock; /proof 23 claims in the browser), including the live naira rate, PIN typed on a keyboard and `/proof` in the browser (2026-12-17) |
 
 ## Partial
 
@@ -62,6 +62,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 ## Not done
 
 - **E4 mainnet:** not deployed; it needs the user's explicit approval.
+- **Outside users:** none yet (2026-12-17: /stats shows 0 by outside visitors, 96 by us). The split is counted by source: the web app labels a Lifeboat "visitor" unless the device is marked as ours (`?team=1`); our test runs mark themselves, scripts send no label, and unlabelled or pre-label Lifeboats count as ours, so outside use can only be understated. Unit-tested (`services/indexer/test/sources.test.ts`), and `web:e2e` checks that a test run counts as ours (live) and an unmarked visitor counts as outside (`AS_VISITOR=1`, local API only). Plan to reach 5–10 real people: `docs/USER-INTERVIEWS.md`.
 - **Real-user quotes:** none yet. We won't add any until real people have tried it.
 
 ## How to run everything

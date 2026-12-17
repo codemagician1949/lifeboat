@@ -34,7 +34,12 @@ export type AccountSigner = { account: string; sign: (payload: Uint8Array) => xd
  * pays the fee and never sees a user key.
  */
 export class Relay {
-  constructor(readonly url: string, private readonly pk: string) {}
+  /**
+   * `source` labels Lifeboats this client creates, for the public stats: the web app sends
+   * "visitor" (or "team" on our own devices and test runs). Scripts send nothing, and
+   * unlabelled Lifeboats count as ours, so outside use is never overstated.
+   */
+  constructor(readonly url: string, private readonly pk: string, readonly source?: "visitor" | "team") {}
   static async connect(url: string): Promise<Relay> {
     const r = await fetch(`${url}/relay/info`);
     if (!r.ok) throw new Error(`relayer unavailable: ${r.status}`);
@@ -47,7 +52,7 @@ export class Relay {
     const r = await fetch(`${this.url}/relay`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ contract, fn, args: args.map((a) => a.toXDR("base64")), auth: auth.map((a) => a.toXDR("base64")) }),
+      body: JSON.stringify({ contract, fn, args: args.map((a) => a.toXDR("base64")), auth: auth.map((a) => a.toXDR("base64")), ...(this.source ? { source: this.source } : {}) }),
     });
     const body = (await r.json()) as InvokeResult & { error?: string; detail?: string; returnXdr?: string };
     if (!r.ok) throw new ContractError(body.error ?? `relay failed: ${r.status}`, body.detail);

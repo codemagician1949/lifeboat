@@ -24,13 +24,28 @@ import { API, type Config } from "./api";
 export { API, type Config } from "./api";
 export { usePoll } from "./hooks";
 
+/**
+ * Our own phones and test runs mark themselves with ?team=1 (once; ?team=0 undoes it), so the
+ * public stats never count our activity as outside use.
+ */
+export function isTeamDevice(): boolean {
+  try {
+    const q = new URLSearchParams(location.search).get("team");
+    if (q === "1") localStorage.setItem("lifeboat.team", "1");
+    if (q === "0") localStorage.removeItem("lifeboat.team");
+    return localStorage.getItem("lifeboat.team") === "1";
+  } catch {
+    return false;
+  }
+}
+
 let envP: Promise<{ cfg: Config; chain: Chain; relay: Relay }> | null = null;
 export function env() {
   envP ??= (async () => {
     const r = await fetch(`${API}/config`);
     if (!r.ok) throw new Error("Lifeboat backend unavailable");
     const cfg = (await r.json()) as Config;
-    return { cfg, chain: new Chain(cfg.rpcUrl, cfg.passphrase), relay: new Relay(API, cfg.relayer) };
+    return { cfg, chain: new Chain(cfg.rpcUrl, cfg.passphrase), relay: new Relay(API, cfg.relayer, isTeamDevice() ? "team" : "visitor") };
   })();
   envP.catch(() => (envP = null));
   return envP;

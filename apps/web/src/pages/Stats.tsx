@@ -19,6 +19,7 @@ interface Stats {
   appeals?: number;
   usdHeldForReview: number;
   medianVetoSeconds: number | null;
+  createdBy?: { outside: number; ours: number; since?: string };
 }
 
 export default function StatsPage() {
@@ -50,8 +51,27 @@ export default function StatsPage() {
           Live numbers from the Lifeboat indexer. <span className="text-wait">Testnet only</span>: these are practice accounts and demo runs, not real users. Covers the RPC's retention window (about 7 days). Scam-radar reports are advisory: they warn, they never block or move money.
         </p>
         {error && <div className="mt-8 text-danger">Backend unavailable: {error}</div>}
+        {data?.createdBy && (
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="glass mt-10 rounded-3xl p-6" data-testid="stats-who">
+            <div className="text-sm text-muted-foreground">Who made these Lifeboats</div>
+            <div className="mt-3 grid grid-cols-2 gap-4">
+              <div>
+                <div className="font-display text-5xl tabular" data-testid="stats-outside">{data.createdBy.outside.toLocaleString()}</div>
+                <div className="mt-1 text-sm text-muted-foreground">by outside visitors in the web app (about {Math.ceil(data.createdBy.outside / 2).toLocaleString()} {Math.ceil(data.createdBy.outside / 2) === 1 ? "person" : "people"}: each new user makes a wallet and its decoy)</div>
+              </div>
+              <div>
+                <div className="font-display text-5xl tabular text-muted-foreground">{data.createdBy.ours.toLocaleString()}</div>
+                <div className="mt-1 text-sm text-muted-foreground">by us: test runs, scripts, demo accounts</div>
+              </div>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Counted by source, and only in one direction: a Lifeboat counts as outside only when the web app created it on a device we haven't marked as ours. Script runs, our own devices and everything from before labels began
+              {data.createdBy.since ? ` (${new Date(data.createdBy.since).toUTCString().slice(5, 22)} UTC)` : ""} count as ours, so outside use can only be understated. All other numbers on this page include our own test activity.
+            </p>
+          </motion.div>
+        )}
         {data && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="glass mt-10 rounded-3xl p-6">
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="glass mt-5 rounded-3xl p-6">
             <div className="text-sm text-muted-foreground">Value held for a human check</div>
             <div className="font-display text-6xl tabular text-gradient">{usd(data.usdHeldForReview, 0)}</div>
           </motion.div>

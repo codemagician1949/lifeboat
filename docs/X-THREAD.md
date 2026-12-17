@@ -34,9 +34,11 @@ They can never choose where your money goes. A rescue pays only the vault you co
 "Your son in London can stop a transfer. He can't redirect it."
 
 **5/**
-Every veto comes with an explanation: the Guardian Copilot gives a 0–100 risk score and plain-language reasons, in English, Pidgin, Yorùbá, Hausa or Igbo.
+Your guardian can't be rushed into releasing money early.
 
-It advises. It holds no spending key.
+For 24h after any freeze or unfreeze, early release is blocked by the contract. Above $1,000 it needs two guardians. "Approve it now, it's urgent" is exactly what a robber forces.
+
+A helper explains each held transfer in 5 languages. It advises; it holds no key.
 
 **6/**
 Tighten instantly, loosen slowly.

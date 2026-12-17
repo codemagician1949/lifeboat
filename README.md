@@ -35,7 +35,7 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 
 ## What's new
 
-Spending limits, timelocks and guardians are old ideas: Argent shipped them on Ethereum in 2019. Lifeboat builds on them and adds three things.
+Spending limits, timelocks and guardians are old ideas: Argent shipped them on Ethereum in 2019. Lifeboat builds on them and adds three guarantees, all enforced by the contract rather than by an app or an AI.
 
 1. **A duress PIN with a believable decoy.**
    - Under threat, the PIN opens a *real*, funded second account. It looks identical and really pays.
@@ -46,10 +46,11 @@ Spending limits, timelocks and guardians are old ideas: Argent shipped them on E
    - A guardian can veto, freeze, rescue or release, but **never choose a destination or an amount**.
    - Rescue pays only the vault committed at setup.
    - The vault itself needs two keys: an offline recovery key plus the owner's passkey.
-3. **A veto you can understand.**
-   - When a transfer is queued, the guardian sees the **Guardian Copilot**: a 0–100 risk score, the reasons, and a recommended action.
-   - It explains in English, Nigerian Pidgin, Yorùbá, Hausa or Igbo.
-   - It advises only.
+3. **Guardian powers that hold up under pressure.**
+   - "Approve it now, it's urgent" is exactly what a robber or scammer forces, so early release is **blocked for 24 hours after any freeze or unfreeze**, and above $1,000 it **needs two guardians**.
+   - Loosening any rule waits 48 hours and can be vetoed; tightening is instant.
+
+A helper, not the innovation: when a transfer is queued, the guardian sees the **Guardian Copilot**, a 0–100 risk score with reasons and a recommended action in English, Nigerian Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key (an LLM only rewords it), and it advises only. AI agents can use Lifeboat through MCP, but only to read and to request transfers, which then wait like any other: an agent can't move money or change a rule.
 
 The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). Rescue is the most powerful path, so it uses the signature that's hardest to forge.
 
@@ -118,6 +119,8 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
 - At the average remittance cost, $1.99 is about an eighth of the fee on a single $200 transfer ($16.92).
 
 We have no paying users and no partner yet. This section states who we will ask first, not who has agreed.
+
+**Traction, honestly:** no one outside the team has used Lifeboat yet. Every Lifeboat and transaction so far comes from our tests, scripts and our own devices. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats into "by outside visitors" and "by us", counted so outside use can only be understated (our devices and test runs label themselves; anything unlabelled counts as ours). We're inviting 5–10 people to try the 2-minute practice ([plan](docs/USER-INTERVIEWS.md)) and will report the real number, however small.
 
 Sources:
 - [CBN 2025 inflows via Vanguard](https://www.vanguardngr.com/?p=2883411)
@@ -219,7 +222,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 |---|---|---|
 | `bun run proof` | 22 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, a live zero-knowledge proof check, the CCTP deposit, CI | **22/22** |
 | `cargo test --workspace` | contracts, property tests, shared vectors | **137 passed** |
-| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **89 passed** |
+| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge, Move in (SEP-5), stats source split | **97 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 124 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
 | `bun run anchor:e2e` | SEP-45 sign-in with the passkey, SEP-24 cash-out (small instant, big waits) and top-up | **6/6** |
@@ -228,7 +231,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **25/25** against the live Vercel + Railway deployment (Dec 17; includes Move in, "kept nothing" and the browser lock) |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **26/26** against the live Vercel + Railway deployment (Dec 17; includes Move in, "kept nothing", the browser lock and the /stats split) |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
 | `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
@@ -344,7 +347,7 @@ The full table has **48 attacks**, each with the test that proves the defence: [
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
-| TypeScript (`bun test`) | **89 passed** in 11 files |
+| TypeScript (`bun test`) | **97 passed** in 13 files |
 | Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 22/22 (live) · air-gap, deposit, CCTP and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
@@ -378,6 +381,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 
 **Not done:**
 - **Mainnet:** not deployed. It needs the owner's explicit approval.
+- **Outside users:** none yet; see the split on [/stats](https://lifeboat-theta.vercel.app/stats).
 - **Real-user quotes:** none yet. We'll add them only once real people have tried it and agreed to be quoted ([interview script](docs/USER-INTERVIEWS.md)).
 
 **Honest limits of the design:**
