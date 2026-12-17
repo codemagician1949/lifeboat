@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { API } from "@/lib/api";
 import deployments from "../../../../deployments/testnet.json";
 import demo from "../../../../deployments/testnet-demo.json";
+import cctp from "../../../../deployments/testnet-cctp.json";
 
 const GROUPS: Record<string, string> = {
   build: "The code on-chain is the attested release",
@@ -33,7 +34,7 @@ export default function ProofPage() {
     setErr(null);
     setRunning(true);
     try {
-      await runProof({ deployments, demo, apiUrl: API }, (c) => setChecks((xs) => [...xs, c]));
+      await runProof({ deployments, demo, cctp, apiUrl: API }, (c) => setChecks((xs) => [...xs, c]));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {

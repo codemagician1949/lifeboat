@@ -32,6 +32,8 @@ export type ProofInput = {
     people: Record<string, string>;
   };
   demo: { account: string; vault: string; decoy: string; ranAt: string; xlmUsd?: number | string; scenes: { scene: string; result: string; tx?: string }[] };
+  /** Optional: the last real CCTP deposit (deployments/testnet-cctp.json). */
+  cctp?: { source: string; burnLink: string; lifeboat: string; mintTx: string; received: string; ok: boolean; at: string };
   repo?: string;
   release?: string;
   rpcUrl?: string;
@@ -172,6 +174,21 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
       const v = judgeOps(ops, e.expect, who, inp.demo.xlmUsd == null ? undefined : Number(inp.demo.xlmUsd));
       if (!v.ok) throw new Error(v.why);
       return v.why;
+    });
+  }
+
+  // 3b. Deposit from another chain (Circle CCTP V2), checked on Horizon.
+  if (inp.cctp?.ok) {
+    const c = inp.cctp;
+    await attempt("demo", `USDC sent from ${c.source} arrived in a Lifeboat through Circle CCTP`, `${EXPERT}/tx/${c.mintTx}`, async () => {
+      const ops = (await getJson(`${horizon}/transactions/${c.mintTx}/operations?limit=10`))._embedded.records as HorizonOp[];
+      const op = ops.find((o) => o.type === "invoke_host_function");
+      if (!op?.transaction_successful) throw new Error("mint transaction failed or missing");
+      const forwarder = "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ";
+      const hits = (op.asset_balance_changes ?? []).filter((x) => x.type === "transfer" && x.to === c.lifeboat && x.asset_code === "USDC");
+      if (hits.length !== 1 || hits[0]!.from !== forwarder) throw new Error("no single USDC transfer from Circle's forwarder to the Lifeboat");
+      if (Math.round(Number(hits[0]!.amount) * 1e7) !== Number(c.received)) throw new Error(`moved ${hits[0]!.amount}, recorded ${Number(c.received) / 1e7}`);
+      return `Circle's forwarder ${short(forwarder)} → Lifeboat ${short(c.lifeboat)}: ${Number(hits[0]!.amount)} USDC; burn on ${c.source}: ${c.burnLink}`;
     });
   }
 

@@ -302,10 +302,13 @@ async function receipt(eth: Eip1193, hash: string) {
 }
 
 /** Kept in step with docs/STATUS.md: say plainly whether the full route has run on testnet. */
-const CCTP_LIVE_NOTE = "Built and unit-tested; the full route hasn't been run end to end on testnet yet.";
+const CCTP_LIVE_NOTE: Record<"baseSepolia" | "ethSepolia", string> = {
+  ethSepolia: "Verified on testnet (2026-12-17): 1 USDC from Ethereum Sepolia arrived through CCTP. See /proof.",
+  baseSepolia: "Same code path as Ethereum Sepolia; the Base Sepolia route itself hasn't been run end to end yet.",
+};
 
 export function AnyChainSheet({ open, onOpenChange, session, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; session: Session; onDone: () => void }) {
-  const [srcKey, setSrcKey] = useState<"baseSepolia" | "ethSepolia">("baseSepolia");
+  const [srcKey, setSrcKey] = useState<"baseSepolia" | "ethSepolia">("ethSepolia");
   const src = CCTP_TESTNET.sources[srcKey];
   const [amount, setAmount] = useState("1");
   const [at, setAt] = useState(-1);
@@ -409,7 +412,7 @@ export function AnyChainSheet({ open, onOpenChange, session, onDone }: { open: b
                 The sender's chain needs only this Lifeboat's address:
                 <div className="mt-1 break-all font-mono text-[11px] text-foreground">{session.account}</div>
                 <div className="mt-2">Route: {src.name} (domain {src.domain}) → Stellar (domain 27) via Circle's forwarder {short(CCTP_TESTNET.stellar.forwarder, 5)}. Minting is fee-sponsored.</div>
-                <div className="mt-2 text-wait" data-testid="cctp-status">{CCTP_LIVE_NOTE}</div>
+                <div className="mt-2 text-wait" data-testid="cctp-status">{CCTP_LIVE_NOTE[srcKey]}</div>
               </div>
               {!hasWallet ? (
                 <p className="mt-4 text-sm text-muted-foreground">

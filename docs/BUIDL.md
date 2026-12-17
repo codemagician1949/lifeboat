@@ -11,7 +11,7 @@ Lifeboat
 Crypto has no undo button. Lifeboat adds one.
 
 ## Check every claim first (no install)
-**https://lifeboat-theta.vercel.app/proof**: your browser checks 20 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, and the vetoed transfer can't be executed. From a terminal: `bun run proof`.
+**https://lifeboat-theta.vercel.app/proof**: your browser checks 21 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, and the vetoed transfer can't be executed. From a terminal: `bun run proof`.
 
 ## Links
 - Live app (testnet): https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (creates a real testnet Lifeboat with a passkey; no wallet needed)
@@ -56,14 +56,14 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 
 - **Core, live on testnet and checked on /proof:** a big send waits → the guardian reads the Copilot → ML-DSA-65 veto, or rescue to the vault only; duress PIN → real decoy pays + silent freeze.
 - **Key supporting, live:** rolling USD cap with an oracle median, 48h vetoable rule changes, early release with limits, two-key vault, passkeys, lost-phone recovery, a factory with no authority, verified build, Protected-mode SDK, SEP-24/45 naira cash-out (SDF test anchor), Parent mode in 5 languages, practice drills.
-- **Also built:** muxed exchange deposits, scam radar, MCP (queue-only), air-gapped QR signing, keeper, Web Push (all live); Telegram/WhatsApp (needs a bot token); scheduled payments and inheritance (Rust-tested); CCTP (built, live run pending); Kani (8 of 9 proofs).
+- **Also built:** muxed exchange deposits, scam radar, MCP (queue-only), air-gapped QR signing, keeper, Web Push (all live); Telegram/WhatsApp (needs a bot token); scheduled payments and inheritance (Rust-tested); CCTP from Ethereum Sepolia (live); Kani (8 of 9 proofs).
 
 ## How it's built
 
 - **Soroban contracts** (soroban-sdk 30), deployed on testnet:
   - `lifeboat-account`: custom account; default-deny `__check_auth`; queue/veto/freeze/rescue; a 48h vetoable admin queue; scheduled payments; inheritance switch.
   - `lifeboat-vault`, `lifeboat-factory` (front-running-proof deploy, no authority afterwards), `price-guard` (Reflector + RedStone median), `scam-radar`.
-- **Money in and out:** muxed `W…` exchange deposit addresses (CAP-84); USDC from Base or Ethereum via Circle CCTP V2 (built and unit-tested, not yet run live); naira top-up and cash-out through a SEP-24 anchor with SEP-45 contract-account sign-in. A cash-out is a transfer, so a big one waits.
+- **Money in and out:** muxed `W…` exchange deposit addresses (CAP-84); USDC from Ethereum Sepolia via Circle CCTP V2 (run live, on /proof); naira top-up and cash-out through a SEP-24 anchor with SEP-45 contract-account sign-in. A cash-out is a transfer, so a big one waits.
 - **Backend** (Railway, holds no user keys):
   - a relayer that sponsors fees;
   - an indexer;
@@ -78,7 +78,7 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 *(Refresh these from docs/STATUS.md before submitting.)*
 
 - Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
-- `bun run proof` / `/proof`: 20 claims checked against public sources only.
+- `bun run proof` / `/proof`: 21 claims checked against public sources only.
 - 43 attacks in the threat model, each with the test that proves the defence.
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
 - Browser e2e with a real WebAuthn passkey; backend and MCP e2e against the live API.
@@ -90,7 +90,7 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 - Queued transfers are visible on-chain.
 - Duress mode protects money, not people.
 - Non-English strings are not yet reviewed by native speakers.
-- The CCTP path is built and unit-tested, but hasn't run end to end on testnet yet (the sender key needs gas).
+- CCTP has run live from Ethereum Sepolia; the Base Sepolia route hasn't been run live.
 
 The full list is in the README.
 

@@ -14,11 +14,11 @@ You record this in your own voice. Everything shown is real testnet: the live ap
 | **0:55–1:05** | Left: Send $3 to a shop → **Instant**. | "Small payments are instant, like any wallet." |
 | **1:05–1:45** | **One chance: the part nobody else has.** Lock screen → type the **duress PIN** → an identical wallet opens → pay the "robber" → it really sends. Right: Tunde's phone: *"Account frozen."* Flash the stellar.expert freeze tx. | "Under a knife, she types her other PIN. It opens a real decoy wallet that really pays, so the robber leaves. At the same moment the real wallet freezes in silence and Tunde is told." |
 | **1:45–2:10** | **Phone thief.** Try to add himself as a contact → "Active in 24h, guardians notified". Try to swap the guardian → "takes 48h" → Tunde vetoes. | "A thief can't loosen anything quickly. Every change that weakens protection waits, and any guardian can veto it." |
-| **2:10–2:30** | https://lifeboat-theta.vercel.app/proof filling in green, "20 of 20 claims check out"; click the rescue row's link. | "Don't take our word for it. This page checks every claim straight from the Stellar testnet and GitHub, from your own browser." |
+| **2:10–2:30** | https://lifeboat-theta.vercel.app/proof filling in green, "21 of 21 claims check out"; click the rescue row's link. | "Don't take our word for it. This page checks every claim straight from the Stellar testnet and GitHub, from your own browser." |
 | **2:30–2:50** | README "Who pays" table: Nigeria about $22bn in remittances; 8.5% fees; the whole robbery story cost $0.34 in network fees. | "Families already pay to send money home. For about two dollars a month, the sender protects the person receiving it. Serving them costs us cents." |
 | **2:50–3:00** | Landing page tagline | "A guardian can never choose where your money goes. Lifeboat." |
 
-**Only show what's live.** CCTP "deposit from any chain" is built but not yet proven on testnet. Don't show it, or say so on screen, until `cctp:e2e` passes.
+**Only show what's live.** CCTP is proven from **Ethereum Sepolia** (not Base). If you show "deposit from any chain", use Ethereum Sepolia and say "from Ethereum".
 
 **Things not to say**
 - Don't say "quantum-safe wallet". ML-DSA protects guardian and rule-change keys; Stellar transaction signatures are still Ed25519.

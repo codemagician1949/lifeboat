@@ -214,7 +214,7 @@ await page.getByRole("radio", { name: "Base Sepolia" }).waitFor();
 await page.getByRole("radio", { name: "Ethereum Sepolia" }).click();
 await page.getByText(/sends USDC from Ethereum Sepolia/).waitFor();
 const cctpNote = await page.getByTestId("cctp-status").innerText();
-if (!/hasn't been run end to end/.test(cctpNote) && !/verified/.test(cctpNote)) throw new Error(`CCTP status line unclear: ${cctpNote}`);
+if (!/^Verified on testnet/.test(cctpNote)) throw new Error(`CCTP status line for Ethereum Sepolia should say it's verified: ${cctpNote}`);
 await shot(page, "any-chain");
 ok(`any-chain deposit: Base or Ethereum Sepolia; status shown honestly ("${cctpNote.slice(0, 40)}…")`);
 await page.keyboard.press("Escape");

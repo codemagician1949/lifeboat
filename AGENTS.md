@@ -19,21 +19,21 @@ Offline:
 | `SKIP_TESTNET=1 bun run verify` | `PASS: all 6 steps` (fmt, clippy, cargo test, bun test, tsc, web build) | ~2 min |
 | `cargo test --workspace` | `test result: ok.` for each crate; 126 tests in total | ~1 min |
 | `bun test` | `83 pass` / `0 fail` (11 files) | ~3 s |
-| `bun run proof` | 20 lines starting `✔`, then `PASS: 20/20 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys) | ~20 s |
+| `bun run proof` | 21 lines starting `✔`, then `PASS: 21/21 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys) | ~20 s |
 | `cargo kani -p policy-proofs` plus one `--harness` flag per name in `.github/workflows/ci.yml` | `Complete - 8 successfully verified harnesses, 0 failures` | ~5 min. `rolling_cap_is_never_exceeded` has not finished in our runs |
 
 Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 
 | Command | Expected last lines | Time |
 |---|---|---|
-| `bun run verify` | `PASS: all 13 steps (1 skipped, see above)`: 14 steps including `proof`, of which CCTP is skipped (see below) | ~8 min |
+| `bun run verify` | `PASS: all 14 steps`: including `proof` and CCTP (on a fresh clone without the funded EVM key, CCTP reports SKIPPED and the summary reads `PASS: all 13 steps (1 skipped)`) | ~8 min |
 | `bun run demo:e2e` | `PASS: 22 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
 | `bun run deposit:e2e` | 3 `✔` lines (balance +25 XLM, recipient is the C-address, `to_muxed_id`), then `PASS` | ~30 s |
 | `bun run example:protected` | `PASS: 5 checks` | ~1 min |
 | `bun run airgap:e2e` | `PASS: 5 checks` (the guardian response is carried by 10 QR codes) | ~1 min |
 | `bun run recovery:e2e` | `PASS: 6 checks` | ~1 min |
 | `bun run anchor:e2e` | `6/6 passed  PASS`. It may also log the test anchor's own "Empty collection" status for a withdrawal paid inside a contract call; that's the anchor's bookkeeping, see README | ~2 min |
-| `bun run cctp:e2e` | `SKIPPED: fund 0x… on Base Sepolia …` (exit code 2) unless that EVM key holds ETH and test USDC | 5 s |
+| `bun run cctp:e2e` | With the funded key: approve, `depositForBurnWithHook`, `Circle attested: 1 USDC, fee 0.0001`, `mint_and_forward`, `Lifeboat USDC +0.9999`, `Horizon: forwarder → Lifeboat 0.9999000 USDC`, `PASS`. Without a funded key (a fresh clone): `SKIPPED` (exit code 2) | ~1 min |
 
 Against the live backend (`API=https://api-production-49a0475c.up.railway.app`):
 

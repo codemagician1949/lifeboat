@@ -76,10 +76,9 @@ const lifeboat: string = process.env.CCTP_TO ?? d.account;
 const chain = new Chain();
 
 const call = async (data: Hex, to = src.usdc as Hex) => BigInt((await pub.call({ to, data })).data ?? "0x0");
-const usdcStellar = async () => {
-  const s = Keypair.random().publicKey();
-  return BigInt((await chain.read(s, CCTP_TESTNET.stellar.usdc, "balance", [sv.addr(lifeboat)]).catch(() => 0n)) as bigint);
-};
+// Read-only simulation needs an existing source account: use the deployer
+// (a random, unfunded key makes every read fail). Errors are not swallowed.
+const usdcStellar = async () => BigInt((await chain.read(d.deployer, CCTP_TESTNET.stellar.usdc, "balance", [sv.addr(lifeboat)])) as bigint);
 
 console.log(`\n  using ${src.name} (CCTP domain ${src.domain}) → Lifeboat ${lifeboat}\n`);
 
@@ -107,13 +106,28 @@ console.log(`  ✔ Circle attested: ${Number(m.amount) / 1e6} USDC, fee ${Number
 const sponsor = Keypair.random();
 await chain.fund(sponsor.publicKey());
 const minted = await mintAndForward(chain, sponsor, att);
-const after = await usdcStellar();
-const got = after - before;
 const want = (m.amount - m.feeExecuted) * 10n; // 6 dp → 7 dp
 console.log(`  ✔ mint_and_forward on Stellar ${minted.hash}`);
-const ok = got === want;
-console.log(`  ${ok ? "✔" : "✘"} Lifeboat USDC +${Number(got) / 1e7} (expected +${Number(want) / 1e7})`);
-const out = { at: new Date().toISOString(), lifeboat, burnTx: burn, mintTx: minted.hash, amount: m.amount.toString(), fee: m.feeExecuted.toString(), received: got.toString(), ok };
+// 1. The balance, polled until the RPC reflects the mint ledger.
+let got = 0n;
+for (let i = 0; i < 10 && got !== want; i++) {
+  if (i) await Bun.sleep(3000);
+  got = (await usdcStellar()) - before;
+}
+console.log(`  ${got === want ? "✔" : "✘"} Lifeboat USDC +${Number(got) / 1e7} (expected +${Number(want) / 1e7})`);
+// 2. Independent evidence from Horizon: the forwarder paid exactly that to the Lifeboat, nobody else.
+type Change = { type: string; from?: string; to?: string; amount: string; asset_code?: string };
+let moves: Change[] = [];
+for (let i = 0; i < 10 && !moves.length; i++) {
+  if (i) await Bun.sleep(3000);
+  const r = await fetch(`https://horizon-testnet.stellar.org/transactions/${minted.hash}/operations`);
+  if (r.ok) moves = ((await r.json())._embedded.records[0]?.asset_balance_changes ?? []) as Change[];
+}
+const toLifeboat = moves.filter((c) => c.type === "transfer" && c.to === lifeboat && c.asset_code === "USDC");
+const horizonOk = toLifeboat.length === 1 && BigInt(Math.round(Number(toLifeboat[0]!.amount) * 1e7)) === want && toLifeboat[0]!.from === CCTP_TESTNET.stellar.forwarder;
+console.log(`  ${horizonOk ? "✔" : "✘"} Horizon: forwarder → Lifeboat ${toLifeboat[0]?.amount ?? "nothing"} USDC`);
+const ok = got === want && horizonOk;
+const out = { at: new Date().toISOString(), source: src.name, sourceDomain: src.domain, burnLink: `${src.explorer}/tx/${burn}`, lifeboat, burnTx: burn, mintTx: minted.hash, amount: m.amount.toString(), fee: m.feeExecuted.toString(), received: got.toString(), ok };
 await Bun.write("deployments/testnet-cctp.json", JSON.stringify(out, null, 2) + "\n");
 console.log(`\n${ok ? "PASS" : "FAIL"}\n`);
 process.exit(ok ? 0 : 1);

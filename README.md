@@ -18,8 +18,8 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 
 > ### Check it in 2 minutes
 > - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
->   - Your browser checks 20 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed.
->   - Same checks from a terminal: `bun run proof` (**20/20**, exit code 0).
+>   - Your browser checks 21 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed.
+>   - Same checks from a terminal: `bun run proof` (**21/21**, exit code 0).
 > - **Live app (testnet):** https://lifeboat-theta.vercel.app → *Try the 2-minute practice*.
 >   - It creates a real Lifeboat on testnet with a passkey, funded with practice XLM.
 >   - No wallet or XLM needed.
@@ -166,7 +166,7 @@ Status labels:
 | Web Push alerts | Live: `services:e2e` (subscription; delivery depends on the browser) |
 | Telegram and WhatsApp alerts, `/freeze` from the bot | **Needs config**: unit-tested; no bot token on the live API |
 | Scheduled payments; inheritance switch (180 days, then a 30-day vetoable wait) | Built: Rust tests with ledger-time jumps; can't run in real time on testnet |
-| Deposit USDC from Base or Ethereum Sepolia (Circle CCTP V2) | **Built**: unit-tested; `cctp:e2e` skips until the sender key has gas |
+| Deposit USDC from another chain (Circle CCTP V2) | **Live from Ethereum Sepolia**: `cctp:e2e` PASS and /proof. [Burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint into the Lifeboat](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95): 1 USDC sent, 0.9999 arrived after Circle's fee. The Base Sepolia route uses the same code but hasn't been run live |
 | Live USD→NGN display rate | Live: `web:e2e`; display only |
 | Public stats page | Live: [/stats](https://lifeboat-theta.vercel.app/stats) (testnet numbers) |
 | Kani proofs of the policy math | 8 of 9 verified (in CI); the rolling-cap harness hasn't finished |
@@ -189,7 +189,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `bun run proof` | 20 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, CI | **20/20** |
+| `bun run proof` | 21 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, the CCTP deposit, CI | **21/21** |
 | `cargo test --workspace` | contracts, property tests, shared vectors | **126 passed** |
 | `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **83 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 124 s |
@@ -311,7 +311,7 @@ The full table has **43 attacks**, each with the test that proves the defence: [
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **83 passed** in 11 files |
-| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 21/21 (live) · air-gap, deposit and protected-mode PASS |
+| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 21/21 (live) · air-gap, deposit, CCTP and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 
@@ -324,7 +324,7 @@ The full table has **43 attacks**, each with the test that proves the defence: [
 Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 
 **Partial:**
-- **CCTP "deposit from any chain" is not yet proven on testnet.** The SDK, the relayer rule and the UI (Base Sepolia or Ethereum Sepolia as the source) are built and unit-tested. The live run (`cctp:e2e`) **skips**: the sender key has 20 test USDC on Ethereum Sepolia but no ETH for gas yet. The app says this on the deposit screen.
+- **CCTP deposits were run live from Ethereum Sepolia only.** Base Sepolia uses the same code but hasn't been run end to end. Each live run spends test USDC from a key we fund by hand, so `cctp:e2e` skips when that key runs dry.
 - **The naira ramp uses the SDF SEP-24 test anchor**, not a Nigerian anchor. Cash-out works, and big cash-outs wait.
   - The test anchor marks a withdrawal as an error when the payment arrives inside a contract call (`execute` or `guardian_approve`), even though the money arrives.
   - That bookkeeping problem is on the anchor's side.
@@ -362,7 +362,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 | SEP-40 oracles (Reflector, RedStone) | `price-guard` median |
 | SEP-1 `stellar.toml`, SEP-45 web auth for contract accounts, SEP-24 interactive deposit and withdrawal | naira cash-out and top-up |
 | CAP-84 muxed contract addresses (`W…`) | exchange deposits |
-| Circle CCTP v2 (CctpForwarder) | deposit from Base or Ethereum Sepolia (not yet run end to end) |
+| Circle CCTP v2 (CctpForwarder) | deposit from Ethereum Sepolia (run live), Base Sepolia (same code, not run live) |
 | Model Context Protocol (official `@modelcontextprotocol/sdk`) | `services/mcp`, queue-only |
 
 We use official packages where one exists. Our own SEP-45 client exists because, as of 2026-12-17, neither `@stellar/stellar-sdk` 17.5 nor `@stellar/typescript-wallet-sdk` 6.0 implements SEP-45: the wallet SDK supports SEP-10, which is for `G…` accounts only. Our client is tested end to end against SDF's test anchor (`anchor:e2e`).

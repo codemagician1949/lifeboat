@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-17T00:15:11.252Z",
+  "source": "Ethereum Sepolia",
+  "sourceDomain": 0,
+  "burnLink": "https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647",
+  "lifeboat": "CBUOWJQWGKAS53X6U277PXKZURDYYK6T7ILRAUP7OLPQRJYX2VGCAW2Q",
+  "burnTx": "0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647",
+  "mintTx": "c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95",
+  "amount": "1000000",
+  "fee": "100",
+  "received": "9999000",
+  "ok": true
+}
