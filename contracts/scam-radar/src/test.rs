@@ -390,3 +390,345 @@ fn the_radar_has_no_way_to_move_or_block_funds() {
         before
     );
 }
+
+// ---- anonymous reports (Semaphore v4, real proofs from scripts/zk-fixture.ts) --------
+
+use crate::zk_fixture as fx;
+
+fn b32(s: &S, b: &[u8; 32]) -> BytesN<32> {
+    BytesN::from_array(&s.env, b)
+}
+
+fn join_sig(s: &S, g: &Guardian, account: &Address, c: &BytesN<32>, expiry: u32) -> GuardianSig {
+    let d = s
+        .env
+        .as_contract(&s.radar_id, || join_digest(&s.env, account, c, expiry));
+    GuardianSig {
+        public_key: g.public_key(&s.env),
+        signature: BytesN::from_array(&s.env, &g.sign_digest(&d.to_array())),
+        nonce: 0,
+        expiry_ledger: expiry,
+    }
+}
+
+/// An eligible Lifeboat (30 days old, $100) joins with member `i`'s commitment.
+fn join_member(s: &S, i: usize) -> Address {
+    let a = lifeboat(s, 30 * DAY, 100, &s.target, TransferStatus::Pending);
+    let c = b32(s, &fx::MEMBERS[i]);
+    assert_eq!(
+        s.radar
+            .join(&a, &c, &join_sig(s, &s.guardian, &a, &c, 1_000)),
+        i as u32
+    );
+    a
+}
+
+fn zk_target(s: &S) -> Address {
+    Address::from_str(&s.env, fx::TARGET)
+}
+
+/// (depth, root, nullifier, a, b, c) of a fixture proof.
+type Proof = (u32, [u8; 32], [u8; 32], [u8; 64], [u8; 128], [u8; 64]);
+const P1: Proof = (
+    fx::P1_DEPTH,
+    fx::P1_ROOT,
+    fx::P1_NULLIFIER,
+    fx::P1_A,
+    fx::P1_B,
+    fx::P1_C,
+);
+const P2: Proof = (
+    fx::P2_DEPTH,
+    fx::P2_ROOT,
+    fx::P2_NULLIFIER,
+    fx::P2_A,
+    fx::P2_B,
+    fx::P2_C,
+);
+const SOLO: Proof = (
+    fx::SOLO_DEPTH,
+    fx::SOLO_ROOT,
+    fx::SOLO_NULLIFIER,
+    fx::SOLO_A,
+    fx::SOLO_B,
+    fx::SOLO_C,
+);
+
+fn report_anon(s: &S, target: &Address, p: &Proof) -> Result<u32, Error> {
+    match s.radar.try_report_anon(
+        target,
+        &p.0,
+        &b32(s, &p.1),
+        &b32(s, &p.2),
+        &BytesN::from_array(&s.env, &p.3),
+        &BytesN::from_array(&s.env, &p.4),
+        &BytesN::from_array(&s.env, &p.5),
+    ) {
+        Ok(Ok(w)) => Ok(w),
+        Err(Ok(e)) => Err(e),
+        other => panic!("unexpected: {other:?}"),
+    }
+}
+
+#[test]
+fn the_contract_hashes_message_and_scope_like_the_sdk() {
+    let s = setup();
+    let t = zk_target(&s);
+    let (m, sc) = s.env.as_contract(&s.radar_id, || anon_signals(&s.env, &t));
+    assert_eq!(m.to_array(), fx::MESSAGE_HASH);
+    assert_eq!(sc.to_array(), fx::SCOPE_HASH);
+}
+
+#[test]
+fn the_on_chain_group_root_matches_semaphores_own_tree() {
+    let s = setup();
+    assert_eq!(s.radar.group().size, 0);
+    join_member(&s, 0);
+    // A one-member LeanIMT's root is the leaf itself.
+    let g = s.radar.group();
+    assert_eq!((g.size, g.depth, g.root.to_array()), (1, 0, fx::SOLO_ROOT));
+    join_member(&s, 1);
+    join_member(&s, 2);
+    // Poseidon on-chain == @semaphore-protocol/group off-chain.
+    let g = s.radar.group();
+    assert_eq!((g.size, g.depth, g.root.to_array()), (3, 2, fx::P1_ROOT));
+    let m = s.radar.members(&0, &10);
+    assert_eq!(m.len(), 3);
+    for (i, c) in fx::MEMBERS.iter().enumerate() {
+        assert_eq!(m.get(i as u32).unwrap().to_array(), *c);
+    }
+    assert_eq!(s.radar.root_size(&b32(&s, &fx::SOLO_ROOT)), Some(1));
+    assert_eq!(s.radar.root_size(&b32(&s, &fx::P1_ROOT)), Some(3));
+}
+
+#[test]
+fn members_report_anonymously_and_their_reports_add_up() {
+    let s = setup();
+    for i in 0..3 {
+        join_member(&s, i);
+    }
+    let t = zk_target(&s);
+    assert_eq!(report_anon(&s, &t, &P1), Ok(ANON_WEIGHT));
+    let sc = s.radar.score(&t);
+    assert_eq!(
+        (sc.score, sc.reporters, sc.anonymous, sc.flagged),
+        (ANON_WEIGHT, 1, 1, false)
+    );
+    assert_eq!(report_anon(&s, &t, &P2), Ok(ANON_WEIGHT));
+    let sc = s.radar.score(&t);
+    assert_eq!(
+        (sc.score, sc.reporters, sc.anonymous),
+        (2 * ANON_WEIGHT, 2, 2)
+    );
+    assert!(!sc.flagged, "two anonymous reports are not enough to flag");
+    assert_eq!(
+        sc.established, 0,
+        "anonymous reports never count as established"
+    );
+    // A named half-weight veto report tips it over one full report.
+    let a = lifeboat(&s, 45 * DAY, 500, &t, TransferStatus::Vetoed);
+    assert_eq!(s.radar.report(&a, &1, &sig(&s, &a)), FULL / 2);
+    let sc = s.radar.score(&t);
+    assert!(sc.flagged);
+    assert_eq!((sc.reporters, sc.anonymous), (3, 2));
+    assert_eq!(s.radar.anon_reports(&t).len(), 2);
+}
+
+#[test]
+fn a_member_reports_an_address_only_once_even_through_an_older_root() {
+    let s = setup();
+    for i in 0..3 {
+        join_member(&s, i);
+    }
+    let t = zk_target(&s);
+    report_anon(&s, &t, &P1).unwrap();
+    assert_eq!(report_anon(&s, &t, &P1), Err(Error::NullifierUsed));
+    // Same member, valid proof against the one-member root: same nullifier.
+    assert_eq!(fx::SOLO_NULLIFIER, fx::P1_NULLIFIER);
+    assert_eq!(report_anon(&s, &t, &SOLO), Err(Error::NullifierUsed));
+}
+
+#[test]
+fn an_older_root_is_still_accepted() {
+    let s = setup();
+    for i in 0..3 {
+        join_member(&s, i);
+    }
+    // Proved when member 0 was alone; the group has grown since.
+    assert_eq!(report_anon(&s, &zk_target(&s), &SOLO), Ok(ANON_WEIGHT));
+}
+
+#[test]
+fn a_proof_is_bound_to_its_target_root_and_signals() {
+    let s = setup();
+    let t = zk_target(&s);
+    // No group yet: its root is unknown.
+    assert_eq!(report_anon(&s, &t, &P1), Err(Error::UnknownRoot));
+    for i in 0..3 {
+        join_member(&s, i);
+    }
+    // Reused to report a different address.
+    let other = Address::from_str(&s.env, fx::OTHER);
+    assert_eq!(report_anon(&s, &other, &P1), Err(Error::InvalidProof));
+    // Swapped nullifier (to dodge the once-per-address rule).
+    let mut p = P1;
+    p.2 = fx::P2_NULLIFIER;
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::InvalidProof));
+    // Tampered proof points (still valid curve points).
+    let mut p = P1;
+    p.3 = fx::P1_C;
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::InvalidProof));
+    let mut p = P1;
+    p.4 = fx::P2_B;
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::InvalidProof));
+    // Checked against another depth's verification key.
+    let mut p = P1;
+    p.0 = 3;
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::InvalidProof));
+    let mut p = P1;
+    p.0 = 0;
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::BadDepth));
+    p.0 = ZK_MAX_DEPTH + 1;
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::BadDepth));
+    // A nullifier >= r would be a second encoding of the same value.
+    let mut p = P1;
+    p.2 = [0xff; 32];
+    assert_eq!(report_anon(&s, &t, &p), Err(Error::NonCanonical));
+    // Nothing above was recorded; the honest proof still works.
+    assert_eq!(s.radar.score(&t).reporters, 0);
+    assert_eq!(report_anon(&s, &t, &P1), Ok(ANON_WEIGHT));
+}
+
+#[test]
+fn verify_anon_is_a_stateless_check() {
+    let s = setup();
+    let t = zk_target(&s);
+    let v = |p: &Proof, t: &Address| {
+        s.radar.verify_anon(
+            t,
+            &p.0,
+            &b32(&s, &p.1),
+            &b32(&s, &p.2),
+            &BytesN::from_array(&s.env, &p.3),
+            &BytesN::from_array(&s.env, &p.4),
+            &BytesN::from_array(&s.env, &p.5),
+        )
+    };
+    // No group on-chain: the proof itself is still valid.
+    assert!(v(&P1, &t));
+    assert!(v(&SOLO, &t));
+    assert!(!v(&P1, &Address::from_str(&s.env, fx::OTHER)));
+    assert_eq!(s.radar.score(&t).reporters, 0, "records nothing");
+}
+
+#[test]
+fn only_a_guardian_of_an_established_lifeboat_can_join_once() {
+    let s = setup();
+    let c = |i: usize| b32(&s, &fx::MEMBERS[i]);
+    let try_join = |a: &Address, cm: &BytesN<32>, g: &Guardian, exp: u32| {
+        s.radar.try_join(a, cm, &join_sig(&s, g, a, cm, exp))
+    };
+    // Too new, or too poor.
+    let young = lifeboat(&s, 3 * DAY, 1_000, &s.target, TransferStatus::Pending);
+    assert_eq!(
+        try_join(&young, &c(0), &s.guardian, 1_000),
+        Err(Ok(Error::NotEligible))
+    );
+    let poor = lifeboat(&s, 300 * DAY, 10, &s.target, TransferStatus::Pending);
+    assert_eq!(
+        try_join(&poor, &c(0), &s.guardian, 1_000),
+        Err(Ok(Error::NotEligible))
+    );
+    // Not a Lifeboat at all.
+    let stranger = s.env.register(MockAccount, ());
+    assert_eq!(
+        try_join(&stranger, &c(0), &s.guardian, 1_000),
+        Err(Ok(Error::NotALifeboat))
+    );
+    let a = lifeboat(&s, 30 * DAY, 100, &s.target, TransferStatus::Pending);
+    // Not this account's guardian; an expired signature.
+    let mallory = Guardian::from_seed([9; 32]);
+    assert_eq!(
+        try_join(&a, &c(0), &mallory, 1_000),
+        Err(Ok(Error::UnknownGuardian))
+    );
+    assert_eq!(
+        try_join(&a, &c(0), &s.guardian, 99),
+        Err(Ok(Error::SignatureExpired))
+    );
+    // Junk commitments.
+    let zero = b32(&s, &[0; 32]);
+    assert_eq!(
+        try_join(&a, &zero, &s.guardian, 1_000),
+        Err(Ok(Error::NonCanonical))
+    );
+    let big = b32(&s, &[0xff; 32]);
+    assert_eq!(
+        try_join(&a, &big, &s.guardian, 1_000),
+        Err(Ok(Error::NonCanonical))
+    );
+    // Joins once.
+    assert_eq!(try_join(&a, &c(0), &s.guardian, 1_000), Ok(Ok(0)));
+    assert_eq!(
+        try_join(&a, &c(1), &s.guardian, 1_000),
+        Err(Ok(Error::AlreadyJoined))
+    );
+    // Another account can't reuse the commitment.
+    let b = lifeboat(&s, 30 * DAY, 100, &s.target, TransferStatus::Pending);
+    assert_eq!(
+        try_join(&b, &c(0), &s.guardian, 1_000),
+        Err(Ok(Error::CommitmentTaken))
+    );
+    assert_eq!(s.radar.group().size, 1);
+}
+
+#[test]
+#[should_panic]
+fn a_forged_join_signature_traps() {
+    let s = setup();
+    let a = lifeboat(&s, 30 * DAY, 100, &s.target, TransferStatus::Pending);
+    let c = b32(&s, &fx::MEMBERS[0]);
+    let mut sg = join_sig(&s, &s.guardian, &a, &c, 1_000);
+    // Signed for a different commitment.
+    let other = b32(&s, &fx::MEMBERS[1]);
+    sg.signature = join_sig(&s, &s.guardian, &a, &other, 1_000).signature;
+    s.radar.join(&a, &c, &sg);
+}
+
+#[test]
+fn anonymous_reports_fade_after_180_days() {
+    let s = setup();
+    for i in 0..3 {
+        join_member(&s, i);
+    }
+    let t = zk_target(&s);
+    report_anon(&s, &t, &P1).unwrap();
+    s.env.ledger().set_timestamp(T0 + 90 * DAY);
+    assert_eq!(s.radar.score(&t).score, ANON_WEIGHT / 2);
+    s.env.ledger().set_timestamp(T0 + 180 * DAY);
+    let sc = s.radar.score(&t);
+    assert_eq!((sc.score, sc.reporters, sc.anonymous), (0, 0, 0));
+}
+
+#[test]
+fn anonymous_report_cost() {
+    let s = setup();
+    for i in 0..3 {
+        join_member(&s, i);
+    }
+    let t = zk_target(&s);
+    s.env.cost_estimate().budget().reset_default();
+    report_anon(&s, &t, &P1).unwrap();
+    let cpu = s.env.cost_estimate().budget().cpu_instruction_cost();
+    let mem = s.env.cost_estimate().budget().memory_bytes_cost();
+    std::println!("report_anon: {cpu} cpu instructions, {mem} bytes");
+    s.env.cost_estimate().budget().reset_default();
+    let a = lifeboat(&s, 30 * DAY, 100, &s.target, TransferStatus::Pending);
+    let c = b32(&s, &[1; 32]);
+    let sg = join_sig(&s, &s.guardian, &a, &c, 1_000);
+    s.env.cost_estimate().budget().reset_default();
+    s.radar.join(&a, &c, &sg);
+    let jcpu = s.env.cost_estimate().budget().cpu_instruction_cost();
+    std::println!("join (4th member): {jcpu} cpu instructions");
+    assert!(cpu < 100_000_000 && jcpu < 100_000_000);
+}

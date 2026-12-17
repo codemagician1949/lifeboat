@@ -16,4 +16,5 @@ lifeboat-account = { workspace = true }
 lifeboat-common = { workspace = true }
 lifeboat-vault = { path = "../lifeboat-vault" }
 lifeboat-factory = { path = "../lifeboat-factory" }
+scam-radar = { path = "../scam-radar" }
 test-utils = { workspace = true }

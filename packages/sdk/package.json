@@ -10,6 +10,9 @@
     "@noble/curves": "^2.0.0",
     "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
+    "@semaphore-protocol/group": "4.14.5",
+    "@semaphore-protocol/identity": "4.14.5",
+    "@semaphore-protocol/proof": "4.14.5",
     "@stellar/stellar-sdk": "17.5.0"
   }
 }

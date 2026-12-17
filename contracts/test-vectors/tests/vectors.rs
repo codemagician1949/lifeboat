@@ -23,6 +23,7 @@ pub const FACTORY: &str = "CBIH7Z5BU5JCRHKGNGPNB2VO467AXGC4QEW32SOFHB35VCJE46NQW
 pub const PRICE_GUARD: &str = "CA7PYEED35GT37U377O4JL4CV7G3UER5FV3T6UOXMGWY5MH3TVODWYE3";
 pub const XLM: &str = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 pub const USDC: &str = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+pub const RADAR: &str = "CDGMO65JNJQM7XFA342YQ5YQ2D7B6WZIESMKZDADCOXSI2AD6WZSHGQO";
 pub const PERSON: &str = "GAUCAYSQQFBPPVJWTAXWIE5GWUDP2QJGTNUAFTN5CYY6KOMO6EWK7SHF";
 
 const NONCE: u64 = 5;
@@ -163,6 +164,28 @@ fn compute() -> StdVec<(String, String)> {
     }
 
     put("deploy_digest", &factory.deploy_digest(&cfg).to_array());
+
+    let radar = e.register_at(
+        &a(&e, RADAR),
+        scam_radar::ScamRadar,
+        (scam_radar::RadarConfig {
+            factory: a(&e, FACTORY),
+            price_guard: a(&e, PRICE_GUARD),
+            assets: vec![&e, a(&e, USDC)],
+        },),
+    );
+    let commitment = BytesN::from_array(&e, &[0x11; 32]);
+    let (rd, jd, (msg, scope)) = e.as_contract(&radar, || {
+        (
+            scam_radar::report_digest(&e, &a(&e, ACCOUNT), 7, EXPIRY),
+            scam_radar::join_digest(&e, &a(&e, ACCOUNT), &commitment, EXPIRY),
+            scam_radar::anon_signals(&e, &a(&e, PERSON)),
+        )
+    });
+    put("radar.report", &rd.to_array());
+    put("radar.join", &jd.to_array());
+    put("radar.zk_message_hash", &msg.to_array());
+    put("radar.zk_scope_hash", &scope.to_array());
     out
 }
 

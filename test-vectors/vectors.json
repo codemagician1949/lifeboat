@@ -21,5 +21,9 @@
   "vault.start_inheritance": "74f090f9cf1a89d96cdd1f12d66f4eceeca55b7b046024c37b752836d4a0a98a",
   "vault.veto_inheritance": "d6a24f4e5bcc5a1dbc8d15d41c19d1c908dbed40d041b74e70a8e073cde931ec",
   "vault.inherit_now": "e6a8a6c2bef46b0ee94565f28d07ec48db1845b8508745709a94060ff5d707fd",
-  "deploy_digest": "c8fa1bd3b4fd272410f63be12fa7a70a449a62e16a30cc859cf70489f4c229e8"
+  "deploy_digest": "c8fa1bd3b4fd272410f63be12fa7a70a449a62e16a30cc859cf70489f4c229e8",
+  "radar.report": "25c7c1f492a76dcda95cd950daec411da6fa4c54ccdb41a5973a9f797be35cf7",
+  "radar.join": "c45e6b656d2f32460b76cf65352e6fad42db0bc2b2b01103fc5f23e228438a09",
+  "radar.zk_message_hash": "00c0f053b6761e53659177060bc1221b600300aa1c88bca1d383c4c11c456f86",
+  "radar.zk_scope_hash": "00c7d2fe033983ef5c48f3e28925244d9870cfac9e80dc6f9886464e1ba6bec1"
 }

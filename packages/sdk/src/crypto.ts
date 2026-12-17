@@ -75,6 +75,23 @@ export function radarDigest(passphrase: string, radar: string, account: string, 
   );
 }
 
+export const RADAR_JOIN_DOMAIN = new TextEncoder().encode("LIFEBOAT-RADAR-JOIN-v1");
+
+/** Joining the anonymous radar group: sha256("LIFEBOAT-RADAR-JOIN-v1" || network_id || XDR(radar) || XDR(account) || commitment(32) || expiry_be32). */
+export function radarJoinDigest(passphrase: string, radar: string, account: string, commitment: Uint8Array, expiryLedger: number): Uint8Array {
+  if (commitment.length !== 32) throw new Error("commitment must be 32 bytes");
+  return sha256(
+    concat(
+      RADAR_JOIN_DOMAIN,
+      networkId(passphrase),
+      new Uint8Array(new Address(radar).toScVal().toXDR()),
+      new Uint8Array(new Address(account).toScVal().toXDR()),
+      commitment,
+      be32(expiryLedger),
+    ),
+  );
+}
+
 export const VAULT_DOMAIN = new TextEncoder().encode("LIFEBOAT-VAULT-v1");
 export const DEPLOY_DOMAIN = new TextEncoder().encode("LIFEBOAT-DEPLOY-v1");
 

@@ -30,6 +30,8 @@ export type ProofInput = {
     decoy: string;
     deployer: string;
     people: Record<string, string>;
+    /** Which attested release each contract was deployed from (`contracts` overrides `tag` per package). */
+    release?: { tag?: string; contracts?: Record<string, string> };
   };
   demo: { account: string; vault: string; decoy: string; ranAt: string; xlmUsd?: number | string; scenes: { scene: string; result: string; tx?: string }[] };
   /** Optional: the last real CCTP deposit (deployments/testnet-cctp.json). */
@@ -104,7 +106,8 @@ export function judgeOps(ops: HorizonOp[], exp: Expect, who: { account: string; 
 export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void = () => {}): Promise<ProofCheck[]> {
   const f = inp.fetch ?? fetch;
   const repo = inp.repo ?? "codemagician1949/lifeboat";
-  const tag = inp.release ?? "v0.1.0";
+  const tag = inp.release ?? inp.deployments.release?.tag ?? "v0.1.0";
+  const tagOf = (asset: string) => inp.deployments.release?.contracts?.[asset] ?? tag;
   const horizon = inp.horizonUrl ?? "https://horizon-testnet.stellar.org";
   const server = new rpc.Server(inp.rpcUrl ?? "https://soroban-testnet.stellar.org");
   const passphrase = inp.passphrase ?? "Test SDF Network ; September 2015";
@@ -126,9 +129,11 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   };
 
   // 1. Build: on-chain code == attested release.
-  const rel = await getJson(`https://api.github.com/repos/${repo}/releases/tags/${tag}`).catch(() => null);
-  const digest = (name: string): string | null => {
-    const a = (rel?.assets ?? []).find((x: { name: string }) => x.name === `${name}_${tag}.wasm`);
+  const rels = new Map<string, Promise<any>>();
+  const digest = async (name: string, t: string): Promise<string | null> => {
+    if (!rels.has(t)) rels.set(t, getJson(`https://api.github.com/repos/${repo}/releases/tags/${t}`).catch(() => null));
+    const rel = await rels.get(t);
+    const a = (rel?.assets ?? []).find((x: { name: string }) => x.name === `${name}_${t}.wasm`);
     return a?.digest ? String(a.digest).replace(/^sha256:/, "") : null;
   };
   const contracts: [string, string, string][] = [
@@ -141,14 +146,15 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   ];
   let factoryWasm: Awaited<ReturnType<typeof server.getContractWasmByContractId>> | null = null;
   for (const [label, id, asset] of contracts) {
-    await attempt("build", `${label} runs the ${tag} release`, `${EXPERT}/contract/${id}`, async () => {
-      const want = digest(asset);
-      if (!want) throw new Error(`release ${tag} has no ${asset} digest on GitHub`);
+    const t = tagOf(asset);
+    await attempt("build", `${label} runs the ${t} release`, `${EXPERT}/contract/${id}`, async () => {
+      const want = await digest(asset, t);
+      if (!want) throw new Error(`release ${t} has no ${asset} digest on GitHub`);
       const wasm = await server.getContractWasmByContractId(id);
       if (id === d.factory) factoryWasm = wasm;
       const got = hex(await crypto.subtle.digest("SHA-256", new Uint8Array(wasm)));
       if (got !== want) throw new Error(`on-chain sha256 ${got.slice(0, 12)}… ≠ release ${want.slice(0, 12)}…`);
-      return `sha256 ${got.slice(0, 16)}… = GitHub's digest of ${asset}_${tag}.wasm`;
+      return `sha256 ${got.slice(0, 16)}… = GitHub's digest of ${asset}_${t}.wasm`;
     });
   }
 
@@ -227,7 +233,7 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   if (inp.apiUrl) {
     await attempt("app", "The live API uses the attested factory and account code", `${inp.apiUrl}/config`, async () => {
       const c = await getJson(`${inp.apiUrl}/config`);
-      const want = digest("lifeboat-account");
+      const want = await digest("lifeboat-account", tagOf("lifeboat-account"));
       if (c.factory !== d.factory) throw new Error(`API factory ${c.factory} ≠ ${d.factory}`);
       if (want && c.accountWasm !== want) throw new Error(`API account wasm ${String(c.accountWasm).slice(0, 12)}… ≠ release`);
       return `factory ${short(c.factory)}; new Lifeboats get account wasm ${String(c.accountWasm).slice(0, 16)}…`;
@@ -235,7 +241,7 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   }
 
   // 6. CI on main.
-  await attempt("ci", "CI on main passes (fmt, clippy, 126 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
+  await attempt("ci", "CI on main passes (fmt, clippy, 137 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
     const runs = await getJson(`https://api.github.com/repos/${repo}/actions/runs?branch=main&per_page=10`);
     const done = (runs.workflow_runs as { name: string; status: string; conclusion: string; html_url: string; head_sha: string }[]).find(
       (r) => r.name.toLowerCase() === "ci" && r.status === "completed",

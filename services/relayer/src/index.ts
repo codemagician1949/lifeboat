@@ -100,7 +100,15 @@ export class Relayer {
     }
     // Scam-radar reports: the radar checks the veto and the guardian's ML-DSA signature.
     if (this.d.radar && r.contract === this.d.radar) {
-      if (r.fn !== "report" || !args[0]) throw new RelayError(403, "only radar.report is sponsored");
+      // Anonymous reports must be sponsored: a guardian's own Stellar account
+      // as the transaction source would say who reported. The contract checks
+      // the proof; each nullifier can land once, so it is the rate-limit key.
+      if (r.fn === "report_anon" && args[3]) {
+        return `anon:${Buffer.from(scValToNative(args[3]) as Buffer).toString("hex")}`;
+      }
+      if ((r.fn !== "report" && r.fn !== "join") || !args[0]) {
+        throw new RelayError(403, "only radar.report, radar.join and radar.report_anon are sponsored");
+      }
       const acct = Address.fromScVal(args[0]).toString();
       if ((await this.kind(acct)) !== "account") throw new RelayError(403, "not a Lifeboat account");
       return acct;

@@ -13,6 +13,11 @@ import {
   Ed25519Key,
   GuardianKey,
   networkId,
+  radarDigest,
+  radarJoinDigest,
+  radarMessage,
+  radarScope,
+  semaphoreHash,
   ownerDigest,
   SoftPasskey,
   vaultDigest,
@@ -102,6 +107,22 @@ test("factory deploy digest (front-running protection)", () => {
   expect(hex(deployDigest(PASSPHRASE, FACTORY, config))).toBe(V.deploy_digest!);
 });
 
+describe("scam radar", () => {
+  const RADAR = "CDGMO65JNJQM7XFA342YQ5YQ2D7B6WZIESMKZDADCOXSI2AD6WZSHGQO";
+  const PERSON = "GAUCAYSQQFBPPVJWTAXWIE5GWUDP2QJGTNUAFTN5CYY6KOMO6EWK7SHF";
+  const be = (x: bigint) => x.toString(16).padStart(64, "0");
+  test("named report digest", () => {
+    expect(hex(radarDigest(PASSPHRASE, RADAR, ACCOUNT, 7n, 123_456))).toBe(V["radar.report"]!);
+  });
+  test("anonymous-group join digest", () => {
+    expect(hex(radarJoinDigest(PASSPHRASE, RADAR, ACCOUNT, new Uint8Array(32).fill(0x11), 123_456))).toBe(V["radar.join"]!);
+  });
+  test("zero-knowledge message and scope signals are bound to the target", () => {
+    expect(be(semaphoreHash(radarMessage(PERSON)))).toBe(V["radar.zk_message_hash"]!);
+    expect(be(semaphoreHash(radarScope(PERSON)))).toBe(V["radar.zk_scope_hash"]!);
+  });
+});
+
 test("every vector is covered", () => {
-  expect(Object.keys(V).length).toBe(4 + 9 + 1 + 1 + 7 + 1);
+  expect(Object.keys(V).length).toBe(4 + 9 + 1 + 1 + 7 + 1 + 4);
 });

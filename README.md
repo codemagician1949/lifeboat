@@ -190,8 +190,8 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | Command | What it proves | Last result |
 |---|---|---|
 | `bun run proof` | 21 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, the CCTP deposit, CI | **21/21** |
-| `cargo test --workspace` | contracts, property tests, shared vectors | **126 passed** |
-| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **83 passed** |
+| `cargo test --workspace` | contracts, property tests, shared vectors | **137 passed** |
+| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **86 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 124 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
 | `bun run anchor:e2e` | SEP-45 sign-in with the passkey, SEP-24 cash-out (small instant, big waits) and top-up | **6/6** |
@@ -200,7 +200,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **21/21** against the live Vercel + Railway deployment |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **22/22** against the live Vercel + Railway deployment |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 
 **Environment variables** (all optional; see `.env.example`):
@@ -306,12 +306,12 @@ The full table has **43 attacks**, each with the test that proves the defence: [
 
 | Layer | Result |
 |---|---|
-| Rust unit + property tests (account 64, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **126 passed** |
+| Rust unit + property tests (account 64, scam-radar 24, price-guard 14, vault 11, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **137 passed** |
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
-| TypeScript (`bun test`) | **83 passed** in 11 files |
-| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 21/21 (live) · air-gap, deposit, CCTP and protected-mode PASS |
+| TypeScript (`bun test`) | **86 passed** in 11 files |
+| Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 22/22 (live) · air-gap, deposit, CCTP and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 

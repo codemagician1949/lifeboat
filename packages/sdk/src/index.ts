@@ -5,6 +5,7 @@ export { USD, DAY, DEFAULT_LIMITS } from "./scval.ts";
 export * from "./account.ts";
 export * from "./vault.ts";
 export * from "./radar.ts";
+export * from "./radar-zk.ts";
 export * from "./anchor.ts";
 export * from "./cctp.ts";
 export * from "./policy.ts";

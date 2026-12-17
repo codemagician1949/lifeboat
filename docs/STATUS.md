@@ -6,7 +6,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 
 | Area | Proof |
 |---|---|
-| **Contracts:** account, vault, factory, price-guard, scam-radar | 126 Rust tests (account 64, scam-radar 13, price-guard 14, vault 11, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
+| **Contracts:** account, vault, factory, price-guard, scam-radar | 137 Rust tests (account 64, scam-radar 24, price-guard 14, vault 11, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
 | **Verified build** | Release [v0.1.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0). Built twice in CI, byte-identical; Sigstore attestation per Wasm; `source_repo`/`source_rev`/`source_sha256` in the Wasm metadata. **All six testnet contracts were deployed from these files**: on-chain Wasm hash = `SHA256SUMS` (checked with `stellar contract fetch`) |
 | **Stellar Registry** (testnet) | 5 Wasm published as `unverified/lifeboat-*@0.1.0`; factory, price-guard and scam-radar registered by name. Tx links in `deployments/testnet.json → registry` |
 | **Guardian ML-DSA-65:** veto, freeze, rescue, early release | `demo:e2e`: 22/22 scenes on the release-built contracts. Veto = 4,429,254 CPU instructions. Hashes in `deployments/testnet-demo.json` |
@@ -23,9 +23,9 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Copilot** (rules; Claude wording optional) | `bun test` eval: 13 synthetic cases, precision/recall 100% |
 | **Kani proofs of the policy math** | 8 of 9 harnesses verified (`cargo kani -p policy-proofs`; CI runs these 8). The rolling-cap harness hasn't finished: even with bounded values the solver runs for a long time. The rolling cap is still covered by unit tests and the proptest `rolling_ring_never_exceeds_cap`. See the table in `docs/THREAT-MODEL.md` |
 | **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
-| **TS** | `bun test`: 83 tests in 11 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval, FX median, proof judge) |
+| **TS** | `bun test`: 86 tests in 11 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval, FX median, proof judge) |
 | **Proof** | `bun run proof` and https://lifeboat-theta.vercel.app/proof: **21/21** claims checked against testnet RPC, Horizon and GitHub only (release hashes, factory interface, 9 demo txs with their balance changes, live config, a refused `execute`, the CCTP deposit, CI) |
-| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **21/21**, including the live naira rate and `/proof` in the browser (2026-12-16) |
+| **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **22/22**, including the live naira rate, PIN typed on a keyboard and `/proof` in the browser (2026-12-17) |
 
 ## Partial
 
