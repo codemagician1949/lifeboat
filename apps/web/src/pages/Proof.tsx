@@ -21,12 +21,36 @@ const GROUPS: Record<string, string> = {
 };
 
 /**
+ * Browser-only check: this page's Content-Security-Policy lists the only servers it may
+ * contact, and the browser really refuses another one. That is what keeps a key typed
+ * into "Move in" from being sent anywhere else.
+ */
+async function browserLock(): Promise<ProofCheck> {
+  const claim = "This page can only talk to the servers it lists; your browser blocks the rest";
+  const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content");
+  if (!policy && import.meta.env.DEV) return { group: "app", claim, status: "skip", evidence: "the dev server (bun run demo) runs without the policy; open the live site or a production build (vite build && vite preview) to check it" };
+  if (!policy) return { group: "app", claim, status: "fail", evidence: "no Content-Security-Policy on this page" };
+  const connect = (policy.split(";").map((d) => d.trim()).find((d) => d.startsWith("connect-src")) ?? "").split(/\s+/).slice(2);
+  const seen = new Promise<string>((res) => document.addEventListener("securitypolicyviolation", (e) => res(e.blockedURI), { once: true }));
+  let sent = false;
+  try {
+    await fetch("https://example.com/?lifeboat-probe=1", { mode: "no-cors" });
+    sent = true;
+  } catch {}
+  const blocked = sent ? null : await Promise.race([seen, new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+  const hosts = connect.map((c) => c.replace(/^https?:\/\//, "")).join(", ");
+  return blocked
+    ? { group: "app", claim, status: "pass", evidence: `a test request to example.com was refused by your browser. Allowed besides this site: ${hosts}` }
+    : { group: "app", claim, status: "fail", evidence: sent ? "a request to example.com went through" : "the request failed, but not because of the policy" };
+}
+
+/**
  * /proof: checks Lifeboat's claims from this browser against public sources
  * only (Stellar testnet RPC, Horizon, GitHub). Same code as `bun run proof`.
  */
 export default function ProofPage() {
   const [checks, setChecks] = useState<ProofCheck[]>([]);
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(true); // it starts checking on load; never flash "0 of 0"
   const [err, setErr] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -36,6 +60,8 @@ export default function ProofPage() {
     setRunning(true);
     try {
       await runProof({ deployments, demo, cctp, zk, apiUrl: API }, (c) => setChecks((xs) => [...xs, c]));
+      const lock = await browserLock();
+      setChecks((xs) => [...xs, lock]);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {

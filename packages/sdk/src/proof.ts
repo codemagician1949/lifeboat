@@ -126,6 +126,11 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   };
   const getJson = async (url: string) => {
     const r = await f(url);
+    if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") {
+      const reset = Number(r.headers.get("x-ratelimit-reset"));
+      const at = reset ? ` until ${new Date(reset * 1000).toISOString().slice(11, 16)} UTC` : "";
+      throw new Error(`not checked: GitHub's limit for this network (60 requests an hour) is used up${at}; run again later`);
+    }
     if (!r.ok) throw new Error(`${url} → HTTP ${r.status}`);
     return r.json() as Promise<any>;
   };
@@ -133,7 +138,8 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   // 1. Build: on-chain code == attested release.
   const rels = new Map<string, Promise<any>>();
   const digest = async (name: string, t: string): Promise<string | null> => {
-    if (!rels.has(t)) rels.set(t, getJson(`https://api.github.com/repos/${repo}/releases/tags/${t}`).catch(() => null));
+    // A missing release reads as "no digest"; any other failure (rate limit, network) is reported as itself.
+    if (!rels.has(t)) rels.set(t, getJson(`https://api.github.com/repos/${repo}/releases/tags/${t}`).catch((e: Error) => (/HTTP 404/.test(e.message) ? null : Promise.reject(e))));
     const rel = await rels.get(t);
     const a = (rel?.assets ?? []).find((x: { name: string }) => x.name === `${name}_${t}.wasm`);
     return a?.digest ? String(a.digest).replace(/^sha256:/, "") : null;

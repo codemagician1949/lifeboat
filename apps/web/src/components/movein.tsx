@@ -163,6 +163,9 @@ export function MoveInSheet({ open, onOpenChange, session, onDone }: { open: boo
                 ))}
               </ul>
               <p className="mt-4 text-xs text-muted-foreground">
+                Before, one key could move all of it in seconds. Now big sends wait for your guardian, and the keys that can rescue it or change its rules are post-quantum (ML-DSA).
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
                 From now on, give people your Lifeboat address. Money sent to the old address later isn't protected until you move it in again.
               </p>
               <Button className="mt-6 h-12 w-full rounded-2xl" onClick={() => onOpenChange(false)}>Done</Button>
@@ -199,7 +202,7 @@ export function MoveInSheet({ open, onOpenChange, session, onDone }: { open: boo
               <div className="flex gap-2 rounded-2xl bg-wait/10 p-3 text-xs text-wait ring-1 ring-wait/30">
                 <ShieldAlert className="size-4 shrink-0" />
                 <span>
-                  Testnet only: use a test wallet's key here. It signs in this page's memory and is dropped when you close this sheet; it's never saved or sent. For a real wallet, use Freighter so the key never leaves it.
+                  Testnet only: use a test wallet's key here. It signs in this page's memory, is never saved, and is dropped when you close this sheet. This page can only talk to Stellar testnet and Lifeboat's servers (its security policy blocks the rest), and our browser test checks every request for your phrase. For a real wallet, use Freighter so the key never leaves it.
                 </span>
               </div>
               <label className="mt-4 block text-xs text-muted-foreground" htmlFor="movein-secret">Secret key (S…) or 12/24-word recovery phrase</label>

@@ -55,6 +55,28 @@ process.on("unhandledRejection", async (e) => {
 });
 page.on("pageerror", (e) => console.error("  page error:", e.message));
 
+// Every request any app page makes (not the anchor's own window), and every CSP refusal.
+type Sent = { url: string; body: string; headers: string };
+const sent: Sent[] = [];
+const cspRefusals: string[] = [];
+const webOrigin = new URL(WEB).origin;
+const watch = (p: Page) => {
+  p.on("request", (r) => {
+    if (!/^https?:/.test(r.url()) || r.isNavigationRequest()) return;
+    let from = "";
+    try {
+      from = new URL(r.frame().url()).origin;
+    } catch {}
+    if (from !== webOrigin && from !== "null") return;
+    sent.push({ url: r.url(), body: r.postData() ?? "", headers: JSON.stringify(r.headers()) });
+  });
+  p.on("console", (m) => {
+    if (/Content Security Policy/i.test(m.text()) && !m.text().includes("example.com")) cspRefusals.push(m.text());
+  });
+};
+ctx.on("page", watch);
+watch(page);
+
 // A platform authenticator with user verification, like Face ID / Touch ID.
 const cdp = await ctx.newCDPSession(page);
 await cdp.send("WebAuthn.enable");
@@ -223,21 +245,24 @@ ok(`any-chain deposit: Base or Ethereum Sepolia; status shown honestly ("${cctpN
 await page.keyboard.press("Escape");
 await page.waitForTimeout(600);
 
-// Move an existing wallet in: a friendbot-funded test wallet's secret key signs one sweep in the page.
+// Move an existing wallet in: a throwaway 12-word phrase (SEP-5) signs one sweep in the page.
+// "We keep nothing", checked: the phrase and the key it makes never appear in any request the
+// page sends, nor in its storage, and the page can't reach servers outside its allowed list.
 {
-  const { Keypair } = await import("@stellar/stellar-sdk");
-  const { Chain, scval } = await import("../packages/sdk/src/index.ts");
+  const { Chain, scval, walletKeyFrom } = await import("../packages/sdk/src/index.ts");
   const cfg = (await (await fetch(`${API}/config`)).json()) as { rpcUrl: string; passphrase: string; assets: { XLM: string } };
   const chain = new Chain(cfg.rpcUrl, cfg.passphrase);
-  const old = Keypair.random();
+  const phrase = Array.from({ length: 12 }, () => Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5) || "lifeboat").join(" ");
+  const old = walletKeyFrom(phrase);
   await chain.fund(old.publicKey());
   const xlmOf = async () => BigInt((await chain.read(old.publicKey(), cfg.assets.XLM, "balance", [scval.addr(account)])) as bigint);
   const before = await xlmOf();
+  const from = sent.length;
   await page.getByRole("button", { name: /^Move in$/ }).click();
   await page.getByText("Move your wallet in").waitFor();
   await page.getByText(/Not found in this browser|Your key stays in Freighter/).waitFor(); // no extension in headless Chrome
   await page.getByRole("button", { name: /Secret key or recovery phrase/ }).click();
-  await page.locator("#movein-secret").fill(old.secret());
+  await page.locator("#movein-secret").fill(phrase);
   await page.getByRole("button", { name: /Check this wallet/ }).click();
   await page.getByTestId("movein-plan").getByText(/9998 moves/).waitFor({ timeout: 30_000 });
   if ((await page.locator("#movein-secret").count()) !== 0) throw new Error("the secret box should be gone once the key is read");
@@ -246,7 +271,38 @@ await page.waitForTimeout(600);
   await page.getByTestId("movein-done").getByText(/\+9998 XLM/).waitFor({ timeout: 90_000 });
   const gained = (await xlmOf()) - before;
   if (gained !== 9998_0000000n) throw new Error(`Lifeboat should gain 9998 XLM, gained ${gained}`);
-  ok("move-in: an existing wallet's secret key signed a sweep in the page; +9998 XLM landed in the Lifeboat");
+  ok("move-in: a 12-word phrase signed a sweep in the page; +9998 XLM landed in the Lifeboat");
+
+  // The secrets, in every form they could leak in.
+  const seed = Buffer.from(old.rawSecretKey());
+  const secrets = [phrase, encodeURIComponent(phrase), phrase.replaceAll(" ", "+"), old.secret(), seed.toString("hex"), seed.toString("base64"), seed.toString("base64url")];
+  const during = sent.slice(from);
+  if (during.length === 0) throw new Error("no requests recorded during move-in; the recorder is broken");
+  for (const r of during) for (const x of secrets) if (r.url.includes(x) || r.body.includes(x) || r.headers.includes(x)) throw new Error(`secret leaked in a request to ${new URL(r.url).origin}`);
+  const hosts = [...new Set(during.map((r) => new URL(r.url).origin))].sort();
+  const stored = await page.evaluate(async () => {
+    const out: string[] = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
+    for (const d of await indexedDB.databases()) {
+      if (!d.name) continue;
+      const db = await new Promise<IDBDatabase>((res, rej) => {
+        const q = indexedDB.open(d.name!);
+        q.onsuccess = () => res(q.result);
+        q.onerror = () => rej(q.error);
+      });
+      for (const name of Array.from(db.objectStoreNames)) {
+        const all = await new Promise<unknown[]>((res, rej) => {
+          const q = db.transaction(name).objectStore(name).getAll();
+          q.onsuccess = () => res(q.result);
+          q.onerror = () => rej(q.error);
+        });
+        out.push(JSON.stringify(all, (_k, v) => (v instanceof Uint8Array ? Array.from(v).map((b) => b.toString(16).padStart(2, "0")).join("") : v)));
+      }
+      db.close();
+    }
+    return out.join("\n");
+  });
+  for (const x of secrets) if (stored.includes(x)) throw new Error("secret found in the page's storage");
+  ok(`move-in kept nothing: ${during.length} requests (to ${hosts.map((h) => new URL(h).host).join(", ")}) and all browser storage checked; the phrase and key appear nowhere`);
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForTimeout(600);
 }
@@ -379,8 +435,32 @@ await page.getByTestId("proof-summary").getByText(/claims check out/).waitFor({ 
 const proofFails = await page.getByTestId("proof-fail").count();
 const proofPass = await page.getByTestId("proof-pass").count();
 await shot(page, "proof");
+if (proofPass === 0) throw new Error("/proof checked no claims (the page didn't run its checks)");
 if (proofFails) throw new Error(`/proof: ${proofFails} claim(s) failed: ${(await page.getByTestId("proof-fail").allInnerTexts()).join(" | ")}`);
 ok(`/proof: ${proofPass} claims checked from the browser against testnet + GitHub, none failed`);
+
+// The browser lock: the page's Content-Security-Policy lists every server it may contact.
+{
+  const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  if (!policy) throw new Error("index.html has no Content-Security-Policy");
+  const connect = (policy.split(";").map((d) => d.trim()).find((d) => d.startsWith("connect-src")) ?? "").split(/\s+/).slice(1);
+  const allowed = new Set([webOrigin, ...connect.filter((c) => c !== "'self'").map((c) => new URL(c).origin)]);
+  const blocked = await page.evaluate(async () => {
+    const seen = new Promise<string>((res) => document.addEventListener("securitypolicyviolation", (e) => res(e.violatedDirective), { once: true }));
+    try {
+      await fetch("https://example.com/?probe=1", { mode: "no-cors" });
+      return "sent";
+    } catch {
+      return await Promise.race([seen, new Promise<string>((r) => setTimeout(() => r("failed without a CSP report"), 3000))]);
+    }
+  });
+  if (!blocked.startsWith("connect-src")) throw new Error(`a request to an unlisted server was not blocked by the policy (${blocked})`);
+  const outside = [...new Set(sent.map((r) => new URL(r.url).origin))].filter((o) => !allowed.has(o));
+  if (outside.length) throw new Error(`the page contacted servers outside its policy: ${outside.join(", ")}`);
+  if (cspRefusals.length) throw new Error(`the policy blocked something the app needed: ${cspRefusals[0]}`);
+  const used = [...new Set(sent.map((r) => new URL(r.url).host))].sort();
+  ok(`browser lock: the page may only talk to ${connect.length - 1} listed servers; an unlisted one was refused; ${sent.length} requests in this run all stayed on the list (${used.join(", ")})`);
+}
 
 await browser.close();
 console.log(`\nPASS: ${n} browser checks. Screenshots in docs/screenshots/`);

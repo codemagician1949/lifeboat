@@ -75,6 +75,12 @@ Our decoy also has a believable history, because an empty decoy looks fake.
 
 An ordinary Stellar account can't be protected in place, because its key can always move its money. Once the money is in the Lifeboat, a leaked old phrase can't touch it. Proven live by `bun run migrate:e2e` and `web:e2e`.
 
+**What we keep: nothing, and you can check it.**
+- **Browser lock.** The page carries a Content-Security-Policy that lists the only servers it may contact: Stellar testnet, Lifeboat's API, the test anchor, GitHub (for /proof), and the CCTP and Semaphore endpoints. Your browser refuses everything else. See it with *View source* on any page, and on [/proof](https://lifeboat-theta.vercel.app/proof), where your own browser tries to reach an unlisted server and reports that it was refused.
+- **Checked on every test run.** `web:e2e` moves a wallet in with a 12-word phrase while recording every request the page sends. It fails if the phrase or the key appears in any URL, body or header (raw, URL-encoded, hex or base64), or anywhere in localStorage, sessionStorage or IndexedDB. It also fails if the page contacts any server that isn't on the list.
+- **Honest limit.** A policy can't stop a page from navigating away with data in the address, and it can't protect you from a future malicious version of the page. The guarantee for a real wallet is Freighter, where the key never enters this page at all. That's why the key path is for test wallets only.
+- **Post-quantum, before and after.** Moving out of an ordinary account is signed with its Ed25519 key, because that's the only signature Stellar accepts there. What changes is where the money ends up. Before, one key could move all of it in seconds. After, big sends wait for a guardian, and the keys that can rescue it or change its rules are ML-DSA-65.
+
 ## The problem
 
 In Lagos, "one chance" is a bus that isn't a bus. Once you're inside, they take your phone, unlock it, and make you send everything. Crypto makes it worse: a transfer is final in five seconds.
@@ -186,7 +192,7 @@ Status labels:
 | Air-gapped guardian signing over multi-part QR (CLI) | Live: `airgap:e2e` |
 | Keeper: TTL extension, opt-in auto-execute | Live: `services:e2e` |
 | Web Push alerts | Live: `services:e2e` (subscription; delivery depends on the browser) |
-| Telegram and WhatsApp alerts, `/freeze` from the bot | **Needs config**: unit-tested; no bot token on the live API |
+| Telegram alerts and `/freeze` from the bot ([@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot)) | **Live bot** on the Railway API (`/health`: `telegram: true`); a delivered alert to a real chat isn't recorded yet. WhatsApp: unit-tested, no token |
 | Scheduled payments; inheritance switch (180 days, then a 30-day vetoable wait) | Built: Rust tests with ledger-time jumps; can't run in real time on testnet |
 | Deposit USDC from another chain (Circle CCTP V2) | **Live from Ethereum Sepolia**: `cctp:e2e` PASS and /proof. [Burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint into the Lifeboat](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95): 1 USDC sent, 0.9999 arrived after Circle's fee. The Base Sepolia route uses the same code but hasn't been run live |
 | Live USD→NGN display rate | Live: `web:e2e`; display only |
@@ -222,7 +228,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
-| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **23/23** against the live Vercel + Railway deployment (Dec 17, includes Move in) |
+| `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **25/25** against the live Vercel + Railway deployment (Dec 17; includes Move in, "kept nothing" and the browser lock) |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
 | `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
@@ -277,7 +283,7 @@ flowchart LR
   G["Guardian (PWA / CLI, air-gapped QR)<br/>ML-DSA-65 key"]
   subgraph API["API on Railway (one Bun server, holds no user keys)"]
     R[relayer: pays fees] --- I[indexer → SQLite]
-    A[alerts: Web Push live · Telegram and WhatsApp need a token] --- K[keeper: TTL, opt-in execute]
+    A[alerts: Web Push and Telegram live · WhatsApp needs a token] --- K[keeper: TTL, opt-in execute]
     C[Copilot: rules + optional Claude] --- M[MCP: read, queue, propose]
   end
   subgraph Chain["Stellar testnet, Protocol 30"]
@@ -357,7 +363,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - **The naira ramp uses the SDF SEP-24 test anchor**, not a Nigerian anchor. Cash-out works, and big cash-outs wait.
   - The test anchor marks a withdrawal as an error when the payment arrives inside a contract call (`execute` or `guardian_approve`), even though the money arrives.
   - That bookkeeping problem is on the anchor's side.
-- **Alerts:** the Telegram and WhatsApp code is unit-tested, but no bot token is configured on the live API. Web Push is live.
+- **Alerts:** the Telegram bot runs on the live API, but a delivered alert to a real chat isn't recorded yet. WhatsApp is unit-tested with no token. Web Push is live.
 - **Languages:** non-English strings are machine-assisted and **not yet reviewed by native speakers**. The app says so in Settings.
 - **The PRF path for encrypting the guardian key** isn't covered by automated tests, because Chrome's virtual authenticator has no PRF. The passphrase path is tested.
 - **A recovered phone re-arms duress in 48h:** it can make a new decoy and duress PIN at once, but its new freeze-only key waits the 48h vetoable path. Until then the duress PIN opens the decoy without freezing the real wallet, and the app says so.
