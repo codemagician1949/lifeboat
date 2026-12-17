@@ -401,13 +401,15 @@ We use official packages where one exists. Our own SEP-45 client exists because,
 
 ## Reused libraries and credits
 
+**Pre-existing code: none.** This repository's first commit is Dec 15, 2026, after submissions opened on Dec 14, and every line of Lifeboat's own code was written during the hackathon. Everything below is a third-party library or a published format we use or align with, not code we wrote before.
+
 - **OpenZeppelin stellar-contracts** (MIT): WebAuthn verifier and wire format, pinned at commit `a3725b8`.
 - **Starseal, Perch, nido:** the ML-DSA key and signature format we align with.
 - **Reflector** and **RedStone:** testnet price feeds.
 - **Semaphore** (Privacy & Scaling Explorations, MIT): `@semaphore-protocol/identity`, `group` and `proof` 4.14.5, the official v4 trusted-setup verification keys (embedded in `contracts/scam-radar/src/semaphore_vk.rs` with their source URL and SHA-256), and `snarkjs`. **`soroban-poseidon`** 30.0.0 (SDF): circomlib-compatible Poseidon for the on-chain tree. **[edenbd1/semaphore-stellar](https://github.com/edenbd1/semaphore-stellar)** (MIT): its notes on Soroban's BN254 point encoding and its rejection of non-canonical public inputs guided our verifier; our group, eligibility and report logic are our own.
 - **SDF test anchor** (`testanchor.stellar.org`): SEP-45 / SEP-24. **Circle CCTP v2:** cross-chain USDC.
 - **Contracts and tooling:** `soroban-sdk` 30, `stellar-cli` 30, `fips204`, `p256`, `ed25519-dalek`, `proptest`, `cargo-fuzz`, Kani, `stellar-registry-cli`.
-- **TypeScript:** `@stellar/stellar-sdk`, `@noble/post-quantum`, `@noble/curves`, `@noble/hashes`, `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`, `web-push`, `viem`.
+- **TypeScript:** `@stellar/stellar-sdk`, `@noble/post-quantum`, `@noble/curves`, `@noble/hashes`, `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`, `@stellar/freighter-api`, `web-push`, `viem`.
 - **Web:** React, Vite, Tailwind CSS, shadcn/ui (Base UI), framer-motion, lucide, sonner, qrcode.react. **API:** Bun, SQLite.
 
 Built for Stellar Hacks: Full Orbit, December 2026.
