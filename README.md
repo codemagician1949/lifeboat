@@ -119,16 +119,57 @@ Money can leave a Lifeboat only in these five ways. No other way exists, and a p
 - Lowering limits, removing a contact or freezing applies at once.
 - Anything that loosens protection waits 48h, and any guardian can veto it.
 
-## What you can do in the app
+## Features: the core loop first, then everything around it
 
-| | Owner | Guardian |
-|---|---|---|
-| Everyday | Instant small sends; big sends wait with a countdown and can be cancelled; receive (C-address, exchange `W…` deposit address, QR); deposit from Base over CCTP; naira-style cash-out and top-up through a SEP-24 anchor | Inbox with Copilot explanation → **Veto / Freeze / Rescue / Release early** |
-| Rules | Contacts (24h activation), limits, scheduled payments, heir, new guardians: each change waits 48h and is shown under "Changes waiting" with Cancel | Vetoes any rule change; can never apply one for the owner |
-| Emergencies | Duress PIN → decoy + silent freeze; "I've been robbed" freeze; **lost phone → recover** (new passkey, guardian signs, 7-day wait the old phone can cancel), then set up a new decoy and duress PIN | Signs a recovery from a code or QR; air-gapped signing with the CLI over multi-part QR |
-| Accessibility | Parent mode (big text, Send / Receive / Help), 5 languages, practice drills | Joins from their own device (`/join`); key encrypted with passkey PRF or a passphrase, plus a backup file |
+Status labels:
+- **Live**: runs on testnet, checked by the named test or by [/proof](https://lifeboat-theta.vercel.app/proof).
+- **Built**: code and unit tests, not yet run end to end on testnet.
+- **Needs config**: works once a token is set.
+- **Simulated**: a stand-in, stated as such.
 
-Public testnet stats are at [`/stats`](https://lifeboat-theta.vercel.app/stats).
+### Core: the loop we built Lifeboat for
+
+| Feature | Status |
+|---|---|
+| **A big send waits** (24h / 48h / 72h by size); the owner sees a countdown and can cancel | Live: `demo:e2e`, `web:e2e` |
+| **The guardian's Copilot explains it**: risk 0–100, reasons, a recommended action, in 5 languages | Live: `web:e2e` (guardian reads the Copilot, then vetoes), `services:e2e` |
+| **Guardian veto** signed with ML-DSA-65 | Live: [/proof](https://lifeboat-theta.vercel.app/proof) (veto tx, no money moved), `web:e2e` |
+| **Rescue, only to the owner's vault** | Live: /proof (every unit went to the vault, nothing elsewhere) |
+| **Duress PIN**: opens a real decoy that really pays, while the freeze-only key silently freezes the real wallet | Live: /proof (decoy paid the robber; freeze tx), `web:e2e` |
+
+### Key supporting features
+
+| Feature | Status |
+|---|---|
+| Instant small sends within a rolling 24h USD cap, priced by a Reflector + RedStone median | Live: /proof (instant $5 coffee) |
+| Tighten instantly, loosen slowly: limits, contacts, guardians, vault, heir and upgrades wait 48h and can be vetoed | Live: `demo:e2e`; Rust tests |
+| Guardian early release (blocked 24h after a freeze or unfreeze; 2 guardians above $1,000) | Live: /proof (paid the landlord only), `demo:e2e` |
+| Two-key vault (offline recovery key + passkey) | Live: /proof (vault paid back to the Lifeboat) |
+| Passkey owner (WebAuthn, OpenZeppelin's verifier) | Live: `web:e2e` with a WebAuthn authenticator |
+| Lost-phone recovery: guardian-signed, 7-day wait the old phone can cancel | Live: `recovery:e2e` 6/6, `web:e2e`; the 7-day wait itself is covered by Rust tests |
+| Factory with no authority; front-running-proof deploy | Live: /proof (factory interface); Rust test |
+| Verified build: on-chain code = attested release | Live: /proof (6 contracts) |
+| "Protected mode" for any Stellar wallet (`@lifeboat/sdk`) | Live: `example:protected` |
+| Naira cash-out and top-up (SEP-45 sign-in + SEP-24), big cash-outs wait | Live on SDF's test anchor: `anchor:e2e` 6/6, `web:e2e`. Simulated: the test anchor stands in for a Nigerian anchor |
+| Parent mode (big text; Send / Receive / Help), 5 languages | Live: `web:e2e` (Yorùbá). Non-English text not yet reviewed by native speakers |
+| Practice drills (robbery, phone theft) | Live: `web:e2e` |
+
+### Also built
+
+| Feature | Status |
+|---|---|
+| Exchange deposits to a muxed `W…` address | Live: `deposit:e2e` |
+| Shared scam radar (advisory, weighted, appeals) | Live: `services:e2e`; Rust tests |
+| MCP server for agents (read tools; writes only queue or propose) | Live: `mcp:e2e` 8/8 |
+| Air-gapped guardian signing over multi-part QR (CLI) | Live: `airgap:e2e` |
+| Keeper: TTL extension, opt-in auto-execute | Live: `services:e2e` |
+| Web Push alerts | Live: `services:e2e` (subscription; delivery depends on the browser) |
+| Telegram and WhatsApp alerts, `/freeze` from the bot | **Needs config**: unit-tested; no bot token on the live API |
+| Scheduled payments; inheritance switch (180 days, then a 30-day vetoable wait) | Built: Rust tests with ledger-time jumps; can't run in real time on testnet |
+| Deposit USDC from Base or Ethereum Sepolia (Circle CCTP V2) | **Built**: unit-tested; `cctp:e2e` skips until the sender key has gas |
+| Live USD→NGN display rate | Live: `web:e2e`; display only |
+| Public stats page | Live: [/stats](https://lifeboat-theta.vercel.app/stats) (testnet numbers) |
+| Kani proofs of the policy math | 8 of 9 verified (in CI); the rolling-cap harness hasn't finished |
 
 ## How to run
 
@@ -211,7 +252,7 @@ flowchart LR
   G["Guardian (PWA / CLI, air-gapped QR)<br/>ML-DSA-65 key"]
   subgraph API["API on Railway (one Bun server, holds no user keys)"]
     R[relayer: pays fees] --- I[indexer → SQLite]
-    A[alerts: Telegram · WhatsApp · Web Push] --- K[keeper: TTL, opt-in execute]
+    A[alerts: Web Push live · Telegram and WhatsApp need a token] --- K[keeper: TTL, opt-in execute]
     C[Copilot: rules + optional Claude] --- M[MCP: read, queue, propose]
   end
   subgraph Chain["Stellar testnet, Protocol 30"]
@@ -283,7 +324,7 @@ The full table has **43 attacks**, each with the test that proves the defence: [
 Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 
 **Partial:**
-- **CCTP "deposit from any chain":** the SDK, the relayer rule and the UI are built and unit-tested. The testnet run (`cctp:e2e`) **skips**: it needs a Base Sepolia key funded with ETH and test USDC, which we don't have yet.
+- **CCTP "deposit from any chain" is not yet proven on testnet.** The SDK, the relayer rule and the UI (Base Sepolia or Ethereum Sepolia as the source) are built and unit-tested. The live run (`cctp:e2e`) **skips**: the sender key has 20 test USDC on Ethereum Sepolia but no ETH for gas yet. The app says this on the deposit screen.
 - **The naira ramp uses the SDF SEP-24 test anchor**, not a Nigerian anchor. Cash-out works, and big cash-outs wait.
   - The test anchor marks a withdrawal as an error when the payment arrives inside a contract call (`execute` or `guardian_approve`), even though the money arrives.
   - That bookkeeping problem is on the anchor's side.
@@ -302,7 +343,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 
 **Not done:**
 - **Mainnet:** not deployed. It needs the owner's explicit approval.
-- **Real-user quotes:** none yet. We'll add them only once real people have tried it.
+- **Real-user quotes:** none yet. We'll add them only once real people have tried it and agreed to be quoted ([interview script](docs/USER-INTERVIEWS.md)).
 
 **Honest limits of the design:**
 - Network transaction signatures are still Ed25519, so this doesn't make Stellar itself post-quantum.
@@ -321,7 +362,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 | SEP-40 oracles (Reflector, RedStone) | `price-guard` median |
 | SEP-1 `stellar.toml`, SEP-45 web auth for contract accounts, SEP-24 interactive deposit and withdrawal | naira cash-out and top-up |
 | CAP-84 muxed contract addresses (`W…`) | exchange deposits |
-| Circle CCTP v2 (CctpForwarder) | deposit from Base |
+| Circle CCTP v2 (CctpForwarder) | deposit from Base or Ethereum Sepolia (not yet run end to end) |
 | Model Context Protocol (official `@modelcontextprotocol/sdk`) | `services/mcp`, queue-only |
 
 We use official packages where one exists. Our own SEP-45 client exists because, as of 2026-12-17, neither `@stellar/stellar-sdk` 17.5 nor `@stellar/typescript-wallet-sdk` 6.0 implements SEP-45: the wallet SDK supports SEP-10, which is for `G…` accounts only. Our client is tested end to end against SDF's test anchor (`anchor:e2e`).

@@ -47,7 +47,7 @@ The owner's passkey signatures use **OZ's audited WebAuthn verification** unchan
 | `@noble/post-quantum` | 0.8.0 (pinned once the cross-language test vectors match) |
 | `@noble/hashes` | 2.5.0 |
 | `@noble/curves` | for the software passkey in scripts |
-| `@openzeppelin/relayer-plugin-channels` | 0.21.1 |
+| ~~`@openzeppelin/relayer-plugin-channels`~~ | evaluated on day 1, **not used**: see docs/ARCHITECTURE.md → "Official packages, and why anything is custom" |
 
 ## External contracts on testnet (read-only use)
 

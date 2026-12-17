@@ -29,7 +29,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 
 ## Partial
 
-- **CCTP "deposit from any chain":** SDK, relayer rule and UI are built and unit-tested. `cctp:e2e` reports SKIPPED: it needs a Base Sepolia key funded with ETH and testnet USDC, which we don't have.
+- **CCTP "deposit from any chain":** SDK, relayer rule and UI (Base Sepolia or Ethereum Sepolia source) are built and unit-tested. `cctp:e2e` reports SKIPPED: the sender key 0x163d…3BA7 has 20 test USDC on Ethereum Sepolia (2026-12-17) but no ETH for gas. The deposit screen says it hasn't run end to end yet.
 - **Anchor completion inside a contract call:** the SDF test anchor marks a withdrawal as "error: Empty collection can't be reduced" when the payment is made inside a contract call (`execute` / `guardian_approve`). It completes payments whose top-level operation is the token transfer. The money arrives; the anchor's bookkeeping doesn't match it. Anchor-side, logged by `anchor:e2e`.
 - **Alerts:** Telegram and WhatsApp code works with tokens (unit-tested), but no bot token is configured on the live API. Web Push is live (subscription tested; delivery depends on the browser).
 - **Languages:** 5 languages in the app and Copilot. Non-English strings are machine-assisted and **not yet reviewed by native speakers**; the app says so in Settings.

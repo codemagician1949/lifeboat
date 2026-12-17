@@ -208,6 +208,18 @@ await shot(page, "cash-out");
 ok("cash-out: passkey SEP-45 sign-in, anchor form, instant payment to the anchor's muxed address");
 await page.getByRole("button", { name: "Done" }).click();
 
+// Deposit from any chain: both source chains offered, and the sheet states its real status.
+await page.getByRole("button", { name: /^Any chain$/ }).click();
+await page.getByRole("radio", { name: "Base Sepolia" }).waitFor();
+await page.getByRole("radio", { name: "Ethereum Sepolia" }).click();
+await page.getByText(/sends USDC from Ethereum Sepolia/).waitFor();
+const cctpNote = await page.getByTestId("cctp-status").innerText();
+if (!/hasn't been run end to end/.test(cctpNote) && !/verified/.test(cctpNote)) throw new Error(`CCTP status line unclear: ${cctpNote}`);
+await shot(page, "any-chain");
+ok(`any-chain deposit: Base or Ethereum Sepolia; status shown honestly ("${cctpNote.slice(0, 40)}…")`);
+await page.keyboard.press("Escape");
+await page.waitForTimeout(600);
+
 // Practice drill coach.
 await page.getByRole("button", { name: /Phone-theft drill/ }).click();
 await page.getByText(/step 1\/3/).waitFor();

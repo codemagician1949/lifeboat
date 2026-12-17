@@ -48,7 +48,7 @@ Built on Protocol 30:
 • guardian keys are ML-DSA-65 (CAP-87): the key that can rescue is the hardest to forge
 • muxed W… deposit addresses (CAP-84) for exchanges
 • passkey owners via OpenZeppelin's WebAuthn verifier
-• USDC in from Base via Circle CCTP; naira cash-out via a SEP-24 anchor
+• Naira cash-out via a SEP-24 anchor, and big cash-outs wait
 
 **8/**
 Any Stellar wallet can add "Protected mode" in about 10 lines with @lifeboat/sdk.

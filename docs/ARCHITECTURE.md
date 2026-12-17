@@ -145,6 +145,32 @@ lifeboat submit out/*.png (any order) ◄──  (~9.6 KB: ML-DSA-65 public key 
 
 Per-signer nonces only go up; signatures carry an expiry ledger. The TS payload builder matches the contract byte for byte (`contracts/test-vectors` ↔ `packages/sdk/test`).
 
+## Official packages, and why anything is custom
+
+**Official or standard, used as-is:**
+
+| Need | What we use |
+|---|---|
+| Contracts | `soroban-sdk` 30 (CAP-87 `ml_dsa_65_verify`, CAP-84 muxed contract addresses) |
+| Passkey verification | OpenZeppelin `stellar-accounts` WebAuthn verifier and wire format (pinned commit, audited) |
+| Chain access | `@stellar/stellar-sdk` 17.5 (RPC, XDR, contract spec) |
+| Tokens | SEP-41 / Stellar Asset Contracts |
+| Prices | SEP-40 oracles: Reflector, RedStone |
+| Cross-chain USDC | Circle CCTP V2 contracts and Circle's Stellar `CctpForwarder` |
+| Anchors | SEP-1 `stellar.toml`, SEP-24 interactive flow, SEP-45 web auth for contract accounts |
+| Agents | `@modelcontextprotocol/sdk` (official MCP SDK) |
+| ML-DSA off-chain | `@noble/post-quantum`; the key and signature format is shared with Starseal, Perch and nido |
+| Builds | `stellar-cli` 30; GitHub build attestations; Stellar Registry |
+
+**Custom, and why:**
+
+| Piece | Why not an official package |
+|---|---|
+| The account contract (`__check_auth`) | OpenZeppelin's smart-account policies are per context rule and per token. Lifeboat needs account-wide state: freeze, two USD-priced rolling 24h buckets across all tokens, contact activation, and default deny. We still use OpenZeppelin's WebAuthn verifier unchanged. Details: docs/VERSIONS.md |
+| Fee relayer (`services/relayer`) | We evaluated OpenZeppelin Stellar Channels on day 1 (Launchtube is discontinued). We built our own for two reasons: Channels needs an API key, so judges couldn't run the stack without signing up; and our relayer enforces a Lifeboat-specific default-deny policy (only verified Lifeboat Wasm hashes, and CCTP mints only when they forward to a Lifeboat). It holds no user keys. Swapping in Channels for production is a transport change |
+| SEP-45 client (`packages/sdk/src/anchor.ts`) | As of 2026-12-17 neither `@stellar/stellar-sdk` 17.5 nor `@stellar/typescript-wallet-sdk` 6.0 implements SEP-45 (the wallet SDK has SEP-10, which is for `G…` accounts only). Tested against SDF's test anchor |
+| Guardian Copilot | Product logic. Claude (`@anthropic-ai/sdk`) is used only for wording; a deterministic rules engine decides and works without any key |
+
 ## Off-chain services (`services/api`)
 
 One Bun process on Railway. None of it holds a user key.

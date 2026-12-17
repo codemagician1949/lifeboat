@@ -301,8 +301,12 @@ async function receipt(eth: Eip1193, hash: string) {
   throw new Error("Timed out waiting for the source chain");
 }
 
+/** Kept in step with docs/STATUS.md: say plainly whether the full route has run on testnet. */
+const CCTP_LIVE_NOTE = "Built and unit-tested; the full route hasn't been run end to end on testnet yet.";
+
 export function AnyChainSheet({ open, onOpenChange, session, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; session: Session; onDone: () => void }) {
-  const src = CCTP_TESTNET.sources.baseSepolia;
+  const [srcKey, setSrcKey] = useState<"baseSepolia" | "ethSepolia">("baseSepolia");
+  const src = CCTP_TESTNET.sources[srcKey];
   const [amount, setAmount] = useState("1");
   const [at, setAt] = useState(-1);
   const [from, setFrom] = useState<string | null>(null);
@@ -387,10 +391,25 @@ export function AnyChainSheet({ open, onOpenChange, session, onDone }: { open: b
             </div>
           ) : (
             <>
+              <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Source chain">
+                {(["baseSepolia", "ethSepolia"] as const).map((k) => (
+                  <button
+                    key={k}
+                    role="radio"
+                    aria-checked={srcKey === k}
+                    disabled={!!from}
+                    onClick={() => setSrcKey(k)}
+                    className={`rounded-xl px-3 py-2.5 text-sm ring-1 transition ${srcKey === k ? "bg-safe/15 text-foreground ring-safe/50" : "text-muted-foreground ring-white/15"} disabled:opacity-60`}
+                  >
+                    {CCTP_TESTNET.sources[k].name}
+                  </button>
+                ))}
+              </div>
               <div className="rounded-2xl bg-black/20 p-4 text-xs leading-relaxed text-muted-foreground">
                 The sender's chain needs only this Lifeboat's address:
                 <div className="mt-1 break-all font-mono text-[11px] text-foreground">{session.account}</div>
                 <div className="mt-2">Route: {src.name} (domain {src.domain}) → Stellar (domain 27) via Circle's forwarder {short(CCTP_TESTNET.stellar.forwarder, 5)}. Minting is fee-sponsored.</div>
+                <div className="mt-2 text-wait" data-testid="cctp-status">{CCTP_LIVE_NOTE}</div>
               </div>
               {!hasWallet ? (
                 <p className="mt-4 text-sm text-muted-foreground">

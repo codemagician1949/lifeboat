@@ -52,16 +52,22 @@ Spending limits, timelocks and guardians are old ideas (Argent, 2019). Three thi
 
 The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). We don't pitch "quantum-safe": rescue is simply the most powerful action, so it uses the hardest key to forge.
 
+## Features by tier (each feature's status is in the README)
+
+- **Core, live on testnet and checked on /proof:** a big send waits → the guardian reads the Copilot → ML-DSA-65 veto, or rescue to the vault only; duress PIN → real decoy pays + silent freeze.
+- **Key supporting, live:** rolling USD cap with an oracle median, 48h vetoable rule changes, early release with limits, two-key vault, passkeys, lost-phone recovery, a factory with no authority, verified build, Protected-mode SDK, SEP-24/45 naira cash-out (SDF test anchor), Parent mode in 5 languages, practice drills.
+- **Also built:** muxed exchange deposits, scam radar, MCP (queue-only), air-gapped QR signing, keeper, Web Push (all live); Telegram/WhatsApp (needs a bot token); scheduled payments and inheritance (Rust-tested); CCTP (built, live run pending); Kani (8 of 9 proofs).
+
 ## How it's built
 
 - **Soroban contracts** (soroban-sdk 30), deployed on testnet:
   - `lifeboat-account`: custom account; default-deny `__check_auth`; queue/veto/freeze/rescue; a 48h vetoable admin queue; scheduled payments; inheritance switch.
   - `lifeboat-vault`, `lifeboat-factory` (front-running-proof deploy, no authority afterwards), `price-guard` (Reflector + RedStone median), `scam-radar`.
-- **Money in and out:** muxed `W…` exchange deposit addresses (CAP-84); USDC from Base via Circle CCTP V2; naira top-up and cash-out through a SEP-24 anchor with SEP-45 contract-account sign-in. A cash-out is a transfer, so a big one waits.
+- **Money in and out:** muxed `W…` exchange deposit addresses (CAP-84); USDC from Base or Ethereum via Circle CCTP V2 (built and unit-tested, not yet run live); naira top-up and cash-out through a SEP-24 anchor with SEP-45 contract-account sign-in. A cash-out is a transfer, so a big one waits.
 - **Backend** (Railway, holds no user keys):
   - a relayer that sponsors fees;
   - an indexer;
-  - alerts via Telegram, WhatsApp and Web Push;
+  - alerts via Web Push (live); Telegram and WhatsApp are coded and unit-tested but need a bot token;
   - a keeper for TTLs and auto-execute;
   - the Copilot (rules engine, with optional Claude wording);
   - an MCP server that can only read, or request transfers that still wait.
@@ -84,7 +90,7 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 - Queued transfers are visible on-chain.
 - Duress mode protects money, not people.
 - Non-English strings are not yet reviewed by native speakers.
-- The CCTP path is built and unit-tested, but its live e2e needs a funded Base Sepolia key.
+- The CCTP path is built and unit-tested, but hasn't run end to end on testnet yet (the sender key needs gas).
 
 The full list is in the README.
 

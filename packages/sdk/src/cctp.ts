@@ -50,6 +50,17 @@ export const CCTP_TESTNET = {
       rpc: "https://sepolia.base.org",
       explorer: "https://sepolia.basescan.org",
     } satisfies CctpSource,
+    // Checked on-chain 2026-12-17: TokenMessengerV2 at the same address,
+    // localMessageTransmitter 0xE737…e275 reports localDomain() = 0.
+    ethSepolia: {
+      name: "Ethereum Sepolia",
+      chainId: 11155111,
+      domain: 0,
+      usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+      tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+      rpc: "https://ethereum-sepolia-rpc.publicnode.com",
+      explorer: "https://sepolia.etherscan.io",
+    } satisfies CctpSource,
   },
 } as const;
 
