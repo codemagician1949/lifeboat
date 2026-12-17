@@ -1,0 +1,40 @@
+{
+  "radar": "CDOO3LIRAMGMOPUSGUMEIWSVA5DQECNJYQ2UGAR52HUG5PIACKENTOX5",
+  "ranAt": "2026-12-17T08:17:36.993Z",
+  "verifyTx": "https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e",
+  "cpuInstructions": 32681227,
+  "proof": {
+    "target": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+    "other": "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H",
+    "depth": 2,
+    "root": "1eb7de217e26a53a3cfa11c323913086aa3aac146104344d48cb69ba0eda0b98",
+    "nullifier": "1359cbf8c6d771ab6c6c22a07099695c7190eb9201aee5a563a52610d1354d37",
+    "a": "20636dc55ab4187660a8937baca0b23da601f1f9fa8c0c1c00fae661ecd03e421a770ea375f57cbd9deeabb04003db82b7d3e40f3657301bd25d3cf133bef42a",
+    "b": "053eaf65f5a914aca2967ad1f6d934d0ecbb23d0d6cf8c79835641a2065f9592138e355a7eb1bef40b2a5db669851957711695bfa43cd8e73716bcba4f7f34ba27b3d1cc14245064593f5a6f2c68a02fc1efd26541c64c02d4b7b1d50cc94a5408bdf1b707d0eb659f4d276b7c589137b10bc8863015091dcb40a1054950b8c7",
+    "c": "179624f2f3a290ebaa1a33c60b9fb86e6c3b1e0015c16acce95fddd6609d850518385274d8fad416d25aaae7e432ee6a2ae4524c7f65485389da7331937132bb"
+  },
+  "proofSource": "contracts/scam-radar/src/zk_fixture.rs (@semaphore-protocol/proof 4.14.5, official Semaphore v4 ceremony keys)",
+  "checks": [
+    {
+      "check": "a member's proof verifies on-chain",
+      "ok": true,
+      "detail": "returned true; 32,681,227 CPU instructions (depth 2, 4 public inputs); tx ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e"
+    },
+    {
+      "check": "the same proof can't report another address",
+      "ok": true,
+      "detail": "verify_anon(OTHER) = false"
+    },
+    {
+      "check": "a depth-1 proof (one-member group) verifies",
+      "ok": true,
+      "detail": "verify_anon = true"
+    },
+    {
+      "check": "the group is on-chain (no admin list)",
+      "ok": true,
+      "detail": "group size 0"
+    }
+  ],
+  "ok": true
+}

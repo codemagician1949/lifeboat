@@ -1,4 +1,4 @@
-# STATUS (2026-12-16)
+# STATUS (2026-12-17)
 
 Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet (E4 needs the user's explicit approval).
 
@@ -18,13 +18,14 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Naira ramp via SEP-24** (SDF test anchor stands in for a naira anchor) | `anchor:e2e` 6/6: SEP-45 sign-in with the passkey; small cash-out instant; big cash-out queues and keeps the memo id; top-up |
 | **Protected mode for any wallet** | `examples/protected-wallet` (~10-line diff); `example:protected` on testnet |
 | **Air-gapped guardian** | `airgap:e2e`: request (1 QR) → sign offline → 10 QR parts → submit in any order |
+| **Anonymous scam reports** (Semaphore v4, Groth16 on BN254, group on-chain) | Scam radar redeployed from release [v0.2.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.2.0). `zk:live` 4/4: a real proof verified by the testnet radar in 32,681,227 CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e)), refused for another address. `zk:browser`: Chrome makes a proof in ~4 s and the testnet radar accepts it. /proof re-checks it live. 11 Rust tests with real proofs (join eligibility, nullifiers, wrong target, tampered points, non-canonical inputs, on-chain Poseidon root = Semaphore's own tree) |
 | **Backend** (relayer, indexer, alerts, keeper, Copilot, scam radar, push, decoy activity) | `services:e2e` 20/20 against the live Railway API |
 | **MCP server** (read + request-only writes) | `mcp:e2e` 8/8 against the live API; 7 tools |
 | **Copilot** (rules; Claude wording optional) | `bun test` eval: 13 synthetic cases, precision/recall 100% |
 | **Kani proofs of the policy math** | 8 of 9 harnesses verified (`cargo kani -p policy-proofs`; CI runs these 8). The rolling-cap harness hasn't finished: even with bounded values the solver runs for a long time. The rolling cap is still covered by unit tests and the proptest `rolling_ring_never_exceeds_cap`. See the table in `docs/THREAT-MODEL.md` |
 | **Archival** | `archived_state_is_restored_intact_never_reset`; restore steps in `docs/ARCHITECTURE.md` |
-| **TS** | `bun test`: 86 tests in 11 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval, FX median, proof judge) |
-| **Proof** | `bun run proof` and https://lifeboat-theta.vercel.app/proof: **21/21** claims checked against testnet RPC, Horizon and GitHub only (release hashes, factory interface, 9 demo txs with their balance changes, live config, a refused `execute`, the CCTP deposit, CI) |
+| **TS** | `bun test`: 89 tests in 11 files (SDK vectors vs contract, QR parts, recovery codes, CCTP encoding, policy predictor, relayer rules, alerts incl. WhatsApp, MCP, Copilot eval, FX median, proof judge) |
+| **Proof** | `bun run proof` and https://lifeboat-theta.vercel.app/proof: **22/22** claims checked against testnet RPC, Horizon and GitHub only (release hashes, factory interface, 9 demo txs with their balance changes, live config, a refused `execute`, a Semaphore proof verified live by the scam radar, the CCTP deposit, CI) |
 | **Live** | web https://lifeboat-theta.vercel.app · API https://api-production-49a0475c.up.railway.app. `web:e2e` against the live pair: **22/22**, including the live naira rate, PIN typed on a keyboard and `/proof` in the browser (2026-12-17) |
 
 ## Partial
@@ -38,6 +39,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 - **A recovered phone** starts owner-only. Settings → "Set up a duress PIN on this phone" makes a new decoy and proposes a new freeze-only key (48h, vetoable); until that change applies, the duress PIN opens the decoy but can't freeze the real wallet, and the app says so. Tested by `web:e2e` ("recovered phone" step) and two Rust tests; the 48h apply itself is covered in Rust, not in real time on testnet.
 - **stellar.expert "verified source":** the release workflow reports each hash to stellar.expert's validation API (answer `{"ok":1}`), but we haven't seen a badge on the testnet contract pages. We don't claim one.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
+- **Anonymous scam reports, end to end:** `join` needs a Lifeboat at least 7 days old with $50, and our testnet accounts were created on Dec 14–16, so the live `join` → `report_anon` path (and the guardian app's "Join" and "Report anonymously" buttons) hasn't run on testnet yet: it's covered by Rust tests with real proofs, and proof verification itself is live (above). The Stellar Registry still lists the v0.1.0 radar.
 
 ## Mocked or simulated
 

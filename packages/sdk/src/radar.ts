@@ -5,7 +5,7 @@
  */
 import type { Chain, Source } from "./chain.ts";
 import { radarDigest, radarJoinDigest, type GuardianKey } from "./crypto.ts";
-import { fieldBytes, identityCommitment, proveAnonReport, type AnonReport } from "./radar-zk.ts";
+import { fieldBytes, identityCommitment, proveAnonReport, zkSecret, type AnonReport } from "./radar-zk.ts";
 import * as sv from "./scval.ts";
 
 export interface RadarScore {
@@ -18,6 +18,35 @@ export interface RadarScore {
   appeal?: string;
   /** How many of `reporters` reported anonymously (Semaphore proofs). */
   anonymous: number;
+}
+
+/** scam-radar `Error` codes (they overlap the account's, so name them separately). */
+export const RADAR_ERRORS: Record<number, string> = {
+  1: "NotALifeboat",
+  2: "NoSuchTransfer",
+  3: "NotVetoed",
+  4: "UnknownGuardian",
+  5: "SignatureExpired",
+  6: "AlreadyReported",
+  7: "RateLimited",
+  8: "AppealTooLong",
+  9: "NotEligible",
+  10: "AlreadyJoined",
+  11: "CommitmentTaken",
+  12: "GroupFull",
+  13: "UnknownRoot",
+  14: "BadDepth",
+  15: "NonCanonical",
+  16: "NullifierUsed",
+  17: "InvalidProof",
+};
+
+/** "Error(Contract, #16)" from a radar call → "NullifierUsed". */
+export function radarErrorName(err: unknown): string | undefined {
+  const text = `${(err as { message?: string })?.message ?? ""} ${(err as { detail?: string })?.detail ?? ""} ${String(err)}`;
+  const all = [...text.matchAll(/Error\(Contract, #(\d+)\)/g)];
+  const m = all[all.length - 1];
+  return m ? (RADAR_ERRORS[Number(m[1])] ?? `#${m[1]}`) : undefined;
 }
 
 export interface RadarGroup {
@@ -76,13 +105,19 @@ export class RadarClient {
     }
   }
 
+  /** Is this guardian's anonymous identity for `account` in the group? */
+  async isMember(g: GuardianKey, account: string): Promise<boolean> {
+    const c = await identityCommitment(zkSecret(g, account));
+    return (await this.members()).includes(c);
+  }
+
   /**
-   * A guardian of `account` puts its Semaphore identity (derived from
-   * `zkSecret`, which never leaves the device) in the anonymous group.
+   * A guardian of `account` puts its Semaphore identity for that account
+   * (see `zkSecret`; it never leaves the device) in the anonymous group.
    * Joining is public; later reports are not linked to it.
    */
-  async join(g: GuardianKey, account: string, zkSecret: string, ttlLedgers = 500) {
-    const commitment = fieldBytes(await identityCommitment(zkSecret));
+  async join(g: GuardianKey, account: string, ttlLedgers = 500) {
+    const commitment = fieldBytes(await identityCommitment(zkSecret(g, account)));
     const expiry = (await this.chain.latestLedger()) + ttlLedgers;
     const sig: sv.GuardianSig = {
       publicKey: g.publicKey,
@@ -93,9 +128,9 @@ export class RadarClient {
     return this.chain.invoke(this.submitter, this.id, "join", [sv.addr(account), sv.bytes(commitment), sv.guardianSig(sig)]);
   }
 
-  /** Build the zero-knowledge proof for reporting `target` (slow: seconds; downloads the proving key once). */
-  async proveReport(zkSecret: string, target: string): Promise<AnonReport> {
-    return proveAnonReport(zkSecret, await this.members(), target);
+  /** Build the zero-knowledge proof for reporting `target` (seconds; downloads the proving key once). */
+  async proveReport(g: GuardianKey, account: string, target: string): Promise<AnonReport> {
+    return proveAnonReport(zkSecret(g, account), await this.members(), target);
   }
 
   private anonArgs(target: string, p: AnonReport) {

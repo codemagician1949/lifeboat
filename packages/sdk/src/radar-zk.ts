@@ -21,6 +21,7 @@ import { Address } from "@stellar/stellar-sdk";
 
 export const ZK_MSG_DOMAIN = "LIFEBOAT-RADAR-ZK-MSG-v1";
 export const ZK_SCOPE_DOMAIN = "LIFEBOAT-RADAR-ZK-SCOPE-v1";
+export const ZK_IDENTITY_DOMAIN = "LIFEBOAT-ZK-IDENTITY-v1";
 /** Depths whose official Semaphore verification keys the contract embeds. */
 export const ZK_MAX_DEPTH = 10;
 
@@ -116,6 +117,18 @@ export async function proveAnonReport(
     b: g2Hex(u.pi_b),
     c: g1Hex(u.pi_c),
   };
+}
+
+/**
+ * A guardian's anonymous-reporting secret for one account, derived from its
+ * ML-DSA key: sha256 of its (deterministic) signature over
+ * sha256("LIFEBOAT-ZK-IDENTITY-v1" || account). Only the key holder can
+ * compute it, it comes back from the same key backup, and it never leaves
+ * the device. No contract ever accepts a signature over this digest.
+ */
+export function zkSecret(g: { signDigest(d: Uint8Array): Uint8Array }, account: string): string {
+  const d = sha256(new Uint8Array([...enc.encode(ZK_IDENTITY_DOMAIN), ...enc.encode(account)]));
+  return hex(sha256(g.signDigest(d)));
 }
 
 /** A guardian's Semaphore identity commitment, from its private key. */

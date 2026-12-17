@@ -79,7 +79,7 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 
 - Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
 - `bun run proof` / `/proof`: 21 claims checked against public sources only.
-- 43 attacks in the threat model, each with the test that proves the defence.
+- 47 attacks in the threat model, each with the test that proves the defence.
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
 - Browser e2e with a real WebAuthn passkey; backend and MCP e2e against the live API.
 - Contracts built twice in CI, byte-identical, and released with build attestations. The testnet contracts are deployed from those release files.

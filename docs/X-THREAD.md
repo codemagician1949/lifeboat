@@ -56,7 +56,7 @@ Any Stellar wallet can add "Protected mode" in about 10 lines with @lifeboat/sdk
 And every scam veto can warn every other Lifeboat through a shared, advisory scam radar.
 
 **9/**
-43 attacks, each with the test that stops it. Every claim checks itself live: lifeboat-theta.vercel.app/proof Kani proofs of the policy math. Contracts built reproducibly from the repo with attested releases.
+47 attacks, each with the test that stops it. Every claim checks itself live: lifeboat-theta.vercel.app/proof Kani proofs of the policy math. Contracts built reproducibly from the repo with attested releases.
 
 Code, threat model and testnet transactions:
 github.com/codemagician1949/lifeboat

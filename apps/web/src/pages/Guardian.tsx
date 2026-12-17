@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Ban, Check, Languages, Loader2, Radar, ShieldAlert, ShieldCheck, Snowflake, Sparkles, Vault } from "lucide-react";
+import { AlertTriangle, Ban, Check, EyeOff, Languages, Loader2, Radar, ShieldAlert, ShieldCheck, Snowflake, Sparkles, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { api, client, env, usePoll, type HistoryEvent, type Session, type Snapsh
 import { countdown, explorer, short, usd, usd7 } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { RadarClient, type PendingTransfer } from "@lifeboat/sdk";
+import { RadarClient, radarErrorName, type PendingTransfer } from "@lifeboat/sdk";
 import { Switch } from "@/components/ui/switch";
 import { HelpRecover, describeChange } from "@/components/proposals";
 
@@ -20,6 +20,73 @@ const LANGS: { k: Lang; l: string }[] = [
   { k: "ha", l: "Hausa" },
   { k: "ig", l: "Igbo" },
 ];
+
+const RADAR_FRIENDLY: Record<string, string> = {
+  NotEligible: "Anonymous reporting opens once this Lifeboat is 7 days old and holds at least $50. That keeps throwaway accounts out.",
+  AlreadyJoined: "This Lifeboat already has an anonymous reporter.",
+  NullifierUsed: "You have already reported this address anonymously.",
+  UnknownGuardian: "That key isn't a guardian of this account.",
+  InvalidProof: "The proof didn't check out. Try again.",
+  UnknownRoot: "The group changed while you were proving. Try again.",
+  AlreadyReported: "This veto was already reported.",
+  RateLimited: "That's 3 reports today from this Lifeboat. Try again tomorrow.",
+};
+const radarError = (e: unknown) => {
+  const n = radarErrorName(e);
+  return n && RADAR_FRIENDLY[n] ? RADAR_FRIENDLY[n] : friendlyError(e);
+};
+
+/** Anonymous scam reports: is this guardian in the radar's group, and how big is it? */
+function useAnonRadar(session: Session) {
+  const [state, setState] = useState<{ member: boolean; size: number } | null>(null);
+  const load = useCallback(async () => {
+    const { cfg, chain, relay } = await env();
+    if (!cfg.radar) return;
+    const r = new RadarClient(chain, cfg.radar, relay);
+    const [g, member] = await Promise.all([r.group(), r.isMember(session.guardian, session.account)]);
+    setState({ member, size: g.size });
+  }, [session.account, session.guardian]);
+  useEffect(() => {
+    load().catch(() => setState(null));
+  }, [load]);
+  return { state, reload: load };
+}
+
+function AnonRadarCard({ session, anon }: { session: Session; anon: ReturnType<typeof useAnonRadar> }) {
+  const [busy, setBusy] = useState(false);
+  const join = async () => {
+    setBusy(true);
+    try {
+      const { cfg, chain, relay } = await env();
+      const r = await new RadarClient(chain, cfg.radar!, relay).join(session.guardian, session.account);
+      toast.success("You can now report scams anonymously.", { action: { label: "Explorer", onClick: () => window.open(explorer(r.hash)) } });
+      await anon.reload();
+    } catch (e) {
+      toast.error(radarError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!anon.state) return null;
+  return (
+    <div className="glass flex items-start gap-3 rounded-2xl p-4">
+      <EyeOff className="mt-0.5 size-5 shrink-0 text-safe" />
+      <div className="min-w-0 flex-1 text-sm">
+        <div className="font-medium">Anonymous scam reports</div>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {anon.state.member
+            ? `You're one of ${anon.state.size} guardian${anon.state.size === 1 ? "" : "s"} who can report anonymously. A report proves "one of us" with zero knowledge; nobody learns which family was targeted.`
+            : "Report a scammer without saying which family they targeted. Join once: the join is public, your reports are not."}
+        </p>
+        {!anon.state.member && (
+          <Button size="sm" variant="outline" className="mt-3" onClick={join} disabled={busy}>
+            {busy && <Loader2 className="animate-spin" />} Join (once)
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface Copilot {
   score: number;
@@ -57,12 +124,13 @@ function Gauge({ score }: { score: number }) {
   );
 }
 
-function TransferCard({ session, t, refresh }: { session: Session; t: PendingTransfer; refresh: () => void }) {
+function TransferCard({ session, t, refresh, anonMember }: { session: Session; t: PendingTransfer; refresh: () => void; anonMember: boolean }) {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("lifeboat.lang") as Lang) || "en");
   const [cp, setCp] = useState<Copilot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [scam, setScam] = useState(false);
+  const [anonymous, setAnonymous] = useState(false);
   const [now, setNow] = useState(Date.now() / 1000);
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now() / 1000), 1000);
@@ -84,10 +152,22 @@ function TransferCard({ session, t, refresh }: { session: Session; t: PendingTra
       if (what === "veto" && scam) {
         const { cfg, chain, relay } = await env();
         if (cfg.radar) {
-          await new RadarClient(chain, cfg.radar, relay)
-            .report(session.guardian, session.account, t.id)
-            .then(() => toast.success("Reported to the scam radar. Every Lifeboat's Copilot will now warn about this address."))
-            .catch((e) => toast.error(`Scam report failed: ${friendlyError(e)}`));
+          const radar = new RadarClient(chain, cfg.radar, relay);
+          const done = () => toast.success("Reported to the scam radar. Every Lifeboat's Copilot will now warn about this address.");
+          if (anonymous && anonMember) {
+            setBusy("proof");
+            // The proof is made on this phone; the relayer submits it, so no account of yours signs the transaction.
+            await radar
+              .proveReport(session.guardian, session.account, t.to)
+              .then((p) => radar.reportAnon(t.to, p))
+              .then(done)
+              .catch((e) => toast.error(`Anonymous report failed: ${radarError(e)}`));
+          } else {
+            await radar
+              .report(session.guardian, session.account, t.id)
+              .then(done)
+              .catch((e) => toast.error(`Scam report failed: ${radarError(e)}`));
+          }
         }
       }
       refresh();
@@ -145,10 +225,22 @@ function TransferCard({ session, t, refresh }: { session: Session; t: PendingTra
           </span>
           <Switch checked={scam} onCheckedChange={(v: boolean) => setScam(v)} />
         </label>
+        {scam && anonMember && (
+          <label className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] px-3 py-2.5 text-xs ring-1 ring-white/5">
+            <span className="flex items-center gap-2">
+              <EyeOff className="size-4 text-safe" />
+              <span>
+                <span className="block text-sm">Report anonymously</span>
+                <span className="text-muted-foreground">A zero-knowledge proof made on this phone. Counts a quarter of a full report.</span>
+              </span>
+            </span>
+            <Switch checked={anonymous} onCheckedChange={(v: boolean) => setAnonymous(v)} />
+          </label>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-px bg-white/5">
         <button onClick={() => act("veto")} disabled={!!busy} className="flex items-center justify-center gap-2 bg-danger/15 py-4 font-medium text-danger hover:bg-danger/25 disabled:opacity-50">
-          {busy === "veto" ? <Loader2 className="size-4 animate-spin" /> : <Ban className="size-4" />} Veto
+          {busy === "veto" || busy === "proof" ? <Loader2 className="size-4 animate-spin" /> : <Ban className="size-4" />} {busy === "proof" ? "Proving…" : "Veto"}
         </button>
         <button onClick={() => setConfirm(true)} disabled={!!busy} className="flex items-center justify-center gap-2 bg-white/[0.03] py-4 text-sm hover:bg-white/[0.06] disabled:opacity-50">
           {busy === "approve" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Release early
@@ -179,6 +271,7 @@ function TransferCard({ session, t, refresh }: { session: Session; t: PendingTra
 
 export default function Guardian({ session, snap, refresh, standalone = false }: { session: Session; snap?: Snapshot; hist: HistoryEvent[]; refresh: () => void; standalone?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const anon = useAnonRadar(session);
   const proposals = usePoll(async () => (await client(session.account)).adminPending() as Promise<any[]>, [session.account], 9000);
 
   const emergency = async (what: "freeze" | "rescue") => {
@@ -252,7 +345,7 @@ export default function Guardian({ session, snap, refresh, standalone = false }:
       )}
 
       <div className="space-y-4">
-        {pending.map((t) => <TransferCard key={String(t.id)} session={session} t={t} refresh={refresh} />)}
+        {pending.map((t) => <TransferCard key={String(t.id)} session={session} t={t} refresh={refresh} anonMember={!!anon.state?.member} />)}
       </div>
 
       {props.length > 0 && (
@@ -278,6 +371,8 @@ export default function Guardian({ session, snap, refresh, standalone = false }:
           ))}
         </section>
       )}
+
+      <AnonRadarCard session={session} anon={anon} />
 
       <HelpRecover session={session} />
     </div>

@@ -97,3 +97,17 @@ Hosting: API on Railway (Dockerfile, `oven/bun:1.4.2-slim`, SQLite on a volume);
 | Does Reflector's testnet FX oracle (`CCSSOHTB…V4W`) quote NGN? | No. Its assets are EUR, GBP, CHF, CAD, MXN, ARS, BRL, THB, XAU | The naira display rate comes from two public HTTP sources via `GET /fx` (median, sanity band, divergence flag). It's display only |
 | USD/NGN on 2026-12-16 | open.er-api.com 1386.72; currency-api (jsDelivr) 1381.76 | The old fixed 1,550 was about 12% off; replaced by the live rate |
 | Release asset digests | GitHub's API reports a `sha256:` digest for each release asset, equal to `SHA256SUMS` | `bun run proof` and `/proof` compare on-chain code against GitHub's own digest |
+
+## Anonymous scam reports (added 2026-12-17)
+
+| Package / tool | Version | Where | Note |
+|---|---|---|---|
+| `soroban-poseidon` | 30.0.0 (crates.io, SDF) | `contracts/scam-radar` | circomlib-compatible Poseidon (T=3, BN254 Fr) for the on-chain LeanIMT; pulls `soroban-sdk/hazmat-crypto` |
+| `hex-literal` | 0.4 | `contracts/scam-radar` | embedded verification keys and test proofs |
+| BN254 host functions | soroban-sdk 30 (`env.crypto().bn254()`) | `contracts/scam-radar` | `g1_add`, `g1_mul`, `pairing_check` for Groth16 |
+| `@semaphore-protocol/identity`, `group`, `proof` | 4.14.5 | `packages/sdk/src/radar-zk.ts` | loaded lazily; pull in `snarkjs` 0.7.5 and fetch the proving key for the group's depth on first use |
+| Semaphore v4 verification keys | `semaphore-protocol/semaphore` tag v4.14.0, `packages/proof/src/verification-keys.json` (sha256 `d96ec605…`) | `contracts/scam-radar/src/semaphore_vk.rs` | the official trusted-setup keys; depths 1–10 embedded (groups up to 1,024 members) |
+
+- **Runtime note:** `snarkjs` hangs under Bun 1.4 (its worker threads spin), so `scripts/zk-fixture.ts` runs under Node (`bun run zk:fixture`). Browsers are fine (`zk:browser`).
+- **Not post-quantum:** BN254 pairings and Groth16 can be broken by a large quantum computer. We use them only for the advisory anonymous reports; every path that moves money or changes rules uses ML-DSA-65.
+- **Pattern reference:** [edenbd1/semaphore-stellar](https://github.com/edenbd1/semaphore-stellar) (MIT, soroban-sdk 29) for Soroban's BN254 encoding (G2 as `c1‖c0`) and canonical public inputs. Its group root is pushed by an admin; ours is computed on-chain.

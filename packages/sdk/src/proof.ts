@@ -36,6 +36,8 @@ export type ProofInput = {
   demo: { account: string; vault: string; decoy: string; ranAt: string; xlmUsd?: number | string; scenes: { scene: string; result: string; tx?: string }[] };
   /** Optional: the last real CCTP deposit (deployments/testnet-cctp.json). */
   cctp?: { source: string; burnLink: string; lifeboat: string; mintTx: string; received: string; ok: boolean; at: string };
+  /** Optional: a real Semaphore proof for the radar (deployments/testnet-zk.json). */
+  zk?: { radar: string; verifyTx: string; proof: { target: string; other: string; depth: number; root: string; nullifier: string; a: string; b: string; c: string } };
   repo?: string;
   release?: string;
   rpcUrl?: string;
@@ -226,6 +228,29 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
       if (!rpc.Api.isSimulationError(sim)) throw new Error("execute(1) would succeed!");
       if (!/#41\b/.test(sim.error)) throw new Error(`refused, but not with NotPending: ${sim.error.slice(0, 120)}`);
       return `transfer #1 → ${short(tr!.to)} is Vetoed; execute(1) is refused with Error(Contract, #41) NotPending`;
+    });
+  }
+
+  // 4b. Anonymous scam reports: the radar verifies a real zero-knowledge proof.
+  if (inp.zk && d.radar && inp.zk.radar === d.radar) {
+    const z = inp.zk.proof;
+    const b = (h: string) => nativeToScVal(Uint8Array.from(h.match(/../g)!.map((x) => parseInt(x, 16))), { type: "bytes" });
+    const zargs = (target: string) => [
+      nativeToScVal(Address.fromString(target), { type: "address" }),
+      nativeToScVal(z.depth, { type: "u32" }),
+      b(z.root),
+      b(z.nullifier),
+      b(z.a),
+      b(z.b),
+      b(z.c),
+    ];
+    await attempt("live", "The scam radar checks a real zero-knowledge proof, bound to the address it reports", inp.zk.verifyTx, async () => {
+      const yes = await read(d.radar!, "verify_anon", zargs(z.target));
+      const no = await read(d.radar!, "verify_anon", zargs(z.other));
+      if (rpc.Api.isSimulationError(yes) || rpc.Api.isSimulationError(no)) throw new Error("verify_anon failed in simulation");
+      if (scValToNative(yes.result!.retval) !== true) throw new Error("the Semaphore proof was rejected");
+      if (scValToNative(no.result!.retval) !== false) throw new Error("the proof was accepted for another address!");
+      return `verify_anon: Semaphore v4 Groth16 proof (BN254) for ${short(z.target)} → true; the same proof for ${short(z.other)} → false`;
     });
   }
 

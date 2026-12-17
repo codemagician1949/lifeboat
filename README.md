@@ -18,8 +18,8 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 
 > ### Check it in 2 minutes
 > - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
->   - Your browser checks 21 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed.
->   - Same checks from a terminal: `bun run proof` (**21/21**, exit code 0).
+>   - Your browser checks 22 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for.
+>   - Same checks from a terminal: `bun run proof` (**22/22**, exit code 0).
 > - **Live app (testnet):** https://lifeboat-theta.vercel.app → *Try the 2-minute practice*.
 >   - It creates a real Lifeboat on testnet with a passkey, funded with practice XLM.
 >   - No wallet or XLM needed.
@@ -54,6 +54,8 @@ Spending limits, timelocks and guardians are old ideas: Argent shipped them on E
    - It advises only.
 
 The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). Rescue is the most powerful path, so it uses the signature that's hardest to forge.
+
+**Every veto protects everyone, and you don't have to say who was targeted.** A guardian can report a scammer to the shared scam radar *anonymously*: a Semaphore zero-knowledge proof, made on the guardian's phone and verified on-chain with Protocol 30's BN254 host functions, says "a guardian of an established Lifeboat reports this address" without saying which one.
 
 ## The problem
 
@@ -160,6 +162,7 @@ Status labels:
 |---|---|
 | Exchange deposits to a muxed `W…` address | Live: `deposit:e2e` |
 | Shared scam radar (advisory, weighted, appeals) | Live: `services:e2e`; Rust tests |
+| **Anonymous scam reports**: Semaphore v4 zero-knowledge proofs (Groth16 on BN254), group kept on-chain | **Proof verification live on testnet**: `zk:live` ([a real proof checked on-chain](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e), 32,681,227 CPU instructions), `zk:browser` (proof made in Chrome in ~4 s, accepted by the testnet radar), and /proof re-checks it. 11 Rust tests with real proofs. **Not yet run live end to end:** `join` needs a Lifeboat at least 7 days old, and our testnet accounts reach that from Dec 21 |
 | MCP server for agents (read tools; writes only queue or propose) | Live: `mcp:e2e` 8/8 |
 | Air-gapped guardian signing over multi-part QR (CLI) | Live: `airgap:e2e` |
 | Keeper: TTL extension, opt-in auto-execute | Live: `services:e2e` |
@@ -189,9 +192,9 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `bun run proof` | 21 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, the CCTP deposit, CI | **21/21** |
+| `bun run proof` | 22 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state, a live zero-knowledge proof check, the CCTP deposit, CI | **22/22** |
 | `cargo test --workspace` | contracts, property tests, shared vectors | **137 passed** |
-| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **86 passed** |
+| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge | **89 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **22/22 scenes** in 124 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
 | `bun run anchor:e2e` | SEP-45 sign-in with the passkey, SEP-24 cash-out (small instant, big waits) and top-up | **6/6** |
@@ -202,6 +205,9 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
 | `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **22/22** against the live Vercel + Railway deployment |
 | `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
+| `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
+| `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
+| `bun run zk:fixture` | regenerates the embedded Semaphore verification keys and the Rust test proofs (runs under Node; snarkjs hangs under Bun) | writes 2 files |
 
 **Environment variables** (all optional; see `.env.example`):
 - API: `RELAYER_SECRET` (testnet fee-payer), `ANTHROPIC_API_KEY` (Copilot wording via Claude), `COPILOT_MODEL` (default `claude-sonnet-5-5`), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `VAPID_*`, `COPILOT_AUTOFREEZE_AT`, `APP_URL`, `CORS_ORIGIN`, `INDEXER_DB`, `PORT`.
@@ -219,13 +225,13 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 ## Testnet contracts
 
-All six contracts were deployed from the release files of [v0.1.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0). The on-chain Wasm hash equals that release's `SHA256SUMS`.
+Every contract was deployed from attested release files: the scam radar from [v0.2.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.2.0) (anonymous reports), the other five from [v0.1.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0). Each on-chain Wasm hash equals its release's `SHA256SUMS`; /proof checks this.
 
 | Contract | ID |
 |---|---|
 | `lifeboat-factory` | [`CD5YHQOEZHUYJJLAZAFAKDKNRUMW3POJEKBTGTLDKLMMH2COH4I2KD7Q`](https://stellar.expert/explorer/testnet/contract/CD5YHQOEZHUYJJLAZAFAKDKNRUMW3POJEKBTGTLDKLMMH2COH4I2KD7Q) |
 | `price-guard` (Reflector + RedStone median) | [`CCG6EUIQB6C5V3RSHNPVQRT4OMWT27WGKW7N2ZP7ZNZ2OUIEPDHDIDC5`](https://stellar.expert/explorer/testnet/contract/CCG6EUIQB6C5V3RSHNPVQRT4OMWT27WGKW7N2ZP7ZNZ2OUIEPDHDIDC5) |
-| `scam-radar` (advisory) | [`CBHFW7CVPFY3OJUZG2CJTMH5SHTW3O7US4G54J5JEZKHCLSMNGDG2J4S`](https://stellar.expert/explorer/testnet/contract/CBHFW7CVPFY3OJUZG2CJTMH5SHTW3O7US4G54J5JEZKHCLSMNGDG2J4S) |
+| `scam-radar` (advisory; named and anonymous reports) | [`CDOO3LIRAMGMOPUSGUMEIWSVA5DQECNJYQ2UGAR52HUG5PIACKENTOX5`](https://stellar.expert/explorer/testnet/contract/CDOO3LIRAMGMOPUSGUMEIWSVA5DQECNJYQ2UGAR52HUG5PIACKENTOX5) |
 | `lifeboat-vault` (demo) | [`CB2VFJLTXFNUAP7ORGIQQXXJD5KZKJUNZUOQ437XYD4BF2R2U54LAKQM`](https://stellar.expert/explorer/testnet/contract/CB2VFJLTXFNUAP7ORGIQQXXJD5KZKJUNZUOQ437XYD4BF2R2U54LAKQM) |
 | `lifeboat-account` (from the deploy script) | [`CBUOWJQWGKAS53X6U277PXKZURDYYK6T7ILRAUP7OLPQRJYX2VGCAW2Q`](https://stellar.expert/explorer/testnet/contract/CBUOWJQWGKAS53X6U277PXKZURDYYK6T7ILRAUP7OLPQRJYX2VGCAW2Q) |
 | decoy account (same Wasm, decoy config) | [`CB4ACTY5ZCOEQUMNE6JWJYRJCJMTZVAVOI2C3OGERO36TEUWMNGHMYUX`](https://stellar.expert/explorer/testnet/contract/CB4ACTY5ZCOEQUMNE6JWJYRJCJMTZVAVOI2C3OGERO36TEUWMNGHMYUX) |
@@ -285,7 +291,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **43 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **47 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
@@ -300,6 +306,7 @@ The full table has **43 attacks**, each with the test that proves the defence: [
 | Pressured early approval | blocked for 24h after any freeze or unfreeze; 2 guardians above $1,000; pressure warning | `EarlyApprovalBlocked` scene, `test.rs` |
 | Factory backdoor or front-running | the factory keeps no authority; config-bound salt plus the owner's signature | `lifeboat-factory` tests |
 | Archived state forgets a freeze | entries are restored intact, never recreated | `archived_state_is_restored_intact_never_reset` |
+| Anonymous scam report unmasked, spammed or replayed | zero-knowledge membership proof with a fixed weight; join needs an established Lifeboat; one nullifier per member per address; proofs bound to the target | `a_proof_is_bound_to_its_target_root_and_signals`, `zk:live` |
 | Deployed code ≠ published source | the build runs twice and must match byte for byte; attested; on-chain hash = `SHA256SUMS` | `release-contracts.yml`, `gh attestation verify` |
 
 ## Tests and costs
@@ -310,10 +317,11 @@ The full table has **43 attacks**, each with the test that proves the defence: [
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
-| TypeScript (`bun test`) | **86 passed** in 11 files |
+| TypeScript (`bun test`) | **89 passed** in 11 files |
 | Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 22/22 (live) · air-gap, deposit, CCTP and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
+| Anonymous scam report: Groth16 verification of a Semaphore proof (4 public inputs, BN254 pairing), measured on testnet | **32,681,227** CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e)). In Rust tests the whole `report_anon` is 30.8M and `join` (Poseidon tree insert + ML-DSA) is 6.2M |
 
 **Copilot eval:** 13 hand-written synthetic cases: robbery, phone theft, rent, a salary split, a normal large payment, and others.
 - The rules engine gets 100% precision and 100% recall on "should the guardian veto?".
@@ -350,6 +358,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Queued transfers are visible on-chain.
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
+- **Anonymous scam reports use BN254, which is not post-quantum.** They only protect an advisory signal: nothing that moves money or changes rules ever relies on them. Joining the group is public (only the reports are anonymous); eligibility (7 days, $50) is checked when joining, not at each report; the relayer that submits a report sees the reporter's IP address; and each member may report many addresses, but each address only once and at a quarter of a full report's weight.
 
 ## Stellar standards we follow
 
@@ -374,6 +383,7 @@ We use official packages where one exists. Our own SEP-45 client exists because,
 - **OpenZeppelin stellar-contracts** (MIT): WebAuthn verifier and wire format, pinned at commit `a3725b8`.
 - **Starseal, Perch, nido:** the ML-DSA key and signature format we align with.
 - **Reflector** and **RedStone:** testnet price feeds.
+- **Semaphore** (Privacy & Scaling Explorations, MIT): `@semaphore-protocol/identity`, `group` and `proof` 4.14.5, the official v4 trusted-setup verification keys (embedded in `contracts/scam-radar/src/semaphore_vk.rs` with their source URL and SHA-256), and `snarkjs`. **`soroban-poseidon`** 30.0.0 (SDF): circomlib-compatible Poseidon for the on-chain tree. **[edenbd1/semaphore-stellar](https://github.com/edenbd1/semaphore-stellar)** (MIT): its notes on Soroban's BN254 point encoding and its rejection of non-canonical public inputs guided our verifier; our group, eligibility and report logic are our own.
 - **SDF test anchor** (`testanchor.stellar.org`): SEP-45 / SEP-24. **Circle CCTP v2:** cross-chain USDC.
 - **Contracts and tooling:** `soroban-sdk` 30, `stellar-cli` 30, `fips204`, `p256`, `ed25519-dalek`, `proptest`, `cargo-fuzz`, Kani, `stellar-registry-cli`.
 - **TypeScript:** `@stellar/stellar-sdk`, `@noble/post-quantum`, `@noble/curves`, `@noble/hashes`, `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`, `web-push`, `viem`.

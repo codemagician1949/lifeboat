@@ -14,11 +14,20 @@ const deployments = JSON.parse(readFileSync(`${root}deployments/testnet.json`, "
 const demo = JSON.parse(readFileSync(`${root}deployments/testnet-demo.json`, "utf8"));
 const cctpFile = `${root}deployments/testnet-cctp.json`;
 const cctp = existsSync(cctpFile) ? JSON.parse(readFileSync(cctpFile, "utf8")) : undefined;
+const zkFile = `${root}deployments/testnet-zk.json`;
+const zk = existsSync(zkFile) ? JSON.parse(readFileSync(zkFile, "utf8")) : undefined;
 const apiUrl = process.env.API_URL ?? "https://api-production-49a0475c.up.railway.app";
+
+// GitHub allows 60 unauthenticated API calls an hour per IP; GITHUB_TOKEN (optional) lifts that.
+const gh = process.env.GITHUB_TOKEN;
+const authedFetch: typeof fetch = ((url: string | URL | Request, init?: RequestInit) =>
+  gh && String(url).startsWith("https://api.github.com/")
+    ? fetch(url, { ...init, headers: { ...(init?.headers ?? {}), authorization: `Bearer ${gh}` } })
+    : fetch(url, init)) as typeof fetch;
 
 console.log(`Lifeboat proof: checking claims against testnet + GitHub (demo run ${demo.ranAt})\n`);
 const mark = { pass: "✔", fail: "✘", skip: "–" } as const;
-const checks = await runProof({ deployments, demo, apiUrl, cctp }, (c: ProofCheck) => {
+const checks = await runProof({ deployments, demo, apiUrl, cctp, zk, fetch: authedFetch }, (c: ProofCheck) => {
   console.log(`  ${mark[c.status]} [${c.group}] ${c.claim}\n      ${c.evidence}${c.link ? `\n      ${c.link}` : ""}`);
 });
 const failed = checks.filter((c) => c.status === "fail").length;

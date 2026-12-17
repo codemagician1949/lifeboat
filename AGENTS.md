@@ -18,8 +18,8 @@ Offline:
 |---|---|---|
 | `SKIP_TESTNET=1 bun run verify` | `PASS: all 6 steps` (fmt, clippy, cargo test, bun test, tsc, web build) | ~2 min |
 | `cargo test --workspace` | `test result: ok.` for each crate; 137 tests in total | ~1 min |
-| `bun test` | `86 pass` / `0 fail` (11 files) | ~3 s |
-| `bun run proof` | 21 lines starting `✔`, then `PASS: 21/21 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys) | ~20 s |
+| `bun test` | `89 pass` / `0 fail` (11 files) | ~3 s |
+| `bun run proof` | 22 lines starting `✔`, then `PASS: 22/22 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often) | ~20 s |
 | `cargo kani -p policy-proofs` plus one `--harness` flag per name in `.github/workflows/ci.yml` | `Complete - 8 successfully verified harnesses, 0 failures` | ~5 min. `rolling_cap_is_never_exceeded` has not finished in our runs |
 
 Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
@@ -33,6 +33,8 @@ Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 | `bun run airgap:e2e` | `PASS: 5 checks` (the guardian response is carried by 10 QR codes) | ~1 min |
 | `bun run recovery:e2e` | `PASS: 6 checks` | ~1 min |
 | `bun run anchor:e2e` | `6/6 passed  PASS`. It may also log the test anchor's own "Empty collection" status for a withdrawal paid inside a contract call; that's the anchor's bookkeeping, see README | ~2 min |
+| `bun run zk:live` | 4 `✔` lines (a real Semaphore proof verified by the testnet radar with its CPU cost and tx; refused for another address; a depth-1 proof verifies; group size), then `PASS: 4/4`. Sends one transaction with the deployer key from `~/.lifeboat`; without that key, `bun run proof` re-checks the same proof read-only | ~15 s |
+| `bun run zk:browser` (needs `bun run web` running, and Google Chrome) | `✔ Chrome built the proof in … ms`, the radar verifies it, refuses it for another address, `PASS` | ~20 s |
 | `bun run cctp:e2e` | With the funded key: approve, `depositForBurnWithHook`, `Circle attested: 1 USDC, fee 0.0001`, `mint_and_forward`, `Lifeboat USDC +0.9999`, `Horizon: forwarder → Lifeboat 0.9999000 USDC`, `PASS`. Without a funded key (a fresh clone): `SKIPPED` (exit code 2) | ~1 min |
 
 Against the live backend (`API=https://api-production-49a0475c.up.railway.app`):
