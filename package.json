@@ -32,7 +32,8 @@
     "proof": "bun run scripts/proof.ts",
     "zk:fixture": "node scripts/zk-fixture.ts",
     "zk:live": "bun run scripts/zk-live.ts",
-    "zk:browser": "bun run scripts/zk-browser.ts"
+    "zk:browser": "bun run scripts/zk-browser.ts",
+    "zk:report": "node --experimental-transform-types --no-warnings scripts/zk-report-live.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.5",
