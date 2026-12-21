@@ -2,6 +2,8 @@
 
 **Crypto has no undo button. Lifeboat adds one.**
 
+**Forced. Decoy. Frozen. Vetoed. Rescued.**
+
 **The one loop it is built around:** a robber forces Mum to open her wallet. Her duress PIN opens a real decoy that really pays, while the real wallet freezes in silence. Her son in London, her guardian, gets an alert with a plain-language explanation, vetoes the pending transfer and rescues her money. The rescue can go **only to her own vault**, never anywhere a guardian chooses.
 
 Everything else (limits, waiting periods, contacts, cash-out, recovery) exists to make that loop safe:
@@ -32,6 +34,15 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 >   - [rescue to the vault](https://stellar.expert/explorer/testnet/tx/bfeae2013c0d584baf198d7cd4ee0b8ef8e4f139e14cd89346651c0ad9bd3fb9)
 >   - [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/896aed345efaf528795b3aafc309ff0987c90823fe348cc96227f1e8c534eb96)
 > - **Factory:** [`CD5YHQOE…KD7Q`](https://stellar.expert/explorer/testnet/contract/CD5YHQOEZHUYJJLAZAFAKDKNRUMW3POJEKBTGTLDKLMMH2COH4I2KD7Q). It was deployed from the attested [v0.1.0 release](https://github.com/codemagician1949/lifeboat/releases/tag/v0.1.0); the full table is below.
+
+### Judges' guide
+
+| Criterion | Where to check it (no install unless noted) |
+|---|---|
+| **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 23 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 26/26 against the live site |
+| **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/57d2825f4022018ad2273a047c47e56a7b48db9e9603b4defecd3d9e7fbe4340), [silent freeze](https://stellar.expert/explorer/testnet/tx/6285898acbbd3940f9e11c1902e85156e30b78df09cdca0a714d7d04751f1dd9), [rescue to vault](https://stellar.expert/explorer/testnet/tx/bfeae2013c0d584baf198d7cd4ee0b8ef8e4f139e14cd89346651c0ad9bd3fb9) |
+| **Market fit (25)** | [Who pays, and why](#who-pays-and-why): cited remittance figures, measured cost to serve, the first buyer. Honest traction: [/stats](https://lifeboat-theta.vercel.app/stats) splits outside users from ours |
+| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 48 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 97 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
 
 ---
 
@@ -192,7 +203,7 @@ Status labels:
 | Exchange deposits to a muxed `W…` address | Live: `deposit:e2e` |
 | Move an existing Stellar wallet in (Freighter, or a secret key / SEP-5 phrase signed in the page) | Live: `migrate:e2e` ([sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf)), `web:e2e` (key path). The Freighter path is built on `@stellar/freighter-api` but not yet clicked through with the real extension |
 | Shared scam radar (advisory, weighted, appeals) | Live: `services:e2e`; Rust tests |
-| **Anonymous scam reports**: Semaphore v4 zero-knowledge proofs (Groth16 on BN254), group kept on-chain | **Proof verification live on testnet**: `zk:live` ([a real proof checked on-chain](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e), 32,681,227 CPU instructions), `zk:browser` (proof made in Chrome in ~4 s, accepted by the testnet radar), and /proof re-checks it. 11 Rust tests with real proofs. **Not yet run live end to end:** `join` needs a Lifeboat at least 7 days old, and our testnet accounts reach that from Dec 21 |
+| **Anonymous scam reports**: Semaphore v4 zero-knowledge proofs (Groth16 on BN254), group kept on-chain | **Proof verification live on testnet**: `zk:live` ([a real proof checked on-chain](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e), 32,681,227 CPU instructions), `zk:browser` (proof made in Chrome in ~4 s, accepted by the testnet radar), and /proof re-checks it. 11 Rust tests with real proofs. **Not yet run live end to end:** `join` needs a Lifeboat at least 7 days old, and the demo Lifeboat (deployed Dec 16, 11:59 UTC) reaches that on Dec 23, 11:59 UTC |
 | MCP server for agents (read tools; writes only queue or propose) | Live: `mcp:e2e` 8/8 |
 | Air-gapped guardian signing over multi-part QR (CLI) | Live: `airgap:e2e` |
 | Keeper: TTL extension, opt-in auto-execute | Live: `services:e2e` |
