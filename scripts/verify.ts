@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const steps: [string, string[], string?][] = [
   ["cargo fmt --check", ["cargo", "fmt", "--all", "--check"]],
+  // The factory tests import the compiled account contract, so build it first (as CI does).
+  ["build lifeboat-account wasm", ["stellar", "contract", "build", "--package", "lifeboat-account"]],
   ["cargo clippy -D warnings", ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]],
   ["cargo test (contracts, property tests)", ["cargo", "test", "--workspace"]],
   ["bun test (SDK vectors, Copilot eval)", ["bun", "test"]],

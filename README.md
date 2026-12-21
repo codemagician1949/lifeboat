@@ -220,6 +220,7 @@ Status labels:
 You need [Bun](https://bun.sh) ≥ 1.4. The contracts also need Rust 1.91+ (target `wasm32v1-none`) and `stellar-cli` 30.
 
 ```bash
+git clone --depth 1 https://github.com/codemagician1949/lifeboat.git && cd lifeboat   # --depth 1: skips old screenshot versions (~85 MB instead of ~450 MB)
 bun install
 bun run demo          # API + web app on http://localhost:5173, using the deployed testnet contracts
 bun run verify        # every test, then replays the testnet flows; ends with PASS/FAIL

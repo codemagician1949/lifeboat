@@ -97,8 +97,20 @@ export class Chain {
       await this.server.getAccount(publicKey);
       return;
     } catch {
-      const r = await fetch(`${TESTNET.friendbot}?addr=${publicKey}`);
-      if (!r.ok) throw new Error(`friendbot failed: ${r.status}`);
+      // Friendbot sometimes drops the connection or rate-limits: retry a few times.
+      let last = "";
+      for (let i = 0; i < 4; i++) {
+        if (i) await new Promise((res) => setTimeout(res, 1500 * i));
+        try {
+          const r = await fetch(`${TESTNET.friendbot}?addr=${publicKey}`);
+          if (r.ok) return;
+          last = `HTTP ${r.status}`;
+        } catch (e) {
+          last = String((e as Error).message ?? e);
+        }
+        if (await this.server.getAccount(publicKey).then(() => true, () => false)) return;
+      }
+      throw new Error(`friendbot failed after 4 tries: ${last}`);
     }
   }
 

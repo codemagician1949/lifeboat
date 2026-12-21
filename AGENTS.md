@@ -16,7 +16,7 @@ Offline:
 
 | Command | Expected last lines | Time |
 |---|---|---|
-| `SKIP_TESTNET=1 bun run verify` | `PASS: all 6 steps` (fmt, clippy, cargo test, bun test, tsc, web build) | ~2 min |
+| `SKIP_TESTNET=1 bun run verify` | `PASS: all 7 steps` (fmt, build the account Wasm, clippy, cargo test, bun test, tsc, web build) | ~2 min |
 | `cargo test --workspace` | `test result: ok.` for each crate; 137 tests in total | ~1 min |
 | `bun test` | `97 pass` / `0 fail` (13 files) | ~3 s |
 | `bun run proof` | 22 lines starting `✔`, then `PASS: 22/22 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often) | ~20 s |
@@ -26,7 +26,7 @@ Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 
 | Command | Expected last lines | Time |
 |---|---|---|
-| `bun run verify` | `PASS: all 14 steps`: including `proof` and CCTP (on a fresh clone without the funded EVM key, CCTP reports SKIPPED and the summary reads `PASS: all 13 steps (1 skipped)`) | ~8 min |
+| `bun run verify` | `PASS: all 15 steps`: including `proof` and CCTP (on a fresh clone without the funded EVM key, CCTP reports SKIPPED and the summary reads `PASS: all 14 steps (1 skipped)`). A fresh clone makes its own throwaway testnet keys in `.lifeboat/`; the demo replay and the anchor test then deploy their own vault, decoy and Lifeboat instead of using the shared demo ones (checked from a clean clone on Dec 21) | ~8 min |
 | `bun run demo:e2e` | `PASS: 22 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
 | `bun run deposit:e2e` | 3 `✔` lines (balance +25 XLM, recipient is the C-address, `to_muxed_id`), then `PASS` | ~30 s |
 | `bun run migrate:e2e` | A plan line (moves 9998 XLM, 2 XLM stays), 2 `✔` lines (Lifeboat +9998 XLM, old wallet keeps its reserve), then `PASS` | ~30 s |

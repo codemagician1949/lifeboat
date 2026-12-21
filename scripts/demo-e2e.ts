@@ -86,13 +86,56 @@ export async function demo(chain = new Chain()) {
   const xlmFor = (usd: bigint) => (usd * 10_000_000n * 10_000_000n) / price / 10_000_000n; // stroops of XLM worth `usd` (7dp)
   console.log(`  XLM/USD from the price guard (Reflector + RedStone median): $${(Number(price) / 1e7).toFixed(4)}\n`);
 
+  // The shared demo vault and decoy belong to the keys that deployed them. A
+  // fresh clone makes its own keys (scripts/lib/keys.ts), so it deploys its own
+  // vault and decoy from the same attested Wasm instead of failing auth.
+  let vaultId: string = d.vault;
+  let decoyId: string = d.decoy;
+  const shared = ((await chain.read(sponsor.publicKey(), d.account, "config")) as { guardians: Uint8Array[] }).guardians.some((g) =>
+    Buffer.from(g).equals(Buffer.from(g1.keyHash)),
+  );
+  if (!shared) {
+    console.log("  Fresh local keys: deploying your own vault and decoy (same Wasm as the shared ones)");
+    const v = await chain.deploy(sponsor, fromHex(d.wasm.lifeboat_vault), [
+      sv.vaultConfig({
+        owner: { passkey: passkey.publicKey },
+        recoveryKey: recovery.keyHash,
+        guardians: [g1.keyHash, g2.keyHash],
+        recoveryWithGuardian: false,
+        heir: d.people.heir,
+      }),
+    ]);
+    vaultId = v.id;
+    const decoyGuardian = new GuardianKey(new Uint8Array(createHash("sha256").update(keys.decoyPasskey + ":decoy-guardian").digest()));
+    const decoyCfg: sv.Config = {
+      owners: [{ passkey: decoyPasskey.publicKey }],
+      guardians: [decoyGuardian.keyHash],
+      freezeKey: null,
+      vault: d.people.decoyVault,
+      heir: null,
+      priceGuard: d.priceGuard,
+      limits: { ...DEFAULT_LIMITS, instantCap: 50n * USD, contactCap: 50n * USD },
+    };
+    decoyId = (await chain.read(sponsor.publicKey(), d.factory, "address_for", [sv.config(decoyCfg)])) as string;
+    const exists = await chain.read(sponsor.publicKey(), decoyId, "config").then(
+      () => true,
+      () => false,
+    );
+    if (!exists) {
+      const dd = deployDigest(chain.passphrase, d.factory, decoyCfg);
+      await chain.invoke(sponsor, d.factory, "deploy", [sv.config(decoyCfg), sv.ownerProof({ passkey: decoyPasskey.sign(dd) })]);
+      await chain.invoke(sponsor, XLM, "transfer", [sv.addr(sponsor.publicKey()), sv.addr(decoyId), sv.i128(150n * 10_000_000n)]);
+    }
+    console.log(`  vault ${vaultId}\n  decoy ${decoyId}${exists ? " (yours, from an earlier run)" : ""}\n`);
+  }
+
   // 1. Mum's Lifeboat: deployed by the factory, authorized by her passkey.
   const heir = Keypair.random().publicKey(); // fresh heir => fresh deterministic address
   const cfg: sv.Config = {
     owners: [{ passkey: passkey.publicKey }, { ed25519: device2.publicKey }],
     guardians: [g1.keyHash, g2.keyHash],
     freezeKey: freezeKey.publicKey,
-    vault: d.vault,
+    vault: vaultId,
     heir,
     priceGuard: d.priceGuard,
     limits: DEFAULT_LIMITS,
@@ -103,7 +146,7 @@ export async function demo(chain = new Chain()) {
   check(dep.returnValue === predicted, "deploy", "factory deployed at an unexpected address");
   const acct = new LifeboatClient(chain, predicted, sponsor);
   const onchain = (await acct.config()) as any;
-  check(onchain.vault === d.vault && onchain.guardians.length === 2, "deploy", "on-chain config differs from what Mum signed");
+  check(onchain.vault === vaultId && onchain.guardians.length === 2, "deploy", "on-chain config differs from what Mum signed");
   ok("Onboard: factory deploys Mum's Lifeboat from her passkey-signed config", dep, predicted);
 
   const fundAmt = xlmFor(260n * USD) + 60n * 10_000_000n;
@@ -157,7 +200,7 @@ export async function demo(chain = new Chain()) {
   ok("Urgent rent ($120): guardian releases it early, same recipient and amount", appr);
 
   // 8. One chance: the duress PIN opens the decoy (real money), freeze fires silently.
-  const decoy = new LifeboatClient(chain, d.decoy, sponsor);
+  const decoy = new LifeboatClient(chain, decoyId, sponsor);
   const decoyPay = xlmFor(2n * USD);
   const dp = await decoy.transfer({ index: 0, passkey: decoyPasskey }, XLM, d.people.robber, decoyPay);
   ok("Duress PIN: the decoy wallet really pays the robber a small amount", dp, `${fmt(decoyPay)} XLM`);
@@ -166,17 +209,17 @@ export async function demo(chain = new Chain()) {
   ok("…while the freeze-only key silently freezes the real Lifeboat", fz);
   await refused("Frozen: even a coffee is refused", acct.transfer(owner, XLM, d.people.bob, coffee), "Frozen");
   // keep the decoy's balance believable for the next run
-  await chain.invoke(sponsor, XLM, "transfer", [sv.addr(sponsor.publicKey()), sv.addr(d.decoy), sv.i128(decoyPay)]);
+  await chain.invoke(sponsor, XLM, "transfer", [sv.addr(sponsor.publicKey()), sv.addr(decoyId), sv.i128(decoyPay)]);
 
   // 9. Rescue: everything goes to the committed vault, nowhere else.
   const held = await balance(acct.id);
-  const vBefore = await balance(d.vault);
+  const vBefore = await balance(vaultId);
   const res = await acct.rescue(g1, [XLM]);
-  check((await balance(acct.id)) === 0n && (await balance(d.vault)) - vBefore === held, "rescue", "rescue did not move the full balance to the vault");
+  check((await balance(acct.id)) === 0n && (await balance(vaultId)) - vBefore === held, "rescue", "rescue did not move the full balance to the vault");
   ok("Guardian rescues everything to Mum's vault (the only place it can go)", res, `${fmt(held)} XLM`);
 
   // 10. The vault needs two keys: offline recovery key + Mum's passkey.
-  const vault = new VaultClient(chain, d.vault, sponsor);
+  const vault = new VaultClient(chain, vaultId, sponsor);
   const back = held > 10_000_000n ? held - 10_000_000n : held;
   const w = await vault.withdraw(recovery, passkey, XLM, acct.id, back);
   check((await balance(acct.id)) === back, "vault", "vault withdrawal did not arrive");
@@ -198,8 +241,8 @@ export async function demo(chain = new Chain()) {
     ranAt: new Date().toISOString(),
     seconds: Math.round((Date.now() - started) / 1000),
     account: acct.id,
-    vault: d.vault,
-    decoy: d.decoy,
+    vault: vaultId,
+    decoy: decoyId,
     xlmUsd: (Number(price) / 1e7).toFixed(6),
     scenes,
   };

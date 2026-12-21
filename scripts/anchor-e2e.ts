@@ -32,6 +32,9 @@ import {
   sep24Status,
   type Sep24Tx,
   scval as sv,
+  Ed25519Key,
+  deployDigest,
+  DEFAULT_LIMITS,
 } from "../packages/sdk/src/index.ts";
 import { loadKeys, fromHex } from "./lib/keys.ts";
 import { fillAnchorForm } from "./lib/anchor-form.ts";
@@ -44,11 +47,36 @@ const g1 = new GuardianKey(fromHex(keys.guardians[0]!));
 const owner = { index: 0, passkey };
 const sponsor = Keypair.random();
 await chain.fund(sponsor.publicKey());
-const acct = new LifeboatClient(chain, d.account, sponsor);
+// The shared demo Lifeboat answers only to the keys that deployed it. A fresh
+// clone makes its own keys, so it gets its own Lifeboat from the same factory.
+let account: string = d.account;
+const g2 = new GuardianKey(fromHex(keys.guardians[1]!));
+const shared = ((await chain.read(sponsor.publicKey(), d.account, "config")) as { guardians: Uint8Array[] }).guardians.some((g) =>
+  Buffer.from(g).equals(Buffer.from(g1.keyHash)),
+);
+if (!shared) {
+  const cfg: sv.Config = {
+    owners: [{ passkey: passkey.publicKey }, { ed25519: new Ed25519Key(fromHex(keys.ownerDevice2)).publicKey }],
+    guardians: [g1.keyHash, g2.keyHash],
+    freezeKey: new Ed25519Key(fromHex(keys.freezeKey)).publicKey,
+    vault: d.vault,
+    heir: Keypair.random().publicKey(), // fresh heir => fresh address
+    priceGuard: d.priceGuard,
+    limits: DEFAULT_LIMITS,
+  };
+  const dep = await chain.invoke(sponsor, d.factory, "deploy", [
+    sv.config(cfg),
+    sv.ownerProof({ passkey: passkey.sign(deployDigest(chain.passphrase, d.factory, cfg)) }),
+  ]);
+  account = dep.returnValue as string;
+  await chain.invoke(sponsor, d.assets.XLM, "transfer", [sv.addr(sponsor.publicKey()), sv.addr(account), sv.i128(100n * 10_000_000n)]);
+  console.log(`  Fresh local keys: using your own Lifeboat ${account}`);
+}
+const acct = new LifeboatClient(chain, account, sponsor);
 const XLM = d.assets.XLM as string;
 
 const results: { name: string; ok: boolean; detail: string }[] = [];
-const out: Record<string, unknown> = { anchor: "testanchor.stellar.org", account: d.account, at: new Date().toISOString() };
+const out: Record<string, unknown> = { anchor: "testanchor.stellar.org", account: account, at: new Date().toISOString() };
 const ok = (name: string, detail = "") => {
   results.push({ name, ok: true, detail });
   console.log(`  ✔ ${name}${detail ? `  ${detail}` : ""}`);
@@ -99,18 +127,18 @@ async function fillAndWait(page: Page, a: Awaited<ReturnType<typeof anchorInfo>>
 const muxFor = (t: Sep24Tx) => new MuxedAccount(new Account(t.withdraw_anchor_account!, "0"), t.withdraw_memo!).accountId();
 const stroops = (s: string) => BigInt(Math.round(Number(s) * 1e7));
 
-console.log(`\nLifeboat × SEP-24 anchor (testnet)\n  account ${d.account}\n`);
+console.log(`\nLifeboat × SEP-24 anchor (testnet)\n  account ${account}\n`);
 const a = await anchorInfo("testanchor.stellar.org");
 
 // 1. SEP-45 sign-in
-const jwt = await sep45Token(a, d.account, ownerSigner(d.account, owner), await chain.latestLedger(), chain.passphrase);
+const jwt = await sep45Token(a, account, ownerSigner(account, owner), await chain.latestLedger(), chain.passphrase);
 jwt.split(".").length === 3 ? ok("SEP-45: Lifeboat signs in to the anchor with the owner's passkey") : fail("SEP-45", "no JWT");
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   // 2. Small cash-out, instant
   {
-    const w = await sep24Start(a, jwt, "withdraw", "native", d.account, "5");
+    const w = await sep24Start(a, jwt, "withdraw", "native", account, "5");
     const page = await browser.newPage();
     const t = await fillAndWait(page, a, jwt, w.url, w.id, "5", ["pending_user_transfer_start"]);
     if (t.status !== "pending_user_transfer_start") throw new Error(`small cash-out: anchor stuck at ${t.status}`);
@@ -125,14 +153,14 @@ try {
 
   // 3. Big cash-out, queued, memo id kept, released by the guardian
   {
-    const w = await sep24Start(a, jwt, "withdraw", "native", d.account, "10");
+    const w = await sep24Start(a, jwt, "withdraw", "native", account, "10");
     const page = await browser.newPage();
     const t = await fillAndWait(page, a, jwt, w.url, w.id, "10", ["pending_user_transfer_start"]);
     if (t.status !== "pending_user_transfer_start") throw new Error(`big cash-out: anchor stuck at ${t.status}`);
     const mux = muxFor(t);
     const q = await acct.queue(owner, XLM, mux, stroops(t.amount_in!));
     const id = BigInt(q.returnValue as bigint);
-    const stored = (await chain.read(sponsor.publicKey(), d.account, "muxed_to", [sv.u64(id)])) as string | undefined;
+    const stored = (await chain.read(sponsor.publicKey(), account, "muxed_to", [sv.u64(id)])) as string | undefined;
     stored === mux
       ? ok("Big cash-out queues; the contract keeps the anchor's memo id through the wait", q.hash)
       : fail("Big cash-out queue", `stored ${stored} != ${mux}`);
@@ -167,12 +195,12 @@ try {
 
   // 4. Top-up (deposit) to the contract account
   {
-    const before = BigInt((await chain.read(sponsor.publicKey(), XLM, "balance", [sv.addr(d.account)])) as bigint);
-    const dep = await sep24Start(a, jwt, "deposit", "native", d.account, "5");
+    const before = BigInt((await chain.read(sponsor.publicKey(), XLM, "balance", [sv.addr(account)])) as bigint);
+    const dep = await sep24Start(a, jwt, "deposit", "native", account, "5");
     const page = await browser.newPage();
     await fill(page, dep.url, "5");
     const t = await waitFor(a, jwt, dep.id, ["completed"], 45);
-    const after = BigInt((await chain.read(sponsor.publicKey(), XLM, "balance", [sv.addr(d.account)])) as bigint);
+    const after = BigInt((await chain.read(sponsor.publicKey(), XLM, "balance", [sv.addr(account)])) as bigint);
     out.topUp = { id: dep.id, status: t.status, received: (after - before).toString(), tx: t.stellar_transaction_id };
     t.status === "completed" && after > before
       ? ok("Top-up: the anchor deposits to the Lifeboat's C-address", t.stellar_transaction_id ?? "")

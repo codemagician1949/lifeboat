@@ -13,7 +13,9 @@
  *
  * Needs: the API running (bun run api) and the web app served
  * (WEB_URL, default http://localhost:4173 via `vite preview`).
- * Screenshots go to docs/screenshots/.
+ * Screenshots go to .lifeboat/screenshots/ (gitignored), so test runs don't
+ * add 40 MB of images to git each time. UPDATE_SCREENSHOTS=1 writes them to
+ * docs/screenshots/ instead, to refresh the committed ones on purpose.
  */
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -22,7 +24,9 @@ import { fillAnchorForm } from "./lib/anchor-form.ts";
 
 const WEB = process.env.WEB_URL ?? "http://localhost:4173";
 const API = process.env.API_URL ?? "http://localhost:8787";
-const SHOTS = fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
+const SHOTS = fileURLToPath(
+  new URL(process.env.UPDATE_SCREENSHOTS ? "../docs/screenshots/" : "../.lifeboat/screenshots/", import.meta.url),
+);
 mkdirSync(SHOTS, { recursive: true });
 
 let n = 0;
@@ -36,7 +40,7 @@ async function navTo(p: Page, label: string) {
       return;
     } catch (e) {
       if (i >= 3) {
-        await p.screenshot({ path: "docs/screenshots/_failure.png" }).catch(() => {});
+        await p.screenshot({ path: `${SHOTS}_failure.png` }).catch(() => {});
         throw e;
       }
       await p.keyboard.press("Escape").catch(() => {});
@@ -58,7 +62,7 @@ const whoBefore = await who();
 const page = await ctx.newPage();
 process.on("unhandledRejection", async (e) => {
   console.error(e);
-  await page.screenshot({ path: "docs/screenshots/_failure.png" }).catch(() => {});
+  await page.screenshot({ path: `${SHOTS}_failure.png` }).catch(() => {});
   process.exit(1);
 });
 page.on("pageerror", (e) => console.error("  page error:", e.message));
@@ -240,8 +244,8 @@ await page.getByRole("button", { name: /^Cash out$/ }).last().click();
 const pop = await popupP;
 await fillAnchorForm(pop, "2");
 await page.getByText("Paid to the anchor").waitFor({ timeout: 180_000 }).catch(async (e) => {
-  await page.screenshot({ path: "docs/screenshots/_failure.png" }).catch(() => {});
-  await pop.screenshot({ path: "docs/screenshots/_failure-popup.png" }).catch(() => {});
+  await page.screenshot({ path: `${SHOTS}_failure.png` }).catch(() => {});
+  await pop.screenshot({ path: `${SHOTS}_failure-popup.png` }).catch(() => {});
   console.error("  page says:", (await page.locator("[role=dialog], [data-vaul-drawer]").last().innerText().catch(() => "")).slice(0, 400));
   throw e;
 });
@@ -479,4 +483,4 @@ ok(`/proof: ${proofPass} claims checked from the browser against testnet + GitHu
 }
 
 await browser.close();
-console.log(`\nPASS: ${n} browser checks. Screenshots in docs/screenshots/`);
+console.log(`\nPASS: ${n} browser checks. Screenshots in ${SHOTS}`);
