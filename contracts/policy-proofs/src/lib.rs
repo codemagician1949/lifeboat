@@ -5,7 +5,7 @@
 //! about the shipped code, not a copy. Kani also checks every arithmetic
 //! operation for overflow, every index for bounds, and that nothing panics.
 //!
-//! Run: `cargo kani -p policy-proofs` (all harnesses), see docs/STATUS.md.
+//! Run: `cargo kani -p policy-proofs -j 4` (all 33 harnesses, ~10 min), see docs/STATUS.md.
 #![no_std]
 
 #[path = "../../lifeboat-common/src/policy.rs"]
@@ -48,47 +48,94 @@ mod proofs {
         }
     }
 
-    /// A ring seen from time `now`: each bucket is stamped with an hour
-    /// within 128 hours either side of `now` (so every live, recently stale
-    /// and future-stamped case occurs, including the 24h boundary) and holds
-    /// 0..=255. `now` itself is any u64. These bounds keep the exact-sum
-    /// assertion tractable for the SAT solver (a fully symbolic ring with
-    /// u64 hours ran for hours without an answer); the logic under test
-    /// (which bucket is live, stale-slot reuse, the window boundary, refusal
-    /// leaving state untouched) doesn't depend on value width. Full-width
-    /// i128 values, saturation and corrupt (negative) buckets are covered by
-    /// `window_total_is_never_negative` and `negative_spend_or_cap_is_refused`.
-    fn any_ring_near(now: u64) -> Ring {
+    /// A *well-formed* ring seen from time `now`: bucket `i` holds an hour
+    /// that is `i` modulo 24, at most 3 days before or 2 days after the
+    /// current day (live, recently stale and future-stamped buckets all
+    /// occur, including the 24h boundary), and 0..=255 USD.
+    ///
+    /// Well-formed is the only kind of ring the contract can hold: it starts
+    /// from `Ring::new()` (all empty) and only `try_spend` changes it, which
+    /// writes bucket `now_hour % 24` with hour `now_hour`. Each rolling-cap
+    /// harness below asserts that frame property too, so the invariant is
+    /// re-established by the same proof. (A ring that breaks the invariant,
+    /// e.g. hour `h` stored in bucket `(h + 1) % 24`, can lose a live bucket
+    /// when its slot is recycled; Kani finds that counterexample at once.)
+    fn wf_ring_near(now: u64) -> Ring {
         let now_hour = now / HOUR;
+        let base = now_hour - now_hour % BUCKETS as u64;
         let mut r = Ring::new();
         let mut i = 0;
         while i < BUCKETS {
-            let d: i8 = kani::any();
-            r.hour[i] = now_hour.wrapping_sub(d as i64 as u64);
+            let k: i8 = kani::any();
+            kani::assume((-3..=2).contains(&k));
+            r.hour[i] = base
+                .wrapping_add(i as u64)
+                .wrapping_add((k as i64 * BUCKETS as i64) as u64);
             r.usd[i] = kani::any::<u8>() as i128;
             i += 1;
         }
         r
     }
 
-    /// Rolling cap: a successful spend never leaves the 24h window above the
-    /// cap and adds exactly the amount; a refused spend changes nothing.
-    /// For every `now`, every ring above, amount 0..=255 and cap 0..=65_535
-    /// (no overflow, no panic).
-    #[kani::proof]
-    #[kani::unwind(26)]
-    fn rolling_cap_is_never_exceeded() {
-        let now: u64 = kani::any();
-        let mut r = any_ring_near(now);
+    /// Rolling cap at time `now`, for every well-formed ring, amount
+    /// 0..=255 and cap 0..=65_535: a successful spend never leaves the 24h
+    /// window above the cap, adds exactly the amount, and changes only
+    /// bucket `now_hour % 24` (stamped `now_hour`, so the ring stays well
+    /// formed); a refused spend changes nothing. No overflow, no panic.
+    fn rolling_cap_at(now: u64) {
+        let mut r = wf_ring_near(now);
         let before = r;
         let usd = kani::any::<u8>() as i128;
         let cap = kani::any::<u16>() as i128;
         if r.try_spend(now, usd, cap) {
             assert!(r.total(now) <= cap);
             assert!(r.total(now) == before.total(now) + usd);
+            let now_hour = now / HOUR;
+            let s = (now_hour % BUCKETS as u64) as usize;
+            assert!(r.hour[s] == now_hour);
+            let mut i = 0;
+            while i < BUCKETS {
+                if i != s {
+                    assert!(r.hour[i] == before.hour[i] && r.usd[i] == before.usd[i]);
+                }
+                i += 1;
+            }
         } else {
             assert!(same(&r, &before));
         }
+    }
+
+    /// One harness per position of the current hour in the ring (`now` is
+    /// fixed per harness; the ring, amount and cap are symbolic). The policy
+    /// depends on `now` only through `now_hour % 24` and each bucket's hour
+    /// *relative to* `now_hour`, so these 24 cover every slot; a fully
+    /// symbolic `now` puts two 64-bit dividers in front of the solver and
+    /// didn't finish. `rolling_cap_first_day` covers hours near 0, where
+    /// `now_hour - 24` would wrap.
+    macro_rules! rolling_cap_slots {
+        ($($name:ident = $slot:expr;)*) => {$(
+            #[kani::proof]
+            #[kani::unwind(26)]
+            fn $name() {
+                rolling_cap_at((1_000_000 * BUCKETS as u64 + $slot) * HOUR + 1_799);
+            }
+        )*};
+    }
+    rolling_cap_slots! {
+        rolling_cap_slot_00 = 0; rolling_cap_slot_01 = 1; rolling_cap_slot_02 = 2;
+        rolling_cap_slot_03 = 3; rolling_cap_slot_04 = 4; rolling_cap_slot_05 = 5;
+        rolling_cap_slot_06 = 6; rolling_cap_slot_07 = 7; rolling_cap_slot_08 = 8;
+        rolling_cap_slot_09 = 9; rolling_cap_slot_10 = 10; rolling_cap_slot_11 = 11;
+        rolling_cap_slot_12 = 12; rolling_cap_slot_13 = 13; rolling_cap_slot_14 = 14;
+        rolling_cap_slot_15 = 15; rolling_cap_slot_16 = 16; rolling_cap_slot_17 = 17;
+        rolling_cap_slot_18 = 18; rolling_cap_slot_19 = 19; rolling_cap_slot_20 = 20;
+        rolling_cap_slot_21 = 21; rolling_cap_slot_22 = 22; rolling_cap_slot_23 = 23;
+    }
+
+    #[kani::proof]
+    #[kani::unwind(26)]
+    fn rolling_cap_first_day() {
+        rolling_cap_at(17 * HOUR + 59);
     }
 
     /// Negative amounts and caps are always refused and change nothing,

@@ -23,7 +23,7 @@ const steps: [string, string[], string?][] = [
   ["tsc --noEmit (SDK, CLI, services, scripts)", ["bun", "x", "tsc", "-p", "tsconfig.json", "--noEmit"]],
   ["web: tsc + vite build", ["bun", "run", "build"], "apps/web"],
 ];
-if (process.env.KANI) steps.push(["Kani proofs (rolling cap, tiers, delays, overflow)", ["cargo", "kani", "-p", "policy-proofs"]]);
+if (process.env.KANI) steps.push(["Kani proofs (rolling cap, tiers, delays, overflow)", ["cargo", "kani", "-p", "policy-proofs", "-j", "4"]]);
 if (!process.env.SKIP_TESTNET) {
   steps.push(["testnet demo replay (22 scenes)", ["bun", "run", "scripts/demo-e2e.ts"]]);
   steps.push(["proof: claims checked against testnet + GitHub only", ["bun", "run", "scripts/proof.ts"]]);

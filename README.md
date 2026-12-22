@@ -213,7 +213,7 @@ Status labels:
 | Deposit USDC from another chain (Circle CCTP V2) | **Live from Ethereum Sepolia**: `cctp:e2e` PASS and /proof. [Burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint into the Lifeboat](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95): 1 USDC sent, 0.9999 arrived after Circle's fee. The Base Sepolia route uses the same code but hasn't been run live |
 | Live USD→NGN display rate | Live: `web:e2e`; display only |
 | Public stats page | Live: [/stats](https://lifeboat-theta.vercel.app/stats) (testnet numbers) |
-| Kani proofs of the policy math | 8 of 9 verified (in CI); the rolling-cap harness hasn't finished |
+| Kani proofs of the policy math | All 33 harnesses verified, in CI, including the rolling cap (one harness per hour slot) |
 
 ## How to run
 
@@ -246,7 +246,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
 | `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **26/26** against the live Vercel + Railway deployment (Dec 17; includes Move in, "kept nothing", the browser lock and the /stats split) |
-| `cargo kani -p policy-proofs` | formal proofs of the policy math | 8 of 9 verified; rolling cap not finished |
+| `cargo kani -p policy-proofs -j 4` | formal proofs of the policy math | **33/33** harnesses verified (~10 min on 5 threads) |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
 | `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
 | `bun run zk:fixture` | regenerates the embedded Semaphore verification keys and the Rust test proofs (runs under Node; snarkjs hangs under Bun) | writes 2 files |
@@ -360,7 +360,7 @@ The full table has **48 attacks**, each with the test that proves the defence: [
 | Rust unit + property tests (account 64, scam-radar 24, price-guard 14, vault 11, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **137 passed** |
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
-| Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 8 of 9 harnesses verified: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. The rolling-cap harness **hasn't finished yet** (the rolling cap is covered by unit tests and a proptest instead). [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
+| Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 33 of 33 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535). Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **97 passed** in 13 files |
 | Testnet e2e | demo 22/22 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 22/22 (live) · air-gap, deposit, CCTP and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,254** CPU instructions (the network limit is 100,000,000) |

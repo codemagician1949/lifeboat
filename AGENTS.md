@@ -20,7 +20,7 @@ Offline:
 | `cargo test --workspace` | `test result: ok.` for each crate; 137 tests in total | ~1 min |
 | `bun test` | `97 pass` / `0 fail` (13 files) | ~3 s |
 | `bun run proof` | 22 lines starting `✔`, then `PASS: 22/22 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often) | ~20 s |
-| `cargo kani -p policy-proofs` plus one `--harness` flag per name in `.github/workflows/ci.yml` | `Complete - 8 successfully verified harnesses, 0 failures` | ~5 min. `rolling_cap_is_never_exceeded` has not finished in our runs |
+| `cargo kani -p policy-proofs -j 4` | `Complete - 33 successfully verified harnesses, 0 failures, 33 total.` | ~10 min with 5 threads; the slowest, `rolling_cap_slot_00`, ~5 min |
 
 Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 
