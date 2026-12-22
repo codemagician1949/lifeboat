@@ -15,7 +15,7 @@ Each row below names the test that proves the defence. Unless a row says otherwi
 - Rust tests live in `contracts/<crate>/src/test.rs` (or `test_props.rs`) and run with `cargo test --workspace`.
 - TS tests live under `packages/*/test` and `services/*/test` and run with `bun test`.
 - Testnet scripts run with `bun run <name>`.
-- Kani proofs are in `contracts/policy-proofs` and run with `cargo kani -p policy-proofs -j 4` (33 harnesses, all verified, ~10 min).
+- Kani proofs are in `contracts/policy-proofs` and run with `cargo kani -p policy-proofs -j 4 --output-format terse` (33 harnesses, all verified, ~10 min).
 
 ## Attacks and defences
 

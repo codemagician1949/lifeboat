@@ -246,7 +246,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
 | `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **26/26** against the live Vercel + Railway deployment (Dec 17; includes Move in, "kept nothing", the browser lock and the /stats split) |
-| `cargo kani -p policy-proofs -j 4` | formal proofs of the policy math | **33/33** harnesses verified (~10 min on 5 threads) |
+| `cargo kani -p policy-proofs -j 4 --output-format terse` | formal proofs of the policy math | **33/33** harnesses verified (~10 min on 5 threads) |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
 | `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
 | `bun run zk:fixture` | regenerates the embedded Semaphore verification keys and the Rust test proofs (runs under Node; snarkjs hangs under Bun) | writes 2 files |

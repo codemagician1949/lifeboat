@@ -5,7 +5,7 @@
 //! about the shipped code, not a copy. Kani also checks every arithmetic
 //! operation for overflow, every index for bounds, and that nothing panics.
 //!
-//! Run: `cargo kani -p policy-proofs -j 4` (all 33 harnesses, ~10 min), see docs/STATUS.md.
+//! Run: `cargo kani -p policy-proofs -j 4 --output-format terse` (all 33 harnesses, ~10 min), see docs/STATUS.md.
 #![no_std]
 
 #[path = "../../lifeboat-common/src/policy.rs"]
