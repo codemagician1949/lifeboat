@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const d = await Bun.file("deployments/testnet.json").json();
-const API = process.env.LIFEBOAT_API ?? "http://localhost:8787";
+const API = process.env.LIFEBOAT_API ?? process.env.API_URL ?? "http://localhost:8787";
 const transport = new StdioClientTransport({ command: "bun", args: ["run", "services/mcp/src/index.ts"], env: { ...process.env, LIFEBOAT_API: API } as Record<string, string> });
 const c = new Client({ name: "lifeboat-mcp-e2e", version: "1.0.0" });
 await c.connect(transport);

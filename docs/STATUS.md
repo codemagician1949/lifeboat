@@ -1,4 +1,4 @@
-# STATUS (2026-12-17)
+# STATUS (2026-12-24)
 
 Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet (E4 needs the user's explicit approval).
 
@@ -19,7 +19,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 | **Naira ramp via SEP-24** (SDF test anchor stands in for a naira anchor) | `anchor:e2e` 6/6: SEP-45 sign-in with the passkey; small cash-out instant; big cash-out queues and keeps the memo id; top-up |
 | **Protected mode for any wallet** | `examples/protected-wallet` (~10-line diff); `example:protected` on testnet |
 | **Air-gapped guardian** | `airgap:e2e`: request (1 QR) → sign offline → 10 QR parts → submit in any order |
-| **Anonymous scam reports** (Semaphore v4, Groth16 on BN254, group on-chain) | Scam radar redeployed from release [v0.2.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.2.0). `zk:live` 4/4: a real proof verified by the testnet radar in 32,681,227 CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e)), refused for another address. `zk:browser`: Chrome makes a proof in ~4 s and the testnet radar accepts it. /proof re-checks it live. 11 Rust tests with real proofs (join eligibility, nullifiers, wrong target, tampered points, non-canonical inputs, on-chain Poseidon root = Semaphore's own tree) |
+| **Anonymous scam reports** (Semaphore v4, Groth16 on BN254, group on-chain) | Scam radar redeployed from release [v0.2.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.2.0). `zk:live` 4/4: a real proof verified by the testnet radar in 32,681,227 CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e)), refused for another address. **End to end live (Dec 24):** `zk:report -- --send` 8/8, guardian [join](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f) then [anonymous report](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) (32,982,855 CPU instructions), count 0 → 1, a repeat by the same member refused (receipt `deployments/testnet-zk-report.json`). `zk:browser`: Chrome makes a proof in ~4 s and the testnet radar accepts it. /proof re-checks it live. 11 Rust tests with real proofs (join eligibility, nullifiers, wrong target, tampered points, non-canonical inputs, on-chain Poseidon root = Semaphore's own tree) |
 | **Backend** (relayer, indexer, alerts, keeper, Copilot, scam radar, push, decoy activity) | `services:e2e` 20/20 against the live Railway API |
 | **MCP server** (read + request-only writes) | `mcp:e2e` 8/8 against the live API; 7 tools |
 | **Copilot** (rules; Claude wording optional) | `bun test` eval: 13 synthetic cases, precision/recall 100% |
@@ -40,7 +40,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 - **A recovered phone** starts owner-only. Settings → "Set up a duress PIN on this phone" makes a new decoy and proposes a new freeze-only key (48h, vetoable); until that change applies, the duress PIN opens the decoy but can't freeze the real wallet, and the app says so. Tested by `web:e2e` ("recovered phone" step) and two Rust tests; the 48h apply itself is covered in Rust, not in real time on testnet.
 - **stellar.expert "verified source":** the release workflow reports each hash to stellar.expert's validation API (answer `{"ok":1}`), but we haven't seen a badge on the testnet contract pages. We don't claim one.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
-- **Anonymous scam reports, end to end:** `join` needs a Lifeboat at least 7 days old with $50, and the demo Lifeboat was deployed on Dec 16, 11:59 UTC (eligible Dec 23, 11:59 UTC; read from the factory's `deployed_at`), so the live `join` → `report_anon` path (and the guardian app's "Join" and "Report anonymously" buttons) hasn't run on testnet yet (`bun run zk:report` is the dry run; add `-- --send` on or after Dec 23, 11:59 UTC): it's covered by Rust tests with real proofs, and proof verification itself is live (above). The Stellar Registry still lists the v0.1.0 radar.
+- **Anonymous scam reports in the app:** the guardian app's "Join" and "Report anonymously" buttons call the same `join` / `report_anon` that ran live from the script (above), but haven't been clicked live on testnet. The Stellar Registry still lists the v0.1.0 radar.
 
 ## Mocked or simulated
 

@@ -1,0 +1,53 @@
+{
+  "radar": "CDOO3LIRAMGMOPUSGUMEIWSVA5DQECNJYQ2UGAR52HUG5PIACKENTOX5",
+  "account": "CBUOWJQWGKAS53X6U277PXKZURDYYK6T7ILRAUP7OLPQRJYX2VGCAW2Q",
+  "target": "GDSBAK5KLQ2HUX5G4X2HSB6NFIUARVA3GQIQKGBAA3JB6J3BFYDZ64TE",
+  "ranAt": "2026-12-24T12:46:46.850Z",
+  "joinTx": "https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f",
+  "reportTx": "https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e",
+  "reportCpuInstructions": 32982855,
+  "note": "The report transaction is submitted by the deployer key, not the guardian. In the app it goes through the relayer, so the submitter names no one.",
+  "checks": [
+    {
+      "check": "the Lifeboat is at least 7 days old",
+      "ok": true,
+      "detail": "born 2026-12-16T11:59:19.000Z; old enough from 2026-12-23T11:59:19.000Z"
+    },
+    {
+      "check": "it holds at least $50",
+      "ok": true,
+      "detail": "$2520.61 (XLM 21543.50, USDC 2.00)"
+    },
+    {
+      "check": "our ML-DSA key is one of its guardians",
+      "ok": true,
+      "detail": "sha256(public key) f7c9d35f542454bf…"
+    },
+    {
+      "check": "the deployed radar accepts our proof (verify_anon, read-only)",
+      "ok": true,
+      "detail": "depth 1, nullifier 12ab9146d4b3…"
+    },
+    {
+      "check": "join (guardian ML-DSA signature, sent)",
+      "ok": true,
+      "detail": "member #0; tx 8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f"
+    },
+    {
+      "check": "report_anon (zero-knowledge proof, sent)",
+      "ok": true,
+      "detail": "weight 2500; 32,982,855 CPU instructions; tx ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e"
+    },
+    {
+      "check": "the target's anonymous report count went up",
+      "ok": true,
+      "detail": "0 → 1"
+    },
+    {
+      "check": "the same member can't report the same address twice",
+      "ok": true,
+      "detail": "refused (nullifier used)"
+    }
+  ],
+  "ok": true
+}
