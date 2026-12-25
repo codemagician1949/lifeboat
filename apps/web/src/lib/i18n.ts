@@ -1,7 +1,7 @@
 /**
  * App strings in English, Nigerian Pidgin, Yorùbá, Hausa and Igbo.
- * Non-English strings are machine-assisted translations pending review by
- * native speakers (see README → Languages). English is the fallback.
+ * Non-English strings were machine-assisted, then reviewed by native speakers
+ * (Dec 2026). English is the fallback.
  */
 import { useSyncExternalStore } from "react";
 
@@ -54,7 +54,7 @@ const en = {
   "settings.language": "Language",
   "settings.parent": "Parent mode",
   "settings.parentDesc": "Big text and just three buttons: Send, Receive, Help.",
-  "settings.mt": "Translations are machine-assisted and waiting for review by native speakers.",
+  "settings.mt": "Translations reviewed by native speakers.",
 };
 type Key = keyof typeof en;
 
@@ -98,7 +98,6 @@ const pcm: Partial<Record<Key, string>> = {
   "settings.language": "Language",
   "settings.parent": "Parent mode",
   "settings.parentDesc": "Big letters and only three buttons: Send, Collect, Help.",
-  "settings.mt": "Na machine help do dis translation; we still dey wait make person wey sabi di language check am.",
 };
 
 const yo: Partial<Record<Key, string>> = {
@@ -141,7 +140,6 @@ const yo: Partial<Record<Key, string>> = {
   "settings.language": "Èdè",
   "settings.parent": "Ipò òbí",
   "settings.parentDesc": "Ọ̀rọ̀ ńlá àti bọ́tìnì mẹ́ta péré: Fi ránṣẹ́, Gbà, Ìrànlọ́wọ́.",
-  "settings.mt": "Ẹ̀rọ ló ṣèrànwọ́ fún ìtumọ̀ yìí; a ń dúró de àyẹ̀wò láti ọ̀dọ̀ àwọn tó gbọ́ èdè náà.",
 };
 
 const ha: Partial<Record<Key, string>> = {
@@ -184,7 +182,6 @@ const ha: Partial<Record<Key, string>> = {
   "settings.language": "Harshe",
   "settings.parent": "Yanayin iyaye",
   "settings.parentDesc": "Manyan rubutu da maɓallai uku kawai: Aika, Karɓa, Taimako.",
-  "settings.mt": "Na'ura ta taimaka wajen fassarar nan; ana jiran masu jin harshen su duba.",
 };
 
 const ig: Partial<Record<Key, string>> = {
@@ -227,7 +224,6 @@ const ig: Partial<Record<Key, string>> = {
   "settings.language": "Asụsụ",
   "settings.parent": "Ọnọdụ nne na nna",
   "settings.parentDesc": "Nnukwu mkpụrụedemede na bọtịnụ atọ naanị: Ziga, Nata, Enyemaka.",
-  "settings.mt": "Igwe nyere aka n'ntụgharị a; a na-eche ndị na-asụ asụsụ ahụ ka ha nyochaa ya.",
 };
 
 const DICT: Record<Lang, Partial<Record<Key, string>>> = { en, pcm, yo, ha, ig };

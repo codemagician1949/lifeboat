@@ -98,7 +98,6 @@ No one outside the team has used Lifeboat yet. Every Lifeboat and transaction so
 - Stellar transaction signatures are still Ed25519, so this doesn't make Stellar itself post-quantum.
 - Queued transfers are visible on-chain.
 - Duress mode protects money, not people.
-- Non-English strings are not yet reviewed by native speakers.
 - CCTP has run live from Ethereum Sepolia; the Base Sepolia route hasn't been run live.
 
 The full list is in the README.

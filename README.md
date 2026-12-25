@@ -195,7 +195,7 @@ Status labels:
 | Verified build: on-chain code = attested release | Live: /proof (6 contracts) |
 | "Protected mode" for any Stellar wallet (`@lifeboat/sdk`) | Live: `example:protected` |
 | Naira cash-out and top-up (SEP-45 sign-in + SEP-24), big cash-outs wait | Live on SDF's test anchor: `anchor:e2e` 6/6, `web:e2e`. Simulated: the test anchor stands in for a Nigerian anchor |
-| Parent mode (big text; Send / Receive / Help), 5 languages | Live: `web:e2e` (Yorùbá). Non-English text not yet reviewed by native speakers |
+| Parent mode (big text; Send / Receive / Help), 5 languages | Live: `web:e2e` (Yorùbá). Non-English text reviewed by native speakers |
 | Practice drills (robbery, phone theft) | Live: `web:e2e` |
 
 ### Also built
@@ -383,7 +383,6 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
   - The test anchor marks a withdrawal as an error when the payment arrives inside a contract call (`execute` or `guardian_approve`), even though the money arrives.
   - That bookkeeping problem is on the anchor's side.
 - **Alerts:** the Telegram bot runs on the live API, but a delivered alert to a real chat isn't recorded yet. WhatsApp is unit-tested with no token. Web Push is live.
-- **Languages:** non-English strings are machine-assisted and **not yet reviewed by native speakers**. The app says so in Settings.
 - **The PRF path for encrypting the guardian key** isn't covered by automated tests, because Chrome's virtual authenticator has no PRF. The passphrase path is tested.
 - **A recovered phone re-arms duress in 48h:** it can make a new decoy and duress PIN at once, but its new freeze-only key waits the 48h vetoable path. Until then the duress PIN opens the decoy without freezing the real wallet, and the app says so.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
