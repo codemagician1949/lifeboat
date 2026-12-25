@@ -7,7 +7,13 @@
  *   4. the guardian can't veto a recovery (only the owner can stop it) and
  *      nobody can apply it early;
  *   5. the same proposal through the air-gapped path (request → sign → submit);
- *   6. the owner's old key cancels both ("this isn't me").
+ *   6. the owner's old key cancels both ("this isn't me");
+ *   7. the vault, when the robber kept the phone: the owner's passkey is gone
+ *      for good, and a vault set up with "recovery key + one guardian"
+ *      (the app's default) is emptied into the Lifeboat with the Recovery Kit
+ *      and a guardian, while a guardian alone is refused;
+ *   8. a vault without that path (the old default) refuses the same, so its
+ *      money would be stuck: this is why the app now turns the path on.
  * The 7-day apply itself is covered by Rust tests (`recovery_*`), since a
  * testnet run can't wait 7 days.
  */
@@ -16,7 +22,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Chain, USD, contractErrorName, protect, recoveryCode, parseRecoveryCode } from "../packages/sdk/src/index.ts";
+import { createHash } from "node:crypto";
+import { Chain, GuardianKey, USD, VaultClient, contractErrorName, protect, recoveryCode, parseRecoveryCode, scval as sv } from "../packages/sdk/src/index.ts";
 import d from "../deployments/testnet.json" with { type: "json" };
 
 let n = 0;
@@ -101,5 +108,31 @@ await lb.client.cancelProposal(lb.owner, id2!);
 const after = (await lb.client.adminPending()) as { id: bigint; status: [string] }[];
 check(!after.some((x) => [id, id2].includes(BigInt(x.id)) && x.status[0] === "Pending"), "proposals still pending after cancel");
 ok(`old phone: "this isn't me" → both recoveries cancelled ${c1.hash.slice(0, 10)}…`);
+
+// ---- the vault, when the robber kept the phone ----------------------------------------------
+const XLM = d.assets.XLM as string;
+const recoveryKit = new GuardianKey(new Uint8Array(createHash("sha256").update(`${work}:recovery-kit`).digest()));
+const tunde = new GuardianKey(new Uint8Array(createHash("sha256").update(`${work}:guardian`).digest()));
+const lostPasskey = Keypair.random(); // the owner's key on the stolen phone: never used again below
+const vaultBal = async (id: string) => BigInt((await chain.read(fee.publicKey(), XLM, "balance", [sv.addr(id)])) as bigint);
+async function makeVault(recoveryWithGuardian: boolean) {
+  const v = await chain.deploy(fee, new Uint8Array(Buffer.from(d.wasm.lifeboat_vault, "hex")), [
+    sv.vaultConfig({ owner: { ed25519: lostPasskey.rawPublicKey() }, recoveryKey: recoveryKit.keyHash, guardians: [tunde.keyHash], recoveryWithGuardian, heir: null }),
+  ]);
+  await chain.invoke(fee, XLM, "transfer", [sv.addr(fee.publicKey()), sv.addr(v.id), sv.i128(3_0000000n)]);
+  return new VaultClient(chain, v.id, fee);
+}
+
+const vault = await makeVault(true);
+check((await vaultBal(vault.id)) === 3_0000000n, "the vault should hold the rescued 3 XLM");
+await refused(vault.withdrawWithGuardian(tunde, tunde, XLM, fee.publicKey(), 3_0000000n), "UnknownGuardian");
+const before = await vaultBal(lb.client.id);
+const w = await vault.withdrawWithGuardian(recoveryKit, tunde, XLM, lb.client.id, 3_0000000n);
+check((await vaultBal(vault.id)) === 0n && (await vaultBal(lb.client.id)) - before === 3_0000000n, "the vault should be empty and the Lifeboat 3 XLM richer");
+ok(`vault, passkey gone: a guardian alone is refused (UnknownGuardian); Recovery Kit + guardian move 3 XLM into the Lifeboat ${w.hash.slice(0, 10)}…`);
+
+const oldVault = await makeVault(false);
+await refused(oldVault.withdrawWithGuardian(recoveryKit, tunde, XLM, lb.client.id, 3_0000000n), "NotAllowed");
+ok("a vault without that path refuses Recovery Kit + guardian (NotAllowed): its money would be stuck, so the app now sets the path up");
 
 console.log(`\nPASS: ${n} checks`);

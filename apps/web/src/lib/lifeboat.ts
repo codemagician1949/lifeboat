@@ -158,7 +158,7 @@ export async function createLifeboat(
   onStep("vault");
   const v = await api<{ id: string; hash: string }>("/vault", {
     config: sv
-      .vaultConfig({ owner: { passkey: owner.publicKey }, recoveryKey: recovery.keyHash, guardians: [guardian.keyHash], recoveryWithGuardian: false, heir: null })
+      .vaultConfig({ owner: { passkey: owner.publicKey }, recoveryKey: recovery.keyHash, guardians: [guardian.keyHash], recoveryWithGuardian: true, heir: null })
       .toXDR("base64"),
   });
   w.vault = v.id;

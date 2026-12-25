@@ -13,11 +13,11 @@ import { DAY, type Schedule } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { api, API, client, env, usePoll, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { api, API, client, env, guardianKey, usePoll, vaultClient, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { countdown, explorer, short, usd, xlm } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { pushState, pushSupported, subscribePush, unsubscribePush } from "@/lib/push";
-import { hex, unhex } from "@/lib/passkey";
+import { hex, passkeySigner, unhex } from "@/lib/passkey";
 import { cn } from "@/lib/utils";
 
 export function Section({ icon: Icon, title, desc, children, tone = "safe" }: { icon: typeof Bell; title: string; desc: string; children?: React.ReactNode; tone?: "safe" | "wait" | "danger" }) {
@@ -193,20 +193,52 @@ export function SchedulesSection({ session, snap, refresh }: { session: Session;
 
 // ---- inheritance ----------------------------------------------------------------------------
 
-export function HeirSection({ session, snap, refresh }: { session: Session; snap?: Snapshot; refresh: () => void }) {
+export function HeirSection({ session, snap, refresh, wallet }: { session: Session; snap?: Snapshot; refresh: () => void; wallet?: Wallet }) {
   const [busy, run] = useRun(refresh);
   const [heir, setHeir] = useState("");
   const cfg = usePoll(async () => (await client(session.account)).config() as Promise<{ heir?: string | null }>, [session.account], 20000);
+  // The vault keeps its own heir and its own 180-day clock: the account's heartbeat doesn't reach it.
+  const vault = usePoll(
+    async () => {
+      if (!session.vault) return null;
+      const v = await vaultClient(session.vault);
+      const [c, last] = await Promise.all([v.config() as Promise<{ heir?: string | null }>, v.lastActivity()]);
+      return { heir: c.heir ?? null, last: Number(last) };
+    },
+    [session.vault, busy],
+    20000,
+  );
+  const vaultIdle = vault.data?.last ? Math.floor((Date.now() / 1000 - vault.data.last) / 86400) : null;
+  const accountHeir = cfg.data?.heir ?? null;
+  const vaultBehind = !!session.vault && !!vault.data && !!accountHeir && vault.data.heir !== accountHeir;
   const claim = snap?.status.inheritance_after;
   const last = Number(snap?.status.last_owner_activity ?? 0);
   const idleDays = last ? Math.floor((Date.now() / 1000 - last) / 86400) : null;
 
   return (
-    <Section icon={HeartPulse} title="If something happens to me" desc="After 180 days with no activity from you, a guardian can start a transfer to your heir. It then waits 30 days and you can stop it. Your vault has the same switch, paying only the same heir.">
+    <Section icon={HeartPulse} title="If something happens to me" desc="After 180 days with no activity from you, a guardian can start a transfer to your heir. It then waits 30 days and you can stop it. Your vault has its own switch, with its own heir and its own clock: keep both set below.">
       <div className="rounded-xl bg-black/20 px-3 py-2 text-xs">
         <div>Heir: {cfg.data?.heir ? <span className="font-mono">{short(cfg.data.heir, 6)}</span> : <span className="text-muted-foreground">not set</span>}</div>
         <div className="text-muted-foreground">Last activity: {idleDays == null ? "…" : idleDays === 0 ? "today" : `${idleDays} days ago`}</div>
+        {!!session.vault && (
+          <div className="mt-1 text-muted-foreground">
+            Vault heir: {vault.data?.heir ? <span className="font-mono">{short(vault.data.heir, 6)}</span> : "not set"} · vault clock: {vaultIdle == null ? "…" : vaultIdle === 0 ? "today" : `${vaultIdle} days ago`}
+          </div>
+        )}
       </div>
+      {vaultBehind && (
+        <div className="mt-3 rounded-xl bg-wait/10 p-3 text-xs ring-1 ring-wait/30">
+          <div className="font-medium text-wait">Your vault doesn't have this heir yet</div>
+          <div className="text-muted-foreground">Money rescued to the vault would not reach your heir. Changing the vault's heir needs your Recovery Kit and your passkey.</div>
+          {wallet?.recoverySeed ? (
+            <Button size="sm" variant="secondary" className="mt-2" disabled={!!busy} onClick={() => run("vheir", async () => (await vaultClient(session.vault)).setHeir(guardianKey(wallet.recoverySeed), passkeySigner(wallet.passkey), accountHeir), "Your vault now pays the same heir.")}>
+              {busy === "vheir" && <Loader2 className="animate-spin" />} Give the vault the same heir
+            </Button>
+          ) : (
+            <div className="mt-1 text-muted-foreground">Your Recovery Kit isn't on this phone: use it with the Lifeboat CLI or your guardian's help.</div>
+          )}
+        </div>
+      )}
       {claim != null && (
         <div className="mt-3 rounded-xl bg-danger/10 p-3 text-xs ring-1 ring-danger/30">
           <div className="font-medium text-danger">A guardian started the inheritance switch</div>
@@ -222,7 +254,19 @@ export function HeirSection({ session, snap, refresh }: { session: Session; snap
           {busy === "heir" && <Loader2 className="animate-spin" />} Set (48h)
         </Button>
       </div>
-      <Button variant="ghost" size="sm" className="mt-2 w-full" disabled={!!busy} onClick={() => run("hb", async () => (await client(session.account)).heartbeat(session.owner), "Noted: you're active. The 180-day clock restarts.")}>
+      <Button variant="ghost" size="sm" className="mt-2 w-full" disabled={!!busy} onClick={() =>
+          run(
+            "hb",
+            async () => {
+              const r = await (await client(session.account)).heartbeat(session.owner);
+              // The vault's clock is separate; without this, it would run out while you use the app every day.
+              if (session.vault && wallet?.passkey) return (await vaultClient(session.vault)).heartbeat(passkeySigner(wallet.passkey));
+              return r;
+            },
+            "Noted: you're active. Both 180-day clocks restart (account and vault).",
+          )
+        }
+      >
         {busy === "hb" && <Loader2 className="animate-spin" />} I'm still here (reset the clock)
       </Button>
     </Section>

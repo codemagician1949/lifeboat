@@ -1,6 +1,7 @@
 /**
- * The Lifeboat vault: where rescues land. Spending from it needs two keys,
- * the offline ML-DSA recovery key plus the owner's passkey.
+ * The Lifeboat vault: where rescues land. Spending from it needs two keys:
+ * the offline ML-DSA recovery key plus the owner's passkey, or (if set up
+ * with `recoveryWithGuardian`) the recovery key plus one guardian.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { Chain, Source } from "./chain.ts";
@@ -83,6 +84,24 @@ export class VaultClient {
       sv.i128(amount),
       sv.guardianSig(rSig),
       sv.variant("Owner", sv.ownerApproval({ passkey: oProof }, oNonce, expiry)),
+    ]);
+  }
+
+  /**
+   * Withdraw with the Recovery Kit plus one guardian, for when the owner's
+   * passkey is gone (the phone was taken and the passkey wasn't synced).
+   * Only works if the vault was set up with `recoveryWithGuardian`. A
+   * guardian alone can't: the offline recovery key always signs.
+   */
+  async withdrawWithGuardian(recovery: GuardianKey, guardian: GuardianKey, asset: string, to: string, amount: bigint) {
+    const a: sv.VaultAction = { type: "Withdraw", asset, to, amount };
+    const x = await this.expiry();
+    return this.chain.invoke(this.submitter, this.id, "withdraw", [
+      sv.addr(asset),
+      sv.addr(to),
+      sv.i128(amount),
+      sv.guardianSig(await this.mldsa(recovery, a, x)),
+      sv.variant("Guardian", sv.guardianSig(await this.mldsa(guardian, a, x))),
     ]);
   }
 }

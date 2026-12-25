@@ -51,6 +51,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
   const [contact, setContact] = useState(prefillContact ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [vaultBal, setVaultBal] = useState<bigint | null>(null);
+  const [vaultGuardianPath, setVaultGuardianPath] = useState(false);
   const { t, lang, parent } = useI18n();
 
   useEffect(() => {
@@ -59,7 +60,11 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
       const cfg = (await c.config()) as { limits: RawLimits };
       setLimits(toLimits(cfg.limits));
       const e = await env();
-      if (session.vault) setVaultBal(BigInt((await e.chain.read(e.cfg.relayer, e.cfg.assets.XLM, "balance", [sv.addr(session.vault)])) as bigint));
+      if (session.vault) {
+        setVaultBal(BigInt((await e.chain.read(e.cfg.relayer, e.cfg.assets.XLM, "balance", [sv.addr(session.vault)])) as bigint));
+        const vc = (await (await vaultClient(session.vault)).config()) as { recovery_with_guardian?: boolean };
+        setVaultGuardianPath(Boolean(vc.recovery_with_guardian));
+      }
     })().catch(() => {});
   }, [session.account, session.vault, snap?.status.frozen, snap?.balance]);
 
@@ -150,7 +155,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
       </Row>
 
       {session.mode === "owner" && !!wallet.recoverySeed && (
-        <Row icon={Vault} title="Your vault" desc={`Rescues land here, and only here. It opens with your passkey plus your offline recovery key. ${short(session.vault, 6)}`}>
+        <Row icon={Vault} title="Your vault" desc={`Rescues land here, and only here. It opens with your offline recovery key plus your passkey${vaultGuardianPath ? ", or plus one guardian if your passkey is gone" : ""}. ${short(session.vault, 6)}`}>
           <div className="flex items-center justify-between rounded-2xl bg-black/20 p-3">
             <div>
               <div className="text-xs text-muted-foreground">In the vault</div>
@@ -170,7 +175,24 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
               {busy === "vault" && <Loader2 className="animate-spin" />} Withdraw
             </Button>
           </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">Practice mode keeps the recovery key on this device so you can try it. Real use keeps it on paper.</div>
+          {vaultGuardianPath && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-2 w-full"
+              disabled={!vaultBal || !!busy}
+              onClick={() =>
+                run(
+                  "vaultg",
+                  async () => (await vaultClient(session.vault)).withdrawWithGuardian(guardianKey(wallet.recoverySeed), guardianKey(wallet.guardianSeed), (await env()).cfg.assets.XLM, session.account, vaultBal!),
+                  "Withdrawn with your Recovery Kit and a guardian. No passkey needed.",
+                )
+              }
+            >
+              {busy === "vaultg" && <Loader2 className="animate-spin" />} Passkey gone? Recovery Kit + guardian
+            </Button>
+          )}
+          <div className="mt-2 text-[11px] text-muted-foreground">Practice mode keeps the recovery key and the guardian key on this device so you can try both ways. Real use keeps the recovery key on paper and the guardian key on your guardian's phone.</div>
         </Row>
       )}
 
@@ -178,7 +200,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
 
       <SchedulesSection session={session} snap={snap} refresh={refresh} />
 
-      {session.mode === "owner" && <HeirSection session={session} snap={snap} refresh={refresh} />}
+      {session.mode === "owner" && <HeirSection session={session} snap={snap} refresh={refresh} wallet={wallet} />}
 
       <Row icon={Bot} title="Auto-execute when the wait ends" desc="The keeper calls execute() for you. It can't skip the wait, a veto or a freeze.">
         <div className="flex items-center justify-between">

@@ -53,6 +53,10 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 
 - RPC event retention is about 7 days, so the indexer can't backfill older history; stats cover that window.
 - The 7-day recovery wait and the 180-day inheritance can't be shown on testnet in real time. Rust tests cover them with ledger-time jumps.
+- **Fixed Dec 25 (from an outside review):**
+  - Rescued money could be stuck if the robber kept the phone: the vault's owner key is fixed, and owner recovery only changes the account. New vaults from the app now also open with the Recovery Kit plus one guardian (`recovery:e2e` steps 7–8, live on testnet). Vaults made before Dec 25, including the shared demo vault, don't have this path. On a recovered phone the kit + guardian withdrawal is an SDK call (`VaultClient.withdrawWithGuardian`), not yet a screen; practice mode has a button.
+  - The vault's 180-day clock wasn't reset by "I'm still here" (it only reached the account). It now resets both, and the app warns when the vault's heir differs from the account's. Not covered by `web:e2e`.
+- **Design limit, not fixed:** a guardian-started recovery waits 7 days and only the owner can cancel it. An owner who can't respond for 7 days loses control to the proposed keys. Letting a second guardian veto is a contract change we haven't made (README, honest limits).
 - `policy-proofs` re-runs the 9 policy unit tests, so `cargo test` counts them twice. The table above lists them separately.
 - The SDF test anchor's form is a React page that can clear its inputs while it finishes loading. Scripts that fill it automatically (`anchor:e2e`, `web:e2e`) now wait for it to settle, check the values stuck and resubmit if needed (`scripts/lib/anchor-form.ts`). A person typing into it isn't affected.
 - Fixed on 2026-12-16: after paying the anchor, the cash-out sheet waited without a time limit for the anchor to acknowledge, so a slow anchor could hide the receipt even though the payment was final. It now waits at most 45 s, then shows the receipt.

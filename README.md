@@ -9,7 +9,7 @@
 Everything else (limits, waiting periods, contacts, cash-out, recovery) exists to make that loop safe:
 - **Big transfers wait**, and someone you trust can stop them.
 - **A duress PIN** opens a real, funded decoy wallet that really pays, and silently freezes the real one.
-- **Rescue goes only to your own vault.** A guardian can never choose where your money goes.
+- **Rescue goes only to your own vault.** A guardian can never choose where your money goes. The one exception: a guardian-started recovery hands the account to new keys if you don't cancel it within 7 days (see the limits below).
 - **A guardian can't be rushed.** For 24 hours after any freeze or unfreeze, the contract blocks early release; above $1,000 it needs two guardians.
 - **Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 23 claims live in your browser.
 
@@ -42,7 +42,7 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 | **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 23 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 26/26 against the live site |
 | **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/57d2825f4022018ad2273a047c47e56a7b48db9e9603b4defecd3d9e7fbe4340), [silent freeze](https://stellar.expert/explorer/testnet/tx/6285898acbbd3940f9e11c1902e85156e30b78df09cdca0a714d7d04751f1dd9), [rescue to vault](https://stellar.expert/explorer/testnet/tx/bfeae2013c0d584baf198d7cd4ee0b8ef8e4f139e14cd89346651c0ad9bd3fb9) |
 | **Market fit (25)** | [Who pays, and why](#who-pays-and-why): cited remittance figures, measured cost to serve, the first buyer. Honest traction: [/stats](https://lifeboat-theta.vercel.app/stats) splits outside users from ours |
-| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 48 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 97 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
+| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 50 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 97 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
 
 ---
 
@@ -146,6 +146,8 @@ Sources:
 ## What Lifeboat guarantees
 
 **A guardian can never choose where your money goes, and big money never moves fast without a human check.**
+
+One exception, stated plainly: **owner recovery.** If you lose every device, a guardian proposes new owner keys. That waits 7 days, your devices show a red banner, and only you can cancel it. If you don't cancel within 7 days, whoever holds the new keys is the owner, and from then on chooses destinations like any owner, within the same caps, delays and guardian vetoes. Any social-recovery wallet has this trade-off. Ours is visible and slow, and a guardian can never shorten it.
 
 Money can leave a Lifeboat only in these five ways. No other way exists, and a property test enforces it (`money_only_leaves_to_owner_chosen_destinations`).
 
@@ -335,7 +337,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **48 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **50 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
@@ -403,6 +405,9 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Queued transfers are visible on-chain.
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
+- **Owner recovery is the one way a guardian can end up choosing destinations.** A guardian's recovery proposal waits 7 days and only the owner can cancel it, so an owner who can't respond for 7 days (in hospital, say) loses control to whoever holds the proposed keys. Other guardians can't veto a recovery today; we chose that so a rogue second guardian can't block a real owner who lost every phone. A recovery doesn't unfreeze a frozen account. Letting a second guardian veto, or making the wait longer, is a contract change we haven't made.
+- **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault into your Lifeboat (tested on testnet: `recovery:e2e` steps 7–8). A guardian alone can never open it. Vaults made before Dec 25 (including the shared demo vault) don't have that path.
+- **The vault keeps its own heir and its own 180-day clock.** The app's "I'm still here" now resets both, and shows a warning with a one-tap fix when the vault's heir differs from the account's. If the vault's heir is set and you never open the app for 180 days, the inheritance switch can start, as designed.
 - **Anonymous scam reports use BN254, which is not post-quantum.** They only protect an advisory signal: nothing that moves money or changes rules ever relies on them. Joining the group is public (only the reports are anonymous); eligibility (7 days, $50) is checked when joining, not at each report; the relayer that submits a report sees the reporter's IP address; and each member may report many addresses, but each address only once and at a quarter of a full report's weight.
 
 ## Stellar standards we follow
