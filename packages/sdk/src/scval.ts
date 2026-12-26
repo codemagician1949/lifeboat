@@ -316,7 +316,8 @@ export type VaultAction =
   | { type: "Heartbeat" }
   | { type: "StartInheritance" }
   | { type: "VetoInheritance" }
-  | { type: "InheritNow"; assets: string[] };
+  | { type: "InheritNow"; assets: string[] }
+  | { type: "LinkAccount"; account: string | null };
 
 export function vaultAction(a: VaultAction): xdr.ScVal {
   switch (a.type) {
@@ -326,6 +327,8 @@ export function vaultAction(a: VaultAction): xdr.ScVal {
       return variant("SetHeir", opt(a.heir, addr));
     case "InheritNow":
       return variant("InheritNow", vec(a.assets.map(addr)));
+    case "LinkAccount":
+      return variant("LinkAccount", opt(a.account, addr));
     default:
       return variant(a.type);
   }

@@ -1317,6 +1317,48 @@ fn owner_activity_voids_inheritance() {
 }
 
 #[test]
+fn voided_inheritance_claim_does_not_block_a_later_one() {
+    // The owner was active during a claim, so it is void. If they later go
+    // silent for good, a guardian must be able to start a new claim: a stale
+    // claim must never lock the heir out.
+    let s = Setup::new(1);
+    let assets = vec![&s.env, s.usdc.clone()];
+    s.advance(181 * DAY);
+    s.acct
+        .start_inheritance(&s.gsig(0, GuardianAction::StartInheritance));
+    s.advance(DAY);
+    assert_eq!(s.check(vec![&s.env]), Ok(()));
+    // A live claim still blocks a second one...
+    s.advance(10 * DAY);
+    assert_eq!(
+        s.acct
+            .try_start_inheritance(&s.gsig(0, GuardianAction::StartInheritance)),
+        Err(Ok(Error::OwnerStillActive)),
+        "the owner was active 10 days ago"
+    );
+    // ...but 180 silent days later the void claim is replaced.
+    s.advance(171 * DAY);
+    s.acct
+        .start_inheritance(&s.gsig(0, GuardianAction::StartInheritance));
+    s.advance(30 * DAY);
+    s.acct.execute_inheritance(&assets);
+    assert_eq!(s.bal(&s.usdc, &s.heir), 50_000 * USD);
+}
+
+#[test]
+fn live_inheritance_claim_blocks_a_second_one() {
+    let s = Setup::new(2);
+    s.advance(181 * DAY);
+    s.acct
+        .start_inheritance(&s.gsig(0, GuardianAction::StartInheritance));
+    assert_eq!(
+        s.acct
+            .try_start_inheritance(&s.gsig(1, GuardianAction::StartInheritance)),
+        Err(Ok(Error::ClaimExists))
+    );
+}
+
+#[test]
 fn owner_can_veto_inheritance_and_freeze_pauses_it() {
     let s = Setup::new(1);
     s.advance(181 * DAY);

@@ -20,6 +20,7 @@ const steps: { key: Step; label: string }[] = [
   { key: "vault", label: "Deploying your two-key vault" },
   { key: "sign", label: "Signing your rules with your passkey" },
   { key: "deploy", label: "Factory deploys your Lifeboat" },
+  { key: "link", label: "Linking your vault to your Lifeboat's clock" },
   { key: "decoy", label: "Creating your decoy wallet" },
   { key: "fund", label: "Adding practice money (testnet)" },
 ];

@@ -332,6 +332,9 @@ pub enum Error {
     OwnerStillActive = 73,
     NoClaim = 74,
     ClaimExists = 75,
+    // vault
+    /// The account to link doesn't name this vault as its rescue vault.
+    NotThisVault = 80,
 }
 
 // ---- vault ----------------------------------------------------------------------
@@ -362,6 +365,8 @@ pub enum VaultAction {
     StartInheritance,
     VetoInheritance,
     InheritNow(Vec<Address>),
+    /// Count this account's owner activity as the vault owner's (`None` unlinks).
+    LinkAccount(Option<Address>),
 }
 
 /// An owner-key approval of a vault action (nonce + expiry stop replays).

@@ -21,6 +21,7 @@ import {
   GuardianKey,
   SoftPasskey,
   Ed25519Key,
+  VaultClient,
   deployDigest,
   scval as sv,
   DEFAULT_LIMITS,
@@ -205,6 +206,15 @@ export async function deploy(chain = new Chain()) {
     const f = await chain.invoke(deployer, native, "transfer", [sv.addr(deployer.publicKey()), sv.addr(d.account), sv.i128(1_500n * XLM)]);
     d.txs.fundAccount = link(f.hash);
     save(d);
+  }
+
+  // 5b. One clock: the vault counts the account's owner activity as its own.
+  if (d.vaultLinkedTo !== d.account) {
+    const r = await new VaultClient(chain, d.vault, deployer).linkAccount(passkey, d.account);
+    d.txs.linkVault = link(r.hash);
+    d.vaultLinkedTo = d.account;
+    save(d);
+    console.log(`✔ vault linked to ${d.account}`);
   }
 
   if (!d.decoy) {

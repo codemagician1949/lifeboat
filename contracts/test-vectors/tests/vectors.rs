@@ -155,6 +155,11 @@ fn compute() -> StdVec<(String, String)> {
         ("start_inheritance", VaultAction::StartInheritance),
         ("veto_inheritance", VaultAction::VetoInheritance),
         ("inherit_now", VaultAction::InheritNow(assets)),
+        (
+            "link_account_some",
+            VaultAction::LinkAccount(Some(a(&e, ACCOUNT))),
+        ),
+        ("link_account_none", VaultAction::LinkAccount(None)),
     ];
     for (name, act) in vactions {
         put(

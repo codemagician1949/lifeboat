@@ -126,7 +126,7 @@ export const freezeKey = (w: Wallet) => new Ed25519Key(unhex(w.freezeSeed));
 
 // ---- onboarding: deploy everything ------------------------------------------------------
 
-export type Step = "passkey" | "keys" | "vault" | "sign" | "deploy" | "decoy" | "fund" | "done";
+export type Step = "passkey" | "keys" | "vault" | "sign" | "deploy" | "link" | "decoy" | "fund" | "done";
 
 export async function createLifeboat(
   opts: { name: string; instantCapUsd: number; pin: string; duressPin: string; passkey?: StoredPasskey },
@@ -184,6 +184,17 @@ export async function createLifeboat(
   // The app's pre-funding check: the deployed config is exactly what was signed.
   const onchain = (await new LifeboatClient(chain, w.account, relay).config()) as { vault: string; guardians: unknown[] };
   if (onchain.vault !== v.id || onchain.guardians.length !== 1) throw new Error("Deployed config does not match what you signed. Not funding it.");
+
+  // One clock: the vault counts this account's activity as yours, so using
+  // the app keeps the vault's inheritance switch from firing. Not fatal: if it
+  // fails here, Settings → "If something happens to me" offers it again.
+  onStep("link");
+  try {
+    const l = await new VaultClient(chain, v.id, relay).linkAccount(owner, w.account);
+    w.txs!.link = l.hash;
+  } catch (e) {
+    console.warn("vault link failed; offered again in Settings", e);
+  }
 
   onStep("decoy");
   const decoy = await deployDecoy(w.decoySeed!, w.decoyGuardianSeed!);

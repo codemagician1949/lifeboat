@@ -1292,6 +1292,7 @@ dependencies = [
 name = "lifeboat-vault"
 version = "0.2.0"
 dependencies = [
+ "lifeboat-account",
  "lifeboat-common",
  "soroban-sdk",
  "test-utils",

@@ -97,6 +97,8 @@ describe("vault digests", () => {
     ["start_inheritance", { type: "StartInheritance" }],
     ["veto_inheritance", { type: "VetoInheritance" }],
     ["inherit_now", { type: "InheritNow", assets: [USDC, XLM] }],
+    ["link_account_some", { type: "LinkAccount", account: ACCOUNT }],
+    ["link_account_none", { type: "LinkAccount", account: null }],
   ];
   for (const [name, action] of actions) {
     test(name, () => expect(hex(vaultDigest(PASSPHRASE, VAULT, action, NONCE, EXPIRY))).toBe(V[`vault.${name}`]!));
@@ -124,5 +126,5 @@ describe("scam radar", () => {
 });
 
 test("every vector is covered", () => {
-  expect(Object.keys(V).length).toBe(4 + 9 + 1 + 1 + 7 + 1 + 4);
+  expect(Object.keys(V).length).toBe(4 + 9 + 1 + 1 + 9 + 1 + 4);
 });

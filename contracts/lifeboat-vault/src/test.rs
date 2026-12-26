@@ -1,7 +1,12 @@
 extern crate std;
 
-use lifeboat_common::{policy::DAY, types::*};
+use lifeboat_account::{LifeboatAccount, LifeboatAccountClient};
+use lifeboat_common::{
+    policy::{DAY, DEFAULT_LIMITS},
+    types::*,
+};
 use soroban_sdk::{
+    contract, contractimpl,
     testutils::{Address as _, Ledger},
     token::{StellarAssetClient, TokenClient},
     vec, Address, BytesN, Env,
@@ -96,6 +101,61 @@ impl S {
     fn advance(&self, secs: u64) {
         let l = self.env.ledger().get();
         self.env.ledger().set_timestamp(l.timestamp + secs);
+    }
+    /// A real Lifeboat account whose rescue vault is `vault`.
+    fn account(&self, vault: &Address) -> LifeboatAccountClient<'static> {
+        let id = self
+            .env
+            .register(LifeboatAccount, (acct_config(&self.env, vault),));
+        LifeboatAccountClient::new(&self.env, &id)
+    }
+    fn link(&self, account: &Address) {
+        let a = Some(account.clone());
+        self.v
+            .link_account(&a, &self.owner_ok(&VaultAction::LinkAccount(a.clone())));
+    }
+    fn start(&self) -> Result<(), Error> {
+        match self
+            .v
+            .try_start_inheritance(&self.mldsa(&self.guardian, &VaultAction::StartInheritance))
+        {
+            Ok(_) => Ok(()),
+            Err(Ok(e)) => Err(e),
+            Err(Err(_)) => panic!("unexpected host error"),
+        }
+    }
+}
+
+fn acct_config(env: &Env, vault: &Address) -> Config {
+    Config {
+        owners: vec![
+            env,
+            OwnerKey::Passkey(Passkey::from_seed([9; 32]).public_key(env)),
+        ],
+        guardians: vec![env, Guardian::from_seed([1; 32]).key_hash(env)],
+        freeze_key: None,
+        vault: vault.clone(),
+        heir: None,
+        price_guard: Address::generate(env),
+        limits: Limits::from_p(&DEFAULT_LIMITS),
+    }
+}
+
+/// Names the vault in its config but traps when asked for its status, like
+/// an archived or broken account.
+#[contract]
+struct BrokenAccount;
+
+#[contractimpl]
+impl BrokenAccount {
+    pub fn __constructor(e: Env, config: Config) {
+        e.storage().instance().set(&0u32, &config);
+    }
+    pub fn config(e: Env) -> Config {
+        e.storage().instance().get(&0u32).unwrap()
+    }
+    pub fn status(_e: Env) -> Status {
+        panic!("archived")
     }
 }
 
@@ -287,4 +347,137 @@ fn stranger_cannot_start_inheritance() {
         s.v.try_start_inheritance(&s.mldsa(&s.stranger, &VaultAction::StartInheritance)),
         Err(Ok(Error::UnknownGuardian))
     );
+}
+
+// ---- one clock with the account ---------------------------------------------------------
+
+#[test]
+fn everyday_account_use_keeps_the_vault_switch_off() {
+    // The owner never opens the vault, but uses their Lifeboat account.
+    let s = S::new(false);
+    let acct = s.account(&s.v.address);
+    s.link(&acct.address);
+    s.advance(100 * DAY);
+    acct.mock_all_auths().heartbeat(); // any owner-signed account action
+    s.advance(81 * DAY); // 181 days since the vault's own clock
+    assert_eq!(s.start(), Err(Error::OwnerStillActive));
+    assert_eq!(s.v.last_activity(), s.v.own_activity() + 100 * DAY);
+    // 180 days after the account's last activity, the switch is armed.
+    s.advance(99 * DAY);
+    assert_eq!(s.start(), Ok(()));
+}
+
+#[test]
+fn account_activity_voids_a_vault_claim_and_a_new_claim_can_start_later() {
+    let s = S::new(false);
+    let acct = s.account(&s.v.address);
+    s.link(&acct.address);
+    let assets = vec![&s.env, s.usdc.clone()];
+    s.advance(181 * DAY);
+    assert_eq!(s.start(), Ok(()));
+    s.advance(DAY);
+    acct.mock_all_auths().heartbeat();
+    s.advance(30 * DAY);
+    assert_eq!(
+        s.v.try_execute_inheritance(&assets),
+        Err(Ok(Error::OwnerStillActive))
+    );
+    // The void claim must not lock the heir out for good.
+    s.advance(150 * DAY);
+    assert_eq!(s.start(), Ok(()));
+    s.advance(30 * DAY);
+    s.v.execute_inheritance(&assets);
+    assert_eq!(s.bal(&s.heir), 10_000 * USD);
+}
+
+#[test]
+fn a_live_vault_claim_blocks_a_second_one() {
+    let s = S::new(false);
+    s.advance(181 * DAY);
+    assert_eq!(s.start(), Ok(()));
+    assert_eq!(s.start(), Err(Error::ClaimExists));
+}
+
+#[test]
+fn heartbeat_voided_claim_is_replaced_after_180_more_days() {
+    let s = S::new(false);
+    s.advance(181 * DAY);
+    assert_eq!(s.start(), Ok(()));
+    s.advance(DAY);
+    s.v.heartbeat(&s.owner_ok(&VaultAction::Heartbeat));
+    s.advance(180 * DAY);
+    assert_eq!(s.start(), Ok(()));
+    s.advance(30 * DAY);
+    s.v.execute_inheritance(&vec![&s.env, s.usdc.clone()]);
+    assert_eq!(s.bal(&s.heir), 10_000 * USD);
+}
+
+#[test]
+fn linking_never_brings_the_switch_forward() {
+    // The account has been idle far longer than the vault: linking it must
+    // not make the owner look inactive sooner.
+    let s = S::new(false);
+    let acct = s.account(&s.v.address);
+    s.advance(170 * DAY);
+    s.link(&acct.address); // owner-signed, so the vault's own clock is now
+    s.advance(20 * DAY); // 190 days since the account's last activity
+    assert_eq!(s.start(), Err(Error::OwnerStillActive));
+    assert_eq!(s.v.last_activity(), s.v.own_activity());
+}
+
+#[test]
+fn only_an_account_that_names_this_vault_can_be_linked() {
+    let s = S::new(false);
+    let other = s.account(&Address::generate(&s.env));
+    let a = Some(other.address.clone());
+    assert_eq!(
+        s.v.try_link_account(&a, &s.owner_ok(&VaultAction::LinkAccount(a.clone()))),
+        Err(Ok(Error::NotThisVault))
+    );
+    // Not a Lifeboat at all (a token contract).
+    let a = Some(s.usdc.clone());
+    assert_eq!(
+        s.v.try_link_account(&a, &s.owner_ok(&VaultAction::LinkAccount(a.clone()))),
+        Err(Ok(Error::NotThisVault))
+    );
+    assert_eq!(s.v.account(), None);
+}
+
+#[test]
+fn linking_needs_the_owner() {
+    let s = S::new(false);
+    let acct = s.account(&s.v.address);
+    let a = Some(acct.address.clone());
+    // An approval for a different action (unlinking) can't be reused to link.
+    let wrong = s.owner_ok(&VaultAction::LinkAccount(None));
+    assert!(s.v.try_link_account(&a, &wrong).is_err());
+    // A guardian's key isn't the owner's.
+    let stranger = Passkey::from_seed([77; 32]);
+    let (n, x) = (s.next(), s.exp());
+    let d =
+        s.v.action_digest(&VaultAction::LinkAccount(a.clone()), &n, &x);
+    let forged = OwnerApproval {
+        proof: OwnerProof::Passkey(stranger.sign(&s.env, &d.to_array())),
+        nonce: n,
+        expiry_ledger: x,
+    };
+    assert!(s.v.try_link_account(&a, &forged).is_err());
+    assert_eq!(s.v.account(), None);
+    s.link(&acct.address);
+    assert_eq!(s.v.account(), Some(acct.address.clone()));
+    s.v.link_account(&None, &s.owner_ok(&VaultAction::LinkAccount(None)));
+    assert_eq!(s.v.account(), None);
+}
+
+#[test]
+fn a_broken_linked_account_falls_back_to_the_vaults_own_clock() {
+    // An archived or broken account must never lock the heir out.
+    let s = S::new(false);
+    let broken = s
+        .env
+        .register(BrokenAccount, (acct_config(&s.env, &s.v.address),));
+    s.link(&broken);
+    s.advance(181 * DAY);
+    assert_eq!(s.v.last_activity(), s.v.own_activity());
+    assert_eq!(s.start(), Ok(()));
 }

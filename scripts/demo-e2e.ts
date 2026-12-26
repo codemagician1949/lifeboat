@@ -225,12 +225,25 @@ export async function demo(chain = new Chain()) {
   check((await balance(acct.id)) === back, "vault", "vault withdrawal did not arrive");
   ok("Vault withdrawal with two keys (recovery key + passkey) back to Mum's Lifeboat", w, `${fmt(back)} XLM`);
 
+  // 10b. One clock: once linked, the vault counts Mum's everyday Lifeboat use as activity.
+  await refused("The vault won't link an account that doesn't name it (the decoy)", vault.linkAccount(passkey, decoyId), "NotThisVault");
+  const ln = await vault.linkAccount(passkey, acct.id);
+  check((await vault.linkedAccount()) === acct.id, "link", "the vault isn't linked to Mum's Lifeboat");
+  ok("Mum links her vault to her Lifeboat: everyday use now keeps the vault's 180-day clock fresh", ln);
+
   // 11. Unfreeze needs owner + guardian; then early approval is blocked for 24h.
   ok("Unfreeze: Mum's passkey plus a guardian", await acct.unfreeze(g2, owner));
   const q2 = await acct.queue(owner, XLM, d.people.landlord, xlmFor(80n * USD));
   const q2id = BigInt(q2.returnValue as bigint);
   await refused("Forced unfreeze, then 'approve it now!': blocked for 24h", acct.approve([g1], q2id), "EarlyApprovalBlocked");
   ok("Mum cancels the pressured transfer", await acct.cancel(owner, q2id));
+  {
+    // That cancel was an account action, ledgers after the link: the vault's clock followed it.
+    const acctLast = BigInt((await acct.status()).last_owner_activity);
+    const [vLast, vOwn] = [BigInt(await vault.lastActivity()), BigInt(await vault.ownActivity())];
+    check(vLast === acctLast && acctLast > vOwn, "link", `vault clock ${vLast} (own ${vOwn}) should follow the account's ${acctLast}`);
+    ok("…and it did: Mum's later account actions moved the vault's clock without touching the vault", undefined, `account ${acctLast} = vault ${vLast} > vault's own ${vOwn}`);
+  }
 
   // 12. A stranger's guardian key can do nothing.
   const stranger = new GuardianKey(new Uint8Array(createHash("sha256").update("stranger").digest()));

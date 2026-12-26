@@ -21,6 +21,8 @@
   "vault.start_inheritance": "74f090f9cf1a89d96cdd1f12d66f4eceeca55b7b046024c37b752836d4a0a98a",
   "vault.veto_inheritance": "d6a24f4e5bcc5a1dbc8d15d41c19d1c908dbed40d041b74e70a8e073cde931ec",
   "vault.inherit_now": "e6a8a6c2bef46b0ee94565f28d07ec48db1845b8508745709a94060ff5d707fd",
+  "vault.link_account_some": "9e491f2b47570e3511683aa0306bf6ac19482a1fa549913ec38e0bd483b5406d",
+  "vault.link_account_none": "b83a2d7ead1b46a598b3185885ca3ca0b2813eed115695fb228458375ba3ec21",
   "deploy_digest": "c8fa1bd3b4fd272410f63be12fa7a70a449a62e16a30cc859cf70489f4c229e8",
   "radar.report": "25c7c1f492a76dcda95cd950daec411da6fa4c54ccdb41a5973a9f797be35cf7",
   "radar.join": "c45e6b656d2f32460b76cf65352e6fad42db0bc2b2b01103fc5f23e228438a09",

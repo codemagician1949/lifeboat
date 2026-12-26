@@ -10,6 +10,11 @@
 //! - **Inheritance switch**: after 180 days without owner activity, the
 //!   recovery key + one guardian can pay the committed heir, or a guardian
 //!   alone can start a 30-day, owner-vetoable claim that pays only the heir.
+//! - **One clock with the account**: once the owner links their Lifeboat
+//!   account (`link_account`), the vault counts the owner as active whenever
+//!   the account does, so everyday use keeps the vault's switch from firing.
+//!   A linked account can only make the owner look *more* recently active:
+//!   if it can't be read, the vault falls back to its own clock.
 //!
 //! Every signature covers
 //! `sha256("LIFEBOAT-VAULT-v1" || network_id || XDR(vault) || XDR(action) || nonce || expiry)`.
@@ -22,7 +27,7 @@ use lifeboat_common::{
 };
 use soroban_sdk::{
     contract, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient,
-    xdr::ToXdr, Address, Bytes, BytesN, Env, Vec,
+    xdr::ToXdr, Address, Bytes, BytesN, Env, Symbol, Vec,
 };
 
 pub const DOMAIN: &[u8; 17] = b"LIFEBOAT-VAULT-v1";
@@ -39,6 +44,8 @@ enum Key {
     LastActivity,
     Nonce(BytesN<32>),
     Claim,
+    /// The owner's Lifeboat account, whose activity also counts as the owner's.
+    Account,
 }
 
 #[contracttype]
@@ -60,6 +67,11 @@ pub struct VaultWithdrawn {
 #[contractevent]
 pub struct VaultHeirSet {
     pub heir: Option<Address>,
+}
+
+#[contractevent]
+pub struct VaultAccountLinked {
+    pub account: Option<Address>,
 }
 
 #[contractevent]
@@ -96,8 +108,42 @@ fn now(e: &Env) -> u64 {
     e.ledger().timestamp()
 }
 
-fn last_activity(e: &Env) -> u64 {
+/// The vault's own clock: owner-signed vault actions only.
+fn own_activity(e: &Env) -> u64 {
     e.storage().instance().get(&Key::LastActivity).unwrap_or(0)
+}
+
+fn linked_account(e: &Env) -> Option<Address> {
+    e.storage().instance().get(&Key::Account)
+}
+
+/// The linked account's `last_owner_activity`, or 0 if it can't be read
+/// (archived, broken or not a Lifeboat). Never later than now.
+fn account_activity(e: &Env, account: &Address) -> u64 {
+    match e.try_invoke_contract::<Status, soroban_sdk::Error>(
+        account,
+        &Symbol::new(e, "status"),
+        Vec::new(e),
+    ) {
+        Ok(Ok(s)) => s.last_owner_activity.min(now(e)),
+        _ => 0,
+    }
+}
+
+/// When the owner was last active: the later of the vault's own clock and
+/// the linked account's. Taking the maximum means a linked account can only
+/// hold the inheritance switch back, never bring it forward.
+fn last_activity(e: &Env) -> u64 {
+    let own = own_activity(e);
+    match linked_account(e) {
+        Some(a) => own.max(account_activity(e, &a)),
+        None => own,
+    }
+}
+
+/// A claim is void once the owner was active after it started.
+fn claim_is_live(e: &Env, claim: &VaultClaim) -> bool {
+    last_activity(e) <= claim.started_at
 }
 
 fn touch(e: &Env) {
@@ -281,6 +327,41 @@ impl LifeboatVault {
         verify_owner(&e, &c, &VaultAction::Heartbeat, &owner_ok)
     }
 
+    /// Owner: count this Lifeboat account's activity as the owner's, so
+    /// everyday use of the account keeps the vault's inheritance clock fresh.
+    /// The account must name this vault as its rescue vault. `None` unlinks.
+    pub fn link_account(
+        e: Env,
+        account: Option<Address>,
+        owner_ok: OwnerApproval,
+    ) -> Result<(), Error> {
+        bump(&e);
+        let c = cfg(&e);
+        if let Some(a) = &account {
+            let ac = e.try_invoke_contract::<Config, soroban_sdk::Error>(
+                a,
+                &Symbol::new(&e, "config"),
+                Vec::new(&e),
+            );
+            match ac {
+                Ok(Ok(ac)) if ac.vault == e.current_contract_address() => {}
+                _ => return Err(Error::NotThisVault),
+            }
+        }
+        verify_owner(
+            &e,
+            &c,
+            &VaultAction::LinkAccount(account.clone()),
+            &owner_ok,
+        )?;
+        match &account {
+            Some(a) => e.storage().instance().set(&Key::Account, a),
+            None => e.storage().instance().remove(&Key::Account),
+        }
+        VaultAccountLinked { account }.publish(&e);
+        Ok(())
+    }
+
     /// After 180 days of owner inactivity: recovery key + one guardian pay
     /// the committed heir now.
     pub fn inherit_now(
@@ -308,7 +389,9 @@ impl LifeboatVault {
         bump(&e);
         let c = cfg(&e);
         c.heir.as_ref().ok_or(Error::NoHeir)?;
-        if e.storage().instance().has(&Key::Claim) {
+        // A claim the owner's activity voided doesn't block a new one.
+        let old: Option<VaultClaim> = e.storage().instance().get(&Key::Claim);
+        if old.is_some_and(|o| claim_is_live(&e, &o)) {
             return Err(Error::ClaimExists);
         }
         let t = now(&e);
@@ -349,7 +432,7 @@ impl LifeboatVault {
             .instance()
             .get(&Key::Claim)
             .ok_or(Error::NoClaim)?;
-        if last_activity(&e) > claim.started_at {
+        if !claim_is_live(&e, &claim) {
             return Err(Error::OwnerStillActive);
         }
         if now(&e) < claim.executable_after {
@@ -364,8 +447,20 @@ impl LifeboatVault {
         cfg(&e)
     }
 
+    /// When the owner was last active (the later of the vault's own clock
+    /// and the linked account's). The 180 days count from here.
     pub fn last_activity(e: Env) -> u64 {
         last_activity(&e)
+    }
+
+    /// The vault's own clock alone (owner-signed vault actions).
+    pub fn own_activity(e: Env) -> u64 {
+        own_activity(&e)
+    }
+
+    /// The linked Lifeboat account, if any.
+    pub fn account(e: Env) -> Option<Address> {
+        linked_account(&e)
     }
 
     pub fn claim(e: Env) -> Option<VaultClaim> {

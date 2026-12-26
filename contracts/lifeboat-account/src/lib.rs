@@ -638,7 +638,8 @@ impl LifeboatAccount {
         storage::bump_instance(&e);
         let cfg = storage::config(&e);
         cfg.heir.as_ref().ok_or(Error::NoHeir)?;
-        if storage::claim(&e).is_some() {
+        // A claim the owner's activity voided doesn't block a new one.
+        if storage::claim(&e).is_some_and(|c| storage::last_activity(&e) <= c.started_at) {
             return Err(Error::ClaimExists);
         }
         let t = now(&e);

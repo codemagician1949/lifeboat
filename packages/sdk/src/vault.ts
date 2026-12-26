@@ -28,7 +28,12 @@ export class VaultClient {
     return sha256(new Uint8Array(sv.ownerKey(owner).toXDR()));
   }
 
+  /** When the owner was last active: the later of the vault's own clock and its linked account's. */
   lastActivity = () => this.read<bigint>("last_activity");
+  /** The vault's own clock alone (owner-signed vault actions). */
+  ownActivity = () => this.read<bigint>("own_activity");
+  /** The Lifeboat account whose activity also counts as the owner's, if linked. */
+  linkedAccount = () => this.read<string | null>("account");
 
   private async ownerOk(owner: PasskeySigner, action: sv.VaultAction, expiry: number) {
     const n = await this.nextNonce(VaultClient.ownerNonceKey({ passkey: owner.publicKey }));
@@ -46,6 +51,14 @@ export class VaultClient {
     const a: sv.VaultAction = { type: "SetHeir", heir };
     const x = await this.expiry();
     return this.chain.invoke(this.submitter, this.id, "set_heir", [sv.opt(heir, sv.addr), sv.guardianSig(await this.mldsa(recovery, a, x)), await this.ownerOk(owner, a, x)]);
+  }
+  /**
+   * Owner: count `account`'s activity as the owner's (null unlinks), so
+   * everyday use of the account keeps the vault's inheritance clock fresh.
+   * The account must name this vault as its rescue vault.
+   */
+  async linkAccount(owner: PasskeySigner, account: string | null) {
+    return this.chain.invoke(this.submitter, this.id, "link_account", [sv.opt(account, sv.addr), await this.ownerOk(owner, { type: "LinkAccount", account }, await this.expiry())]);
   }
   /** Owner proves activity: resets the 180-day clock and voids a claim. */
   async heartbeat(owner: PasskeySigner) {

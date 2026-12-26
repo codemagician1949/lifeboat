@@ -16,6 +16,9 @@ const FRIENDLY: Record<string, string> = {
   NotPending: "That transfer is no longer waiting.",
   TooManyOpen: "Too many transfers are waiting. Cancel one first.",
   InvalidAmount: "Enter an amount above zero.",
+  NotThisVault: "That account doesn't use this vault, so it can't be linked to it.",
+  OwnerStillActive: "The owner was active too recently: the 180-day switch isn't armed.",
+  ClaimExists: "An inheritance claim is already running.",
 };
 
 export function friendlyError(e: unknown): string {

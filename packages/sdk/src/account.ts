@@ -21,7 +21,7 @@ export const ERRORS: Record<number, string> = {
   43: "Expired", 44: "TooManyOpen", 45: "InvalidAmount", 46: "EarlyApprovalBlocked",
   50: "NoSuchProposal", 51: "ProposalNotPending", 52: "UpgradeNeedsGuardian", 53: "NotTightening",
   54: "WrongProposer", 55: "LastGuardian", 56: "TooManyGuardians", 60: "NotFrozen", 61: "AlreadyFrozen",
-  70: "NoSuchSchedule", 71: "NotDue", 72: "NoHeir", 73: "OwnerStillActive", 74: "NoClaim", 75: "ClaimExists",
+  70: "NoSuchSchedule", 71: "NotDue", 72: "NoHeir", 73: "OwnerStillActive", 74: "NoClaim", 75: "ClaimExists", 80: "NotThisVault",
 };
 
 /** Turns "Error(Contract, #21)" in a simulation/host error into "OverInstantCap". */

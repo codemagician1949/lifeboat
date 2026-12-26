@@ -197,13 +197,17 @@ export function HeirSection({ session, snap, refresh, wallet }: { session: Sessi
   const [busy, run] = useRun(refresh);
   const [heir, setHeir] = useState("");
   const cfg = usePoll(async () => (await client(session.account)).config() as Promise<{ heir?: string | null }>, [session.account], 20000);
-  // The vault keeps its own heir and its own 180-day clock: the account's heartbeat doesn't reach it.
+  // The vault keeps its own heir. Its 180-day clock follows this account once
+  // the vault is linked to it; vaults from before linking existed (or never
+  // linked) only count their own owner-signed actions.
   const vault = usePoll(
     async () => {
       if (!session.vault) return null;
       const v = await vaultClient(session.vault);
       const [c, last] = await Promise.all([v.config() as Promise<{ heir?: string | null }>, v.lastActivity()]);
-      return { heir: c.heir ?? null, last: Number(last) };
+      // `account` is missing on older vault contracts: they can't link.
+      const linked = await v.linkedAccount().then((a) => (a ? String(a) : null), () => undefined);
+      return { heir: c.heir ?? null, last: Number(last), linked };
     },
     [session.vault, busy],
     20000,
@@ -211,21 +215,33 @@ export function HeirSection({ session, snap, refresh, wallet }: { session: Sessi
   const vaultIdle = vault.data?.last ? Math.floor((Date.now() / 1000 - vault.data.last) / 86400) : null;
   const accountHeir = cfg.data?.heir ?? null;
   const vaultBehind = !!session.vault && !!vault.data && !!accountHeir && vault.data.heir !== accountHeir;
+  const vaultLinked = !!vault.data?.linked && vault.data.linked === session.account;
+  const canLink = !!session.vault && !!vault.data && vault.data.linked !== undefined && !vaultLinked && !!wallet?.passkey;
   const claim = snap?.status.inheritance_after;
   const last = Number(snap?.status.last_owner_activity ?? 0);
   const idleDays = last ? Math.floor((Date.now() / 1000 - last) / 86400) : null;
 
   return (
-    <Section icon={HeartPulse} title="If something happens to me" desc="After 180 days with no activity from you, a guardian can start a transfer to your heir. It then waits 30 days and you can stop it. Your vault has its own switch, with its own heir and its own clock: keep both set below.">
+    <Section icon={HeartPulse} title="If something happens to me" desc="After 180 days with no activity from you, a guardian can start a transfer to your heir. It then waits 30 days and you can stop it. Your vault has its own switch and its own heir; once it's linked, using your Lifeboat keeps its clock fresh too.">
       <div className="rounded-xl bg-black/20 px-3 py-2 text-xs">
         <div>Heir: {cfg.data?.heir ? <span className="font-mono">{short(cfg.data.heir, 6)}</span> : <span className="text-muted-foreground">not set</span>}</div>
         <div className="text-muted-foreground">Last activity: {idleDays == null ? "…" : idleDays === 0 ? "today" : `${idleDays} days ago`}</div>
         {!!session.vault && (
           <div className="mt-1 text-muted-foreground">
             Vault heir: {vault.data?.heir ? <span className="font-mono">{short(vault.data.heir, 6)}</span> : "not set"} · vault clock: {vaultIdle == null ? "…" : vaultIdle === 0 ? "today" : `${vaultIdle} days ago`}
+            {vaultLinked && <span> (follows your Lifeboat)</span>}
           </div>
         )}
       </div>
+      {canLink && (
+        <div className="mt-3 rounded-xl bg-wait/10 p-3 text-xs ring-1 ring-wait/30">
+          <div className="font-medium text-wait">Your vault doesn't see you using Lifeboat</div>
+          <div className="text-muted-foreground">Until it's linked, only "I'm still here" resets the vault's clock. Link it once and everyday use counts. Linking can only delay the vault's switch, never bring it forward.</div>
+          <Button size="sm" variant="secondary" className="mt-2" disabled={!!busy} onClick={() => run("vlink", async () => (await vaultClient(session.vault)).linkAccount(passkeySigner(wallet!.passkey), session.account), "Linked. Using your Lifeboat now keeps your vault's clock fresh.")}>
+            {busy === "vlink" && <Loader2 className="animate-spin" />} Link my vault to this Lifeboat
+          </Button>
+        </div>
+      )}
       {vaultBehind && (
         <div className="mt-3 rounded-xl bg-wait/10 p-3 text-xs ring-1 ring-wait/30">
           <div className="font-medium text-wait">Your vault doesn't have this heir yet</div>
@@ -259,11 +275,11 @@ export function HeirSection({ session, snap, refresh, wallet }: { session: Sessi
             "hb",
             async () => {
               const r = await (await client(session.account)).heartbeat(session.owner);
-              // The vault's clock is separate; without this, it would run out while you use the app every day.
-              if (session.vault && wallet?.passkey) return (await vaultClient(session.vault)).heartbeat(passkeySigner(wallet.passkey));
+              // A linked vault reads the account's clock; an unlinked one needs its own heartbeat.
+              if (session.vault && wallet?.passkey && !vaultLinked) return (await vaultClient(session.vault)).heartbeat(passkeySigner(wallet.passkey));
               return r;
             },
-            "Noted: you're active. Both 180-day clocks restart (account and vault).",
+            "Noted: you're active. Your 180-day clock restarts, for your vault too.",
           )
         }
       >

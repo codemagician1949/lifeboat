@@ -17,3 +17,4 @@ lifeboat-common = { workspace = true }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 test-utils = { workspace = true }
+lifeboat-account = { workspace = true }
