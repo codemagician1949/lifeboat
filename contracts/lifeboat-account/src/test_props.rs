@@ -75,8 +75,18 @@ fn window_sum(log: &[(u64, i128)], now: u64) -> i128 {
         .sum()
 }
 
+/// Random cases per invariant: 48 by default, so `cargo test` stays quick.
+/// For a deep run, set `LIFEBOAT_PROPTEST_CASES`, e.g.
+/// `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release props`.
+fn cases() -> u32 {
+    std::env::var("LIFEBOAT_PROPTEST_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(48)
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 48, max_shrink_iters: 64, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(), max_shrink_iters: 64, ..ProptestConfig::default() })]
 
     #[test]
     fn money_only_leaves_to_owner_chosen_destinations(actions in prop::collection::vec(act(), 1..30)) {

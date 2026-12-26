@@ -19,6 +19,16 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 <p align="center"><sub>Real screens from the live app, captured by <code>web:e2e</code>; rebuild with <code>python3 scripts/make-gif.py</code>.</sub></p>
 
 > ### Check it in 2 minutes
+> **The three strongest claims, each one transaction on testnet** (from the Dec 26 `demo:e2e` run; Mum's Lifeboat is [`CDKO7DZ7…NF5Y`](https://stellar.expert/explorer/testnet/contract/CDKO7DZ7BP5UPBC3RUY5BW5CYCB55YIGX5DDCDMKIFF4F3JF6PYGNF5Y)):
+>
+> | Claim | Contract | Transaction |
+> |---|---|---|
+> | **Vetoed:** the guardian stopped a forced transfer with an ML-DSA-65 signature, checked on-chain by Protocol 30's post-quantum verifier. No money moved | Mum's Lifeboat [`CDKO7DZ7…NF5Y`](https://stellar.expert/explorer/testnet/contract/CDKO7DZ7BP5UPBC3RUY5BW5CYCB55YIGX5DDCDMKIFF4F3JF6PYGNF5Y) | [`e179c5aa…`](https://stellar.expert/explorer/testnet/tx/e179c5aa38e26a193ba3bb6baa6ee20174d9a3b7185af8b595c296812d76b291) (4,429,485 CPU instructions) |
+> | **Duress:** the decoy really paid the robber, while the freeze-only key silently froze the real Lifeboat | decoy [`CCUH66BD…WKYL`](https://stellar.expert/explorer/testnet/contract/CCUH66BDJMV34CP5GO4Z2ZLTWT46F5G3EJV6FHIKZC4ZTQZM6PQZWKYL); Mum's Lifeboat | pay [`6acc7055…`](https://stellar.expert/explorer/testnet/tx/6acc7055177bfd501fc573549ece8fcd69d4d48c6dd6c8af1218e33aedf73eb8), freeze [`762828f8…`](https://stellar.expert/explorer/testnet/tx/762828f8d793eeb83b7cbf4da1f02b680382e31bd5354a0b997531c3ab6766ce) |
+> | **Rescued only to the vault:** the guardian's rescue sent everything to Mum's own vault and nowhere else | Mum's Lifeboat → vault [`CBDVA5BF…HDMI`](https://stellar.expert/explorer/testnet/contract/CBDVA5BFVQGRT5GJJGJU7S6ZUQNWJS2W63O72SFVJ6PT76BZLLRMHDMI) | [`79f71447…`](https://stellar.expert/explorer/testnet/tx/79f714475310e773d6cf672f12bbde0c27c373339de52dae1bd9addd5ab981eb) |
+>
+> The [proof page](https://lifeboat-theta.vercel.app/proof) re-checks all three in your browser: what each transaction called and where every unit of money went.
+>
 > - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
 >   - Your browser checks 24 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for; the page itself can't send data to unlisted servers.
 >   - Same checks from a terminal: `bun run proof` (**23/23**, exit code 0; the browser-lock check needs a browser).
@@ -27,12 +37,8 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 >   - No wallet or XLM needed.
 > - **Run it yourself:** `bun install && bun run demo`. This starts the local app and API against the deployed testnet contracts.
 > - **Replay every scene on testnet:** `bun run demo:e2e`. It runs 25 scenes in about 2 minutes and writes the tx hashes to [`deployments/testnet-demo.json`](deployments/testnet-demo.json).
-> - **Key transactions** (stellar.expert, testnet, from the last `demo:e2e` run):
->   - [guardian ML-DSA-65 veto](https://stellar.expert/explorer/testnet/tx/e179c5aa38e26a193ba3bb6baa6ee20174d9a3b7185af8b595c296812d76b291)
->   - [decoy pays the robber](https://stellar.expert/explorer/testnet/tx/6acc7055177bfd501fc573549ece8fcd69d4d48c6dd6c8af1218e33aedf73eb8)
->   - [silent freeze](https://stellar.expert/explorer/testnet/tx/762828f8d793eeb83b7cbf4da1f02b680382e31bd5354a0b997531c3ab6766ce)
->   - [rescue to the vault](https://stellar.expert/explorer/testnet/tx/79f714475310e773d6cf672f12bbde0c27c373339de52dae1bd9addd5ab981eb)
->   - [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/73c76d7a9e0dee1bee4e1ea13b4702f1468d6c19f87594c394c2c0fdfbaf7417)
+> - **More transactions** (stellar.expert, testnet, from the last `demo:e2e` run):
+>   - the three above, plus [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/73c76d7a9e0dee1bee4e1ea13b4702f1468d6c19f87594c394c2c0fdfbaf7417)
 > - **Factory:** [`CDWRBR7S…ESO3`](https://stellar.expert/explorer/testnet/contract/CDWRBR7SLQCKUAUNVQ5BX5GXPA6QJUUCF7B3GMV46PJ25XPTABZOESO3). It was deployed from the attested [v0.3.0 release](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0); the full table is below.
 
 ### Judges' guide
@@ -154,7 +160,7 @@ Sources:
 
 One exception, stated plainly: **owner recovery.** If you lose every device, a guardian proposes new owner keys. That waits 7 days, your devices show a red banner, and only you can cancel it. If you don't cancel within 7 days, whoever holds the new keys is the owner, and from then on chooses destinations like any owner, within the same caps, delays and guardian vetoes. Any social-recovery wallet has this trade-off. Ours is visible and slow, and a guardian can never shorten it.
 
-Money can leave a Lifeboat only in these five ways. No other way exists, and a property test enforces it (`money_only_leaves_to_owner_chosen_destinations`).
+Money can leave a Lifeboat only in these five ways. No other way exists. A property test throws random mixes of instant spends, queued transfers, executes, cancels, vetoes, early approvals, freezes, unfreezes and rescues at the real contract and checks after every step that each unit of money that left went to the owner's recipient or the vault (`money_only_leaves_to_owner_chosen_destinations`: 10,000 random sequences passed on Dec 26, 500 on every CI push). Scheduled payments and inheritance aren't in those random mixes; their own tests check they pay only the committed recipient or heir (`scheduled_payment_pays_only_the_committed_recipient`, `inheritance_needs_180_days_then_30_more`).
 
 | # | Exit | Who chose the destination |
 |---|---|---|
@@ -365,7 +371,7 @@ The full table has **54 attacks**, each with the test that proves the defence: [
 | Layer | Result |
 |---|---|
 | Rust unit + property tests (account 67, scam-radar 24, price-guard 14, vault 20, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **149 passed** |
-| Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
+| Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes. **10,000 random cases each passed** (Dec 26, 860 s: `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props`); CI runs 500 each on every push, plain `cargo test` 48 |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 33 of 33 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535). Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **99 passed** in 13 files |

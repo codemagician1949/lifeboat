@@ -17,6 +17,10 @@ jobs:
       - run: stellar contract build --package lifeboat-account
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # The 3 property invariants again, with 500 random cases each instead
+      # of the default 48 (a deeper run: LIFEBOAT_PROPTEST_CASES=10000).
+      - name: Property tests, 500 cases each
+        run: LIFEBOAT_PROPTEST_CASES=500 cargo test -p lifeboat-account --release test_props
       - name: Wasm size check (account < 128 KiB)
         run: |
           s=$(stat -c%s target/wasm32v1-none/release/lifeboat_account.wasm); echo "lifeboat_account.wasm $s bytes"; [ "$s" -lt 131072 ]
