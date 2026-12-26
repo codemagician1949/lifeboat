@@ -67,7 +67,7 @@ A helper, not the innovation: when a transfer is queued, the guardian sees the *
 
 The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). Rescue is the most powerful path, so it uses the signature that's hardest to forge.
 
-**Every veto protects everyone, and you don't have to say who was targeted.** A guardian can report a scammer to the shared scam radar *anonymously*: a Semaphore zero-knowledge proof, made on the guardian's phone and verified on-chain with Protocol 30's BN254 host functions, says "a guardian of an established Lifeboat reports this address" without saying which one.
+**Every veto protects everyone, and you don't have to say who was targeted.** A guardian can report a scammer to the shared scam radar *anonymously*: a Semaphore zero-knowledge proof, made on the guardian's phone and verified on-chain with Soroban's BN254 host functions (added in Protocol 25, "X-Ray"), says "a guardian of an established Lifeboat reports this address" without saying which one.
 
 ### How it compares (checked Dec 17, 2026)
 
@@ -114,7 +114,10 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
 - Nigeria received about **$21.8–22.8 billion** in remittances in 2025 (CBN about $21.8bn; World Bank about $22.8bn), the most in Sub-Saharan Africa (over 35% of the region's flows).
 - Sending $200 to Sub-Saharan Africa costs about **8.5%** on average (World Bank Remittance Prices Worldwide, Q3 2025), the most expensive receiving region.
 - Nigeria ranked **6th** in Chainalysis's 2025 Global Crypto Adoption Index and **2nd** on its grassroots sub-index, with about **$92bn** received on-chain from July 2024 to June 2025.
-- "One chance" robberies, in which victims are forced to empty their accounts with PoS machines or bank apps, are reported in Lagos every month.
+- Forced transfers at gunpoint are a documented pattern in Nigeria, not a hypothetical (we found no national statistics, so we cite cases rather than a rate):
+  - **Lagos, Aug 2025:** police arrest a "one chance" gang leader whose victims were made to empty their accounts through PoS machines and bank apps.
+  - **Rivers State, May 2026:** five police officers are dismissed for abducting people at unlawful stop-and-searches and forcing them to open their **bank and crypto apps** and transfer millions of naira.
+  - **Kano, Dec 2026:** armed men invade a home in Gwazaye Quarters and force the occupant to transfer ₦1.9m from his bank account (police statement of Dec 24; suspects charged, not yet tried).
 
 **What it costs us to serve one family** (measured on testnet from the 15 demo transactions; see `bun run proof`):
 
@@ -141,7 +144,9 @@ Sources:
 - [Remittance cost, Q3 2025](https://www.africanexponent.com/chart-of-the-day-sending-200-home-to-sub-saharan-africa-costs-8-46-percent/)
 - [Chainalysis 2025 ranking](https://technext24.com/?p=260019)
 - [Nigeria's $92bn on-chain value](https://businessamlive.com/nigeria-tops-sub-saharan-africas-crypto-market-with-92bn-in-value/)
-- [One-chance gangs and PoS transfers](https://www.vanguardngr.com/2025/08/lagos-police-nab-notorious-one-chance-gang-leader-two-others/)
+- [Lagos one-chance gang and PoS transfers (Vanguard)](https://www.vanguardngr.com/2025/08/lagos-police-nab-notorious-one-chance-gang-leader-two-others/)
+- [Rivers officers dismissed over forced bank and crypto transfers (Arise TV)](https://www.arise.tv/police-dismiss-prosecute-five-officers-over-alleged-armed-robbery-kidnapping-other-misconduct/), [also The Will](https://thewillnews.com/police-crack-down-on-rogue-officers-in-rivers-dismiss-five/)
+- [Kano forced ₦1.9m transfer (Leadership)](https://leadership.ng/kano-police-arrest-five-armed-robbery-suspects-recover-guns-n1-9m/), [also Tribune](https://tribuneonlineng.com/kano-police-arrest-five-armed-robbery-suspects-recover-guns-n1-9m/)
 
 ## What Lifeboat guarantees
 
