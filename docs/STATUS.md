@@ -6,7 +6,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 
 | Area | Proof |
 |---|---|
-| **Contracts:** account, vault, factory, price-guard, scam-radar | 147 Rust tests (account 66, scam-radar 24, price-guard 14, vault 19, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
+| **Contracts:** account, vault, factory, price-guard, scam-radar | 149 Rust tests (account 67, scam-radar 24, price-guard 14, vault 20, common 9, factory 5, shared vectors 1, plus the 9 policy unit tests run again by `policy-proofs`). Includes 3 proptest invariants and 2 cargo-fuzz targets |
 | **Verified build** | Release [v0.3.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0) (Dec 26; earlier: v0.1.0, v0.2.0). Built twice in CI, byte-identical; Sigstore attestation per Wasm; `source_repo`/`source_rev`/`source_sha256` in the Wasm metadata. **All six testnet contracts were deployed from these files**: on-chain Wasm hash = `SHA256SUMS` (checked with `stellar contract fetch`) |
 | **Stellar Registry** (testnet) | 5 Wasm published as `unverified/lifeboat-*@0.3.0` (0.1.0 also listed); the factory, price-guard and scam-radar names point at the v0.3.0 contracts. Tx links in `deployments/testnet.json → registry` |
 | **Guardian ML-DSA-65:** veto, freeze, rescue, early release | `demo:e2e`: 25/25 scenes on the release-built contracts (Dec 26, v0.3.0), including the vault link: the vault refuses an account that doesn't name it, and after linking, Mum's later account actions moved the vault's clock. Veto = 4,429,485 CPU instructions. Hashes in `deployments/testnet-demo.json` |

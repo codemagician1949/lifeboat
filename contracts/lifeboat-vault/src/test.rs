@@ -413,6 +413,37 @@ fn heartbeat_voided_claim_is_replaced_after_180_more_days() {
 }
 
 #[test]
+fn after_inheritance_pays_out_a_later_deposit_can_only_follow_to_the_heir() {
+    // The claim stays stored after it pays. A later deposit can be swept
+    // again without a new wait, but only to the same committed heir, and the
+    // owner coming back voids it.
+    let s = S::new(false);
+    let assets = vec![&s.env, s.usdc.clone()];
+    s.advance(181 * DAY);
+    assert_eq!(s.start(), Ok(()));
+    s.advance(30 * DAY);
+    s.v.execute_inheritance(&assets);
+    assert_eq!(s.bal(&s.heir), 10_000 * USD);
+    StellarAssetClient::new(&s.env, &s.usdc)
+        .mock_all_auths()
+        .mint(&s.v.address, &(500 * USD));
+    s.v.execute_inheritance(&assets);
+    assert_eq!(s.bal(&s.heir), 10_500 * USD);
+    assert_eq!(s.bal(&s.v.address), 0);
+    // The owner turns out to be alive: the old claim can't pay again.
+    StellarAssetClient::new(&s.env, &s.usdc)
+        .mock_all_auths()
+        .mint(&s.v.address, &(500 * USD));
+    s.advance(DAY);
+    s.v.heartbeat(&s.owner_ok(&VaultAction::Heartbeat));
+    assert_eq!(
+        s.v.try_execute_inheritance(&assets),
+        Err(Ok(Error::OwnerStillActive))
+    );
+    assert_eq!(s.bal(&s.v.address), 500 * USD);
+}
+
+#[test]
 fn linking_never_brings_the_switch_forward() {
     // The account has been idle far longer than the vault: linking it must
     // not make the owner look inactive sooner.

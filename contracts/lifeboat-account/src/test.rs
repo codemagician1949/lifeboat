@@ -1346,6 +1346,37 @@ fn voided_inheritance_claim_does_not_block_a_later_one() {
 }
 
 #[test]
+fn after_inheritance_pays_out_a_later_deposit_can_only_follow_to_the_heir() {
+    // The claim stays stored after it pays. A later deposit can be swept
+    // again without a new wait, but only to the same committed heir, and the
+    // owner coming back voids it.
+    let s = Setup::new(1);
+    let assets = vec![&s.env, s.usdc.clone()];
+    s.advance(181 * DAY);
+    s.acct
+        .start_inheritance(&s.gsig(0, GuardianAction::StartInheritance));
+    s.advance(30 * DAY);
+    s.acct.execute_inheritance(&assets);
+    assert_eq!(s.bal(&s.usdc, &s.heir), 50_000 * USD);
+    StellarAssetClient::new(&s.env, &s.usdc)
+        .mock_all_auths()
+        .mint(&s.acct.address, &(300 * USD));
+    s.acct.execute_inheritance(&assets);
+    assert_eq!(s.bal(&s.usdc, &s.heir), 50_300 * USD);
+    // The owner turns out to be alive: the old claim can't pay again.
+    StellarAssetClient::new(&s.env, &s.usdc)
+        .mock_all_auths()
+        .mint(&s.acct.address, &(300 * USD));
+    s.advance(DAY);
+    assert_eq!(s.check(vec![&s.env]), Ok(()));
+    assert_eq!(
+        s.acct.try_execute_inheritance(&assets),
+        Err(Ok(Error::OwnerStillActive))
+    );
+    assert_eq!(s.bal(&s.usdc, &s.acct.address), 300 * USD);
+}
+
+#[test]
 fn live_inheritance_claim_blocks_a_second_one() {
     let s = Setup::new(2);
     s.advance(181 * DAY);

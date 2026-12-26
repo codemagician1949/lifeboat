@@ -42,7 +42,7 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 | **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 24 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 27/27 against the live site |
 | **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/6acc7055177bfd501fc573549ece8fcd69d4d48c6dd6c8af1218e33aedf73eb8), [silent freeze](https://stellar.expert/explorer/testnet/tx/762828f8d793eeb83b7cbf4da1f02b680382e31bd5354a0b997531c3ab6766ce), [rescue to vault](https://stellar.expert/explorer/testnet/tx/79f714475310e773d6cf672f12bbde0c27c373339de52dae1bd9addd5ab981eb) |
 | **Market fit (25)** | [Who pays, and why](#who-pays-and-why): cited remittance figures, measured cost to serve, the first buyer. Honest traction: [/stats](https://lifeboat-theta.vercel.app/stats) splits outside users from ours |
-| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 52 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 99 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
+| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 54 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 99 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
 
 ---
 
@@ -242,7 +242,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | Command | What it proves | Last result |
 |---|---|---|
 | `bun run proof` | 23 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state (including the vault keeping time by its account), a live zero-knowledge proof check, the CCTP deposit, CI | **23/23** |
-| `cargo test --workspace` | contracts, property tests, shared vectors | **147 passed** |
+| `cargo test --workspace` | contracts, property tests, shared vectors | **149 passed** |
 | `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge, Move in (SEP-5), stats source split | **99 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **25/25 scenes** in 114 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
@@ -342,7 +342,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **52 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **54 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
@@ -364,7 +364,7 @@ The full table has **52 attacks**, each with the test that proves the defence: [
 
 | Layer | Result |
 |---|---|
-| Rust unit + property tests (account 66, scam-radar 24, price-guard 14, vault 19, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **147 passed** |
+| Rust unit + property tests (account 67, scam-radar 24, price-guard 14, vault 20, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **149 passed** |
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 33 of 33 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535). Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
