@@ -151,6 +151,15 @@ await page.waitForTimeout(1500);
 await shot(page, "home");
 const account = (await page.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!).account)) as string;
 {
+  // Onboarding linked the vault to this Lifeboat, so everyday use keeps the vault's 180-day clock fresh.
+  const { Chain } = await import("../packages/sdk/src/index.ts");
+  const cfg = (await (await fetch(`${API}/config`)).json()) as { rpcUrl: string; passphrase: string; relayer: string };
+  const vault = (await page.evaluate(() => JSON.parse(localStorage.getItem("lifeboat.wallet.v1")!).vault)) as string;
+  const linked = await new Chain(cfg.rpcUrl, cfg.passphrase).read(cfg.relayer, vault, "account");
+  if (linked !== account) throw new Error(`onboarding didn't link the vault: vault.account() = ${linked}`);
+  ok(`onboarding linked the vault to this Lifeboat (vault.account() = ${account.slice(0, 8)}…)`);
+}
+{
   const w = await who();
   // Onboarding makes two Lifeboats (the wallet and its decoy). "ours" can also grow from other runs
   // in parallel (the indexer sees every factory deploy), so only the direction is checked there.

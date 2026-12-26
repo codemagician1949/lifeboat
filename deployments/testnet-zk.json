@@ -1,7 +1,7 @@
 {
-  "radar": "CDOO3LIRAMGMOPUSGUMEIWSVA5DQECNJYQ2UGAR52HUG5PIACKENTOX5",
-  "ranAt": "2026-12-17T08:17:36.993Z",
-  "verifyTx": "https://stellar.expert/explorer/testnet/tx/ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e",
+  "radar": "CAY24IQHUS3AB27Z2XLFL26JW3ZMYO23O77V3PATTDBV4FUD4UHQPL54",
+  "ranAt": "2026-12-26T10:15:43.273Z",
+  "verifyTx": "https://stellar.expert/explorer/testnet/tx/e323f6cb92142fe162501bc513a69396e40c6660586733b32487f7f79580f4f4",
   "cpuInstructions": 32681227,
   "proof": {
     "target": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
@@ -18,7 +18,7 @@
     {
       "check": "a member's proof verifies on-chain",
       "ok": true,
-      "detail": "returned true; 32,681,227 CPU instructions (depth 2, 4 public inputs); tx ba64429e1b0e6c4184164e52c13ee01b20c98e7eed6a3bf6675f566b3170121e"
+      "detail": "returned true; 32,681,227 CPU instructions (depth 2, 4 public inputs); tx e323f6cb92142fe162501bc513a69396e40c6660586733b32487f7f79580f4f4"
     },
     {
       "check": "the same proof can't report another address",

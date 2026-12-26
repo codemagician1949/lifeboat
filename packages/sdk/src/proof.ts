@@ -222,6 +222,21 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
     if (cfg.vault !== inp.demo.vault) throw new Error(`config().vault is ${cfg.vault}`);
     return `config().vault = ${short(cfg.vault)}; ${cfg.guardians.length} guardian(s), each a SHA-256 of an ML-DSA-65 public key`;
   });
+  await attempt("live", "Mum's vault keeps time by her Lifeboat: her account activity counts as activity for the vault's 180-day switch", `${EXPERT}/contract/${inp.demo.vault}`, async () => {
+    const val = async (cid: string, fn: string) => {
+      const sim = await read(cid, fn);
+      if (rpc.Api.isSimulationError(sim)) throw new Error(`${fn}: ${sim.error.slice(0, 120)}`);
+      return scValToNative(sim.result!.retval);
+    };
+    const linked = (await val(inp.demo.vault, "account")) as string | undefined;
+    if (linked !== inp.demo.account) throw new Error(`vault.account() is ${linked ?? "none"}`);
+    const acct = BigInt(((await val(inp.demo.account, "status")) as { last_owner_activity: bigint }).last_owner_activity);
+    const own = BigInt((await val(inp.demo.vault, "own_activity")) as bigint);
+    const last = BigInt((await val(inp.demo.vault, "last_activity")) as bigint);
+    const want = acct > own ? acct : own;
+    if (last !== want) throw new Error(`vault.last_activity() = ${last}, expected max(account ${acct}, own ${own})`);
+    return `vault.account() = ${short(linked)}; last_activity() = ${last} = max(account's ${acct}, vault's own ${own})`;
+  });
   const vetoed = inp.demo.scenes.findIndex((s) => /queued and waits/.test(s.scene)) >= 0 ? 1n : null;
   if (vetoed != null) {
     await attempt("live", "Anyone may call execute(), yet nobody can push the vetoed transfer through", `${EXPERT}/contract/${inp.demo.account}`, async () => {
@@ -272,7 +287,7 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   }
 
   // 6. CI on main.
-  await attempt("ci", "CI on main passes (fmt, clippy, 137 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
+  await attempt("ci", "CI on main passes (fmt, clippy, 147 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
     const runs = await getJson(`https://api.github.com/repos/${repo}/actions/runs?branch=main&per_page=10`);
     const done = (runs.workflow_runs as { name: string; status: string; conclusion: string; html_url: string; head_sha: string }[]).find(
       (r) => r.name.toLowerCase() === "ci" && r.status === "completed",

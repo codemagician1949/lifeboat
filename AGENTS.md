@@ -19,7 +19,7 @@ Offline:
 | `SKIP_TESTNET=1 bun run verify` | `PASS: all 7 steps` (fmt, build the account Wasm, clippy, cargo test, bun test, tsc, web build) | ~2 min |
 | `cargo test --workspace` | `test result: ok.` for each crate; 137 tests in total | ~1 min |
 | `bun test` | `97 pass` / `0 fail` (13 files) | ~3 s |
-| `bun run proof` | 22 lines starting `✔`, then `PASS: 22/22 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often) | ~20 s |
+| `bun run proof` | 23 lines starting `✔`, then `PASS: 23/23 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often) | ~20 s |
 | `cargo kani -p policy-proofs -j 4 --output-format terse` | `Complete - 33 successfully verified harnesses, 0 failures, 33 total.` | ~10 min with 5 threads; the slowest, `rolling_cap_slot_00`, ~5 min |
 
 Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
@@ -27,7 +27,7 @@ Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 | Command | Expected last lines | Time |
 |---|---|---|
 | `bun run verify` | `PASS: all 15 steps`: including `proof` and CCTP (on a fresh clone without the funded EVM key, CCTP reports SKIPPED and the summary reads `PASS: all 14 steps (1 skipped)`). A fresh clone makes its own throwaway testnet keys in `.lifeboat/`; the demo replay and the anchor test then deploy their own vault, decoy and Lifeboat instead of using the shared demo ones (checked from a clean clone on Dec 21) | ~8 min |
-| `bun run demo:e2e` | `PASS: 22 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
+| `bun run demo:e2e` | `PASS: 25 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
 | `bun run deposit:e2e` | 3 `✔` lines (balance +25 XLM, recipient is the C-address, `to_muxed_id`), then `PASS` | ~30 s |
 | `bun run migrate:e2e` | A plan line (moves 9998 XLM, 2 XLM stays), 2 `✔` lines (Lifeboat +9998 XLM, old wallet keeps its reserve), then `PASS` | ~30 s |
 | `bun run example:protected` | `PASS: 5 checks` | ~1 min |
@@ -45,8 +45,8 @@ Against the live backend (`API=https://api-production-49a0475c.up.railway.app`):
 | `curl $API/health` | `{"ok":true,"service":"lifeboat-api","network":"testnet",…}` | |
 | `API_URL=$API bun run services:e2e` | `PASS: 20 backend checks` | ~2 min |
 | `API_URL=$API bun run mcp:e2e` | `8/8 PASS` | ~1 min |
-| `WEB_URL=https://lifeboat-theta.vercel.app API_URL=$API bun run web:e2e` | `PASS: 26 browser checks` (needs Google Chrome) | ~5 min |
-| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 26 browser checks` | ~5 min |
+| `WEB_URL=https://lifeboat-theta.vercel.app API_URL=$API bun run web:e2e` | `PASS: 27 browser checks` (needs Google Chrome) | ~5 min |
+| `bun run web:e2e` (local: `bun run api` and `vite preview` in `apps/web`) | `PASS: 27 browser checks` | ~5 min |
 | `bun run demo` | `[api] lifeboat-api on :8787 …` then `Open http://localhost:5173` | 10 s |
 
 `bun run verify` also runs `services:e2e` and `mcp:e2e` when `API_URL` is set, `web:e2e` when `WEB_URL` is set, and Kani when `KANI=1` is set.

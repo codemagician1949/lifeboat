@@ -215,10 +215,10 @@ We have not watched a real testnet account archive: the minimum persistent TTL m
 The testnet contracts are deployed from those release files (`WASM_DIR=<dir> bun run deploy`). Anyone can check:
 
 ```bash
-gh release download v0.1.0 -R codemagician1949/lifeboat
-gh attestation verify lifeboat-account_v0.1.0.wasm -R codemagician1949/lifeboat
+gh release download v0.3.0 -R codemagician1949/lifeboat
+gh attestation verify lifeboat-account_v0.3.0.wasm -R codemagician1949/lifeboat
 sha256sum -c SHA256SUMS                # then compare with deployments/testnet.json → wasm
-stellar contract info meta --wasm lifeboat-account_v0.1.0.wasm
+stellar contract info meta --wasm lifeboat-account_v0.3.0.wasm
 ```
 
 ## Web app

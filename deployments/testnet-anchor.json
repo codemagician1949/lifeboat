@@ -1,27 +1,27 @@
 {
   "anchor": "testanchor.stellar.org",
-  "account": "CBUOWJQWGKAS53X6U277PXKZURDYYK6T7ILRAUP7OLPQRJYX2VGCAW2Q",
-  "at": "2026-12-16T23:16:24.888Z",
+  "account": "CDKEATLSRRES2SBXGDNEL2LLUZ4BSHO3YJ2Q6Y5ZY3FMQ6QKQF7WWUCU",
+  "at": "2026-12-26T10:12:27.593Z",
   "smallCashOut": {
-    "id": "f185f1b2-8d42-4728-8f00-ea4247b4b659",
-    "muxed": "MBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BWT6AXIO4C5DLC5SR6",
-    "tx": "14b0d39289ab8e4830d6c151d4fa891357a6c709f6ba7040c896073d2ad8bb79",
+    "id": "4773bdd3-4020-4df2-ba41-f8dde89b89ec",
+    "muxed": "MBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BWMA56IDL7XA2DGGHY",
+    "tx": "4559012ec3d0ba41918a2b02eb1b197bf3d74b186ac4fb5f0e2c81551816ccdb",
     "status": "completed"
   },
   "bigCashOut": {
-    "id": "5cd844ec-a804-4df8-96eb-8ddd80fe44bb",
-    "muxed": "MBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BWKUYFDE5NCT5OJLH6",
-    "queueTx": "ad7ffdaeca7adf87dfb19b6fc5672650df4899378e879bebce04227410ff7759",
-    "approveTx": "af6174f71145ae6233039525944a5b464d8f709e9cb8ce9fe23386c9d9d70343",
+    "id": "cfc7b98a-b261-42f4-9e48-93c9c353bf66",
+    "muxed": "MBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BWYO4IO6OV6MVX4IZE",
+    "queueTx": "462178839df5062f0984cd9f3edd3917fffdb68c37961b079e984fff0479cfa2",
+    "approveTx": "9dbcec5504f3f3e1c5a843ce82cd6eb03ec1b3e20f3501de474b36306e1e481f",
     "status": "error",
     "anchorMessage": "Empty collection can't be reduced.",
-    "anchorSawTx": "af6174f71145ae6233039525944a5b464d8f709e9cb8ce9fe23386c9d9d70343"
+    "anchorSawTx": "9dbcec5504f3f3e1c5a843ce82cd6eb03ec1b3e20f3501de474b36306e1e481f"
   },
   "topUp": {
-    "id": "085454c5-9340-472f-b1b4-7c799950b3fb",
+    "id": "d9b0b110-b10f-43fe-bfd3-13283d541b2d",
     "status": "completed",
     "received": "45000000",
-    "tx": "4d70686a1080d84c491ffde9a5763aa372cee6edc342f7cb1ee73087a0c73976"
+    "tx": "43452d80b44514aba1f0bc2775f9dee02c1d55445efb1879c2c6ae5f5e7e57e1"
   },
   "results": [
     {
@@ -32,12 +32,12 @@
     {
       "name": "Small cash-out: paid the anchor's muxed address instantly; anchor says completed",
       "ok": true,
-      "detail": "14b0d39289ab8e4830d6c151d4fa891357a6c709f6ba7040c896073d2ad8bb79"
+      "detail": "4559012ec3d0ba41918a2b02eb1b197bf3d74b186ac4fb5f0e2c81551816ccdb"
     },
     {
       "name": "Big cash-out queues; the contract keeps the anchor's memo id through the wait",
       "ok": true,
-      "detail": "ad7ffdaeca7adf87dfb19b6fc5672650df4899378e879bebce04227410ff7759"
+      "detail": "462178839df5062f0984cd9f3edd3917fffdb68c37961b079e984fff0479cfa2"
     },
     {
       "name": "While queued, nothing has reached the anchor (it can still be vetoed)",
@@ -47,12 +47,12 @@
     {
       "name": "Guardian releases it early; the anchor matches the payment to this withdrawal by memo id",
       "ok": true,
-      "detail": "af6174f71145ae6233039525944a5b464d8f709e9cb8ce9fe23386c9d9d70343"
+      "detail": "9dbcec5504f3f3e1c5a843ce82cd6eb03ec1b3e20f3501de474b36306e1e481f"
     },
     {
       "name": "Top-up: the anchor deposits to the Lifeboat's C-address",
       "ok": true,
-      "detail": "4d70686a1080d84c491ffde9a5763aa372cee6edc342f7cb1ee73087a0c73976"
+      "detail": "43452d80b44514aba1f0bc2775f9dee02c1d55445efb1879c2c6ae5f5e7e57e1"
     }
   ]
 }

@@ -13,7 +13,7 @@ Lifeboat
 Crypto has no undo button. Lifeboat adds one.
 
 ## Check every claim first (no install)
-**https://lifeboat-theta.vercel.app/proof**: your browser checks 23 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 22 that don't need a browser).
+**https://lifeboat-theta.vercel.app/proof**: your browser checks 24 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 22 that don't need a browser).
 
 ## Links
 - Live app (testnet): https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (creates a real testnet Lifeboat with a passkey; no wallet needed)
@@ -82,11 +82,11 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 *(Refresh these from docs/STATUS.md before submitting.)*
 
 - Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
-- `/proof`: 23 claims checked in your browser against public sources only (`bun run proof`: the 22 that don't need a browser).
-- 50 attacks in the threat model, each with the test that proves the defence.
-- Anonymous scam report run live on testnet: guardian [join](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f), then a [report with a zero-knowledge proof](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) that doesn't reveal which Lifeboat sent it.
+- `/proof`: 24 claims checked in your browser against public sources only (`bun run proof`: the 23 that don't need a browser).
+- 52 attacks in the threat model, each with the test that proves the defence.
+- Anonymous scam report run live on testnet: guardian [join](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f), then a [report with a zero-knowledge proof](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) that doesn't reveal which Lifeboat sent it (Dec 24, on the previous radar contract; the Dec 26 redeploy started a new, empty group).
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
-- Browser e2e with a real WebAuthn passkey: 26/26 against the live site, including Move in with every request and all storage searched for the phrase. Backend and MCP e2e against the live API.
+- Browser e2e with a real WebAuthn passkey: 27/27 against the live site, including Move in with every request and all storage searched for the phrase. Backend and MCP e2e against the live API.
 - Contracts built twice in CI, byte-identical, and released with build attestations. The testnet contracts are deployed from those release files.
 
 ## Traction (honest)
