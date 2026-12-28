@@ -34,10 +34,10 @@ The rest is what makes the loop safe:
 
 ## Who pays
 
-- **First buyer: the family member abroad who already sends the money.** A son in London pays to protect his mother's wallet in Ibadan and is her guardian.
+- **First buyer: Stellar wallets and remittance apps** paying out USDC in Nigeria. `@lifeboat/sdk` adds "Protected mode" in about 10 lines; they pay per protected account for the hosted relayer, alerts and Copilot.
+- **Second buyer: the family member abroad who already sends the money.** A son in London pays to protect his mother's wallet in Ibadan and is her guardian.
   - Nigeria received about $22bn in remittances in 2025 (CBN about $21.8bn; World Bank about $22.8bn).
   - Sending $200 to Sub-Saharan Africa costs about 8.5% on average (World Bank, Q3 2025).
-- **Second buyer: Stellar wallets and remittance apps** paying out USDC in Nigeria. `@lifeboat/sdk` adds "Protected mode" in about 10 lines; they pay per protected account for the hosted relayer, alerts and Copilot.
 - **Cost to serve, measured on testnet:**
   - The whole robbery story (15 transactions: deploy, transfers, veto, freeze, rescue, vault withdrawal) cost 2.98 XLM in fees, about $0.34.
   - A veto is about $0.012; a rescue about $0.0002.

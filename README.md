@@ -2,6 +2,8 @@
 
 **Crypto has no undo button. Lifeboat adds one.**
 
+**Who pays:** wallets and remittance apps that pay out USDC to families like Mum's. They add "Protected mode" with about 10 lines of `@lifeboat/sdk` ([example](examples/protected-wallet)) and pay per protected account. Mum is the user; [details](#who-pays-and-why).
+
 **Forced. Decoy. Frozen. Vetoed. Rescued.**
 
 **The one loop it is built around:** a robber forces Mum to open her wallet. Her duress PIN opens a real decoy that really pays, while the real wallet freezes in silence. Her son in London, her guardian, gets an alert with a plain-language explanation, vetoes the pending transfer and rescues her money. The rescue can go **only to her own vault**, never anywhere a guardian chooses.
@@ -81,6 +83,7 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 - **Building blocks:** OpenZeppelin's Stellar smart accounts ship spending-limit policies, and the Smart Account Kit ships passkeys. Lifeboat uses OpenZeppelin's passkey verifier and builds its rules on top.
 - **Guardian-recovery smart wallets** on Stellar (several community and hackathon projects): recovery, timelocks and limits, the Argent pattern. None of them has a decoy or vault-only rescue.
 - **Duress wallets elsewhere** (Edge, BlueWallet, Coldcard): a duress PIN or a hidden wallet, but no on-chain freeze, guardian or rescue behind it.
+- **Duress wallets on Stellar built this month** (added Dec 28): some pair a duress decoy with an off-phone key that can withdraw everything at once, from any device, while guardians can only cancel a hold. Lifeboat deliberately has no such key: big money only ever moves after a delay, or into your own vault. A guardian can veto, freeze and rescue, but only into the vault committed in advance; the decoy is a real, funded wallet that really pays; and early release is blocked for 24 hours after any freeze.
 
 The design choice that matters most: some duress designs give a "vault" or recovery key an **instant withdrawal to any address**. Whoever steals or forces that one key gets everything, at once, wherever they like. **Lifeboat has no key like that.** No key, guardian or post-quantum signature can send big money quickly to a destination that wasn't committed in advance:
 - big owner transfers wait and can be vetoed;
@@ -103,7 +106,7 @@ An ordinary Stellar account can't be protected in place, because its key can alw
 
 ## The problem
 
-In Lagos, "one chance" is a bus that isn't a bus. Once you're inside, they take your phone, unlock it, and make you send everything. Crypto makes it worse: a transfer is final in five seconds.
+In Lagos, "one chance" is a bus that isn't a bus. Once you're inside, they take your phone, unlock it, and make you send everything. (In Aug 2025 Lagos police arrested one such gang's leader, wanted for several violent robberies: [police statement](https://x.com/LagosPoliceNG/status/1957454139299893546).) Crypto makes it worse: a transfer is final in five seconds.
 
 Remittance families are the most exposed:
 - A son in London sends dollars home, and his mother receives USDC on a phone.
@@ -114,7 +117,7 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
 
 ## Who pays, and why
 
-**First buyer: the family member abroad who already sends the money.** In our story, Tunde in London pays to protect his mother's wallet in Ibadan and is her guardian. He already pays to send money home; protection is a small add-on to that habit. **The second buyer is a Stellar wallet or remittance app** that pays out USDC to recipients in Nigeria. It adds "Protected mode" with our SDK and pays per protected account for the hosted relayer, alerts and Copilot.
+**First buyer: a Stellar wallet or remittance app** that pays out USDC to recipients in Nigeria. It adds "Protected mode" with our SDK (about 10 lines) and pays per protected account for the hosted relayer, alerts and Copilot. **The second buyer is the family member abroad who already sends the money.** In our story, Tunde in London pays to protect his mother's wallet in Ibadan and is her guardian. He already pays to send money home; protection is a small add-on to that habit.
 
 **The market** (sources below):
 - Nigeria received about **$21.8–22.8 billion** in remittances in 2025 (CBN about $21.8bn; World Bank about $22.8bn), the most in Sub-Saharan Africa (over 35% of the region's flows).
@@ -123,7 +126,6 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
 - Forced transfers at gunpoint are a documented pattern in Nigeria, not a hypothetical (we found no national statistics, so we cite cases rather than a rate):
   - **Rivers State, May 2026:** police report two groups of officers. One, at unlawful stop-and-searches, abducted victims, forcefully opened their **banking and crypto apps** and extorted millions of naira (three arrested, three at large). A separate five were dismissed and face prosecution over unlawful transfers from victims' **bank and crypto accounts**.
   - **Kano, Dec 2026:** armed men invade a home in Gwazaye Quarters and force the occupant to transfer ₦1.9m from his bank account (police statement of Dec 24; five suspects arrested, others still sought).
-  - **Lagos, Aug 2025:** police arrest a "one chance" gang leader wanted for several violent robberies; a victim's phone was among the items recovered (the reports don't say whether victims were made to transfer money).
 
 **What it costs us to serve one family** (measured on testnet from the 15 demo transactions; see `bun run proof`):
 
@@ -152,7 +154,6 @@ Sources:
 - [Nigeria's $92bn on-chain value](https://businessamlive.com/nigeria-tops-sub-saharan-africas-crypto-market-with-92bn-in-value/)
 - [Rivers: stop-and-search unit and five dismissed officers, bank and crypto apps (Arise TV)](https://www.arise.tv/police-dismiss-prosecute-five-officers-over-alleged-armed-robbery-kidnapping-other-misconduct/), [also The Will](https://thewillnews.com/police-crack-down-on-rogue-officers-in-rivers-dismiss-five/)
 - [Kano forced ₦1.9m transfer (Daily Trust)](https://dailytrust.com/police-arrest-5-suspected-robbers-recover-guns), [also Leadership](https://leadership.ng/kano-police-arrest-five-armed-robbery-suspects-recover-guns-n1-9m/), [The Sun](https://thesun.ng/kano-police-nab-five-armed-robbery-suspects-recover-rifles-vehicle-n1-9m-cash/)
-- [Lagos one-chance gang leader arrested (Vanguard)](https://www.vanguardngr.com/2025/08/lagos-police-nab-notorious-one-chance-gang-leader-two-others/), [Lagos Police statement](https://x.com/LagosPoliceNG/status/1957454139299893546)
 
 ## What Lifeboat guarantees
 
