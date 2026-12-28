@@ -287,7 +287,7 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   }
 
   // 6. CI on main.
-  await attempt("ci", "CI on main passes (fmt, clippy, 149 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
+  await attempt("ci", "CI on main passes (fmt, clippy, 150 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
     const runs = await getJson(`https://api.github.com/repos/${repo}/actions/runs?branch=main&per_page=10`);
     const done = (runs.workflow_runs as { name: string; status: string; conclusion: string; html_url: string; head_sha: string }[]).find(
       (r) => r.name.toLowerCase() === "ci" && r.status === "completed",

@@ -17,7 +17,7 @@ Offline:
 | Command | Expected last lines | Time |
 |---|---|---|
 | `SKIP_TESTNET=1 bun run verify` | `PASS: all 7 steps` (fmt, build the account Wasm, clippy, cargo test, bun test, tsc, web build) | ~2 min |
-| `cargo test --workspace` | `test result: ok.` for each crate; 149 tests in total | ~1 min |
+| `cargo test --workspace` | `test result: ok.` for each crate; 150 tests in total | ~1 min |
 | `bun test` | `99 pass` / `0 fail` (13 files) | ~3 s |
 | `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props` | `test result: ok. 3 passed; 0 failed` (the 3 property invariants, 10,000 random cases each; CI runs 500) | ~15 min (860 s on our laptop) |
 | `bun run proof` | 23 lines starting `✔`, then `PASS: 23/23 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often) | ~20 s |

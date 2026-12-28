@@ -11,7 +11,7 @@
 Everything else (limits, waiting periods, contacts, cash-out, recovery) exists to make that loop safe:
 - **Big transfers wait**, and someone you trust can stop them.
 - **A duress PIN** opens a real, funded decoy wallet that really pays, and silently freezes the real one.
-- **Rescue goes only to your own vault.** A guardian can never choose where your money goes. Two exceptions, both in the limits below: a guardian-started recovery hands the account to new keys if you don't cancel it within 7 days; and the vault pays instantly, to any address, when it gets two keys: the offline Recovery Kit plus your passkey, or plus one guardian.
+- **Rescue goes only to your own vault.** A guardian can never choose where your money goes. The one exception: a guardian-started recovery hands the account to new keys if you don't cancel it within 7 days. Even a guardian holding your Recovery Kit can only pay the vault into your own Lifeboat (v0.3.1). Your own two keys, the kit plus your passkey, pay anywhere at once (see the limits below).
 - **A guardian can't be rushed.** For 24 hours after any freeze or unfreeze, the contract blocks early release; above $1,000 it needs two guardians.
 - **Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 24 claims live in your browser.
 
@@ -83,13 +83,13 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 - **Building blocks:** OpenZeppelin's Stellar smart accounts ship spending-limit policies, and the Smart Account Kit ships passkeys. Lifeboat uses OpenZeppelin's passkey verifier and builds its rules on top.
 - **Guardian-recovery smart wallets** on Stellar (several community and hackathon projects): recovery, timelocks and limits, the Argent pattern. None of them has a decoy or vault-only rescue.
 - **Duress wallets elsewhere** (Edge, BlueWallet, Coldcard): a duress PIN or a hidden wallet, but no on-chain freeze, guardian or rescue behind it.
-- **Duress wallets on Stellar built this month** (added Dec 28): some pair a duress decoy with a single off-phone key that can withdraw everything at once, from any device, while guardians can only cancel a hold. In Lifeboat no single key can take everything: the account's big transfers wait and can be vetoed, and the vault needs two keys, one of them the offline Recovery Kit. A guardian can veto, freeze and rescue, but a rescue goes only into the vault committed in advance; the decoy is a real, funded wallet that really pays; and early release is blocked for 24 hours after any freeze.
+- **Duress wallets on Stellar built this month** (added Dec 28): some pair a duress decoy with a single off-phone key that can withdraw everything at once, from any device, while guardians can only cancel a hold. In Lifeboat no single key can take everything: the account's big transfers wait and can be vetoed, and the vault needs two keys, one of them the offline Recovery Kit; with a guardian as the second key it can pay only your own Lifeboat. A guardian can veto, freeze and rescue, but a rescue goes only into the vault committed in advance; the decoy is a real, funded wallet that really pays; and early release is blocked for 24 hours after any freeze.
 
 The design choice that matters most: some duress designs give a "vault" or recovery key an **instant withdrawal to any address**. Whoever steals or forces that one key gets everything, at once, wherever they like. **In Lifeboat no single key can do that:**
 - big owner transfers wait and can be vetoed;
 - rescue pays only the vault fixed at setup;
 - changing the vault waits 48h, and a guardian can veto it;
-- the vault itself pays instantly and to any address, but only with **two** keys: the offline Recovery Kit plus your passkey, or plus one guardian. So someone who gets both (a home invasion that finds the phone *and* the kit) can empty it. Keep the kit away from home, or with someone you trust.
+- the vault pays instantly to any address only with **your own two keys**: the offline Recovery Kit plus your passkey. The kit plus a guardian can pay only your own Lifeboat (v0.3.1, `kit_and_guardian_pay_only_the_linked_lifeboat`). So a home invasion that finds the phone *and* the kit can empty the vault. Keep the kit away from home, or with someone you trust.
 
 An empty decoy looks fake, so the owner can turn on "Make the decoy look lived-in": the keeper gives it small, normal-looking top-ups and spends over time. It's off by default, and a new decoy's history starts with just its first deposit.
 
@@ -160,9 +160,9 @@ Sources:
 
 **A guardian can never choose where your money goes, and big money never moves fast without a human check.**
 
-Two exceptions, stated plainly. The first is **owner recovery.** If you lose every device, a guardian proposes new owner keys. That waits 7 days, your devices show a red banner, and only you can cancel it. If you don't cancel within 7 days, whoever holds the new keys is the owner, and from then on chooses destinations like any owner, within the same caps, delays and guardian vetoes. Any social-recovery wallet has this trade-off. Ours is visible and slow, and a guardian can never shorten it.
+One exception, stated plainly: **owner recovery.** If you lose every device, a guardian proposes new owner keys. That waits 7 days, your devices show a red banner, and only you can cancel it. If you don't cancel within 7 days, whoever holds the new keys is the owner, and from then on chooses destinations like any owner, within the same caps, delays and guardian vetoes. Any social-recovery wallet has this trade-off. Ours is visible and slow, and a guardian can never shorten it.
 
-The second is **the vault's two-key withdrawal.** The Recovery Kit plus your passkey, or plus one guardian, moves any amount to any address at once, with no delay or veto. A guardian who also holds your kit, or works with whoever stole it, could choose where the vault's money goes. The kit is meant to live offline and away from your phone for exactly this reason. Restricting the kit-plus-guardian path to your own Lifeboat is a contract change we haven't made.
+Not an exception for guardians, but worth stating: **the vault's own two keys.** The Recovery Kit plus your passkey moves any amount to any address at once, with no delay or veto. Those are your keys, not a guardian's, but a home invasion that finds both can use them, so the kit should live away from your phone. Since v0.3.1 the Recovery Kit plus a guardian pays only your linked Lifeboat, so a guardian holding your kit still can't choose where the money goes. Vaults made before Dec 28 run v0.3.0, where that path pays anywhere.
 
 Money can leave a Lifeboat only in these five ways. No other way exists. A property test throws random mixes of instant spends, queued transfers, executes, cancels, vetoes, early approvals, freezes, unfreezes and rescues at the real contract and checks after every step that each unit of money that left went to the owner's recipient or the vault (`money_only_leaves_to_owner_chosen_destinations`: 10,000 random sequences passed on Dec 26, 500 on every CI push). Scheduled payments and inheritance aren't in those random mixes; their own tests check they pay only the committed recipient or heir (`scheduled_payment_pays_only_the_committed_recipient`, `inheritance_needs_180_days_then_30_more`).
 
@@ -252,7 +252,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | Command | What it proves | Last result |
 |---|---|---|
 | `bun run proof` | 23 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state (including the vault keeping time by its account), a live zero-knowledge proof check, the CCTP deposit, CI | **23/23** |
-| `cargo test --workspace` | contracts, property tests, shared vectors | **149 passed** |
+| `cargo test --workspace` | contracts, property tests, shared vectors | **150 passed** |
 | `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge, Move in (SEP-5), stats source split | **99 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **25/25 scenes** in 114 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
@@ -284,7 +284,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 ## Testnet contracts
 
-Every contract was deployed from the attested [v0.3.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0) release files (Dec 26: the vault now keeps time by its account, see [STATUS](docs/STATUS.md)). Each on-chain Wasm hash equals its release's `SHA256SUMS`; /proof checks this.
+Every contract was deployed from the attested [v0.3.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0) release files (Dec 26: the vault now keeps time by its account, see [STATUS](docs/STATUS.md)). Each on-chain Wasm hash equals its release's `SHA256SUMS`; /proof checks this. **New vaults** (from Dec 28) are deployed from the attested [v0.3.1](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.1) vault, whose Recovery Kit + guardian path pays only the linked Lifeboat (on-chain hash `4666c40d…`, as in its `SHA256SUMS`); the shared demo vault stays on v0.3.0, because it never enabled that path.
 
 | Contract | ID |
 |---|---|
@@ -359,7 +359,7 @@ The full table has **56 attacks**, each with the test that proves the defence: [
 | Stolen, unlocked phone | instant cap; big transfers wait; guardian veto or freeze | `demo:e2e`, `test.rs` |
 | Forced transfer ("one chance") | decoy wallet + silent freeze + rescue to the vault | `demo:e2e`, `web:e2e` duress checks |
 | Robber suspects the decoy and forces the everyday PIN | the freeze already went out when the duress PIN was typed; unfreezing needs a guardian (or 72h the guardian can veto) | `freeze_blocks_every_exit_except_rescue`, `owner_alone_unfreezes_after_72h_unless_vetoed` |
-| Home invasion finds the phone **and** the paper Recovery Kit | not stopped: two valid keys empty the vault at once (stated as an exception above). Keep the kit away from home | vault `withdraw_needs_recovery_key_and_owner`, `phone_alone_cannot_withdraw` (one key alone fails) |
+| Home invasion finds the phone **and** the paper Recovery Kit | not stopped: your own two keys empty the vault at once (stated above). Keep the kit away from home. A guardian with the kit can pay only your Lifeboat | vault `withdraw_needs_recovery_key_and_owner`, `phone_alone_cannot_withdraw`, `kit_and_guardian_pay_only_the_linked_lifeboat` |
 | Many small payments | two rolling 24h USD buckets | proptest `rolling_ring_never_exceeds_cap`, `many_small_payments_hit_the_rolling_cap` |
 | Junk token / stale or divergent oracle | an unpriced token counts as +∞ USD; median, freshness and spread checks; a refused price means wait | `price-guard` tests, Kani `delay_tiers_are_monotone_and_bounded` |
 | Unlimited `approve`, malicious call | the full allowance counts; default deny; delayed allowlist | `test.rs`, fuzz `check_auth_contexts` |
@@ -376,7 +376,7 @@ The full table has **56 attacks**, each with the test that proves the defence: [
 
 | Layer | Result |
 |---|---|
-| Rust unit + property tests (account 67, scam-radar 24, price-guard 14, vault 20, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **149 passed** |
+| Rust unit + property tests (account 67, scam-radar 24, price-guard 14, vault 21, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **150 passed** |
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes. **10,000 random cases each passed** (Dec 26, 860 s: `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props`); CI runs 500 each on every push, plain `cargo test` 48 |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 33 of 33 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535). Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
@@ -422,7 +422,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
 - **Owner recovery is the one way a guardian can end up choosing destinations.** A guardian's recovery proposal waits 7 days and only the owner can cancel it, so an owner who can't respond for 7 days (in hospital, say) loses control to whoever holds the proposed keys. Other guardians can't veto a recovery today; we chose that so a rogue second guardian can't block a real owner who lost every phone. A recovery doesn't unfreeze a frozen account. Letting a second guardian veto, or making the wait longer, is a contract change we haven't made.
-- **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault; the app sends it to your Lifeboat (tested on testnet: `recovery:e2e` steps 7–8), but the contract doesn't restrict where those two keys send it. A guardian alone can never open it. Vaults made before Dec 25 (including the shared demo vault) don't have that path.
+- **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault into your Lifeboat, and since v0.3.1 that is the only place this path can pay (tested on testnet: `recovery:e2e` step 7 also checks that kit + guardian paying anyone else is refused). A guardian alone can never open it. Vaults made before Dec 25 (including the shared demo vault) don't have that path.
 - **The vault keeps its own heir, but shares the account's clock.** The app links every new vault to its account during setup, so any owner-signed action in your Lifeboat also keeps the vault's 180-day switch off. A link can only hold the switch back, never bring it forward, and an unreadable account falls back to the vault's own clock. The app warns, with a one-tap fix, when the vault's heir differs from the account's or the vault isn't linked. The shared demo vault runs v0.3.0 and is linked ([link tx](https://stellar.expert/explorer/testnet/tx/fcd485fb980fc38a727feba9f7b61b50cf4aa42785579c866806211be7afd992)). Vaults made before Dec 26 run the older contract, which can't link: for them, "I'm still here" resets both clocks.
 - **Anonymous scam reports use BN254, which is not post-quantum.** They only protect an advisory signal: nothing that moves money or changes rules ever relies on them. Joining the group is public (only the reports are anonymous); eligibility (7 days, $50) is checked when joining, not at each report; the relayer that submits a report sees the reporter's IP address; and each member may report many addresses, but each address only once and at a quarter of a full report's weight.
 

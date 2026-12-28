@@ -25,12 +25,12 @@
   },
   "wasm": {
     "price_guard": "4db9b43ac739b3f3d0a93aafc4803f989d423fb30aa22b8c02575d14988e8f80",
-    "lifeboat_vault": "e0e3e552ec06a787171cebeda5c179de9323a995a230ac0cfbed397b3a680712",
+    "lifeboat_vault": "4666c40db7b93dde973228fb029185e4a09692c32ec6eac9d712183d876436d4",
     "lifeboat_factory": "f4c4036bb39feeebcbf942e07a4a73d49ea0cd29405fcb8f077f6cbaf25b893a",
     "lifeboat_account": "219d61b743d62d36c73de532169bc3691e79695a419d87ab433fe490ebbb6945",
     "scam_radar": "97eedd6de37158ef03ee5668e2349e8e9f8b7d912f57985720143940d3fe45dc"
   },
-  "updatedAt": "2026-12-26T10:07:16.006Z",
+  "updatedAt": "2026-12-28T11:25:42.265Z",
   "wasmHistory": {
     "lifeboat_account": [
       "3cf25aa23f16ea805247cdee069724509ad5eb881ff2314691661fe44bc9c6ce",
@@ -49,7 +49,8 @@
     ],
     "lifeboat_vault": [
       "84c13c4715ba3748eda851ecea238ec35a767c4de82f98a0617a97597af8e5dc",
-      "f109e7d235f7de6c24f3a31b400841e92e54ee8b888136181fe805430abfd81a"
+      "f109e7d235f7de6c24f3a31b400841e92e54ee8b888136181fe805430abfd81a",
+      "e0e3e552ec06a787171cebeda5c179de9323a995a230ac0cfbed397b3a680712"
     ],
     "scam_radar": [
       "040a84e46ddbec6770310069c1dc556475081ac1f2bddba32fca24db0b1918b1",
@@ -60,7 +61,12 @@
   "release": {
     "tag": "v0.3.0",
     "url": "https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0",
-    "note": "every contract above was deployed from the attested v0.3.0 release files (WASM_DIR); on-chain Wasm hashes = SHA256SUMS of that release"
+    "note": "every contract above was deployed from the attested v0.3.0 release files (WASM_DIR); on-chain Wasm hashes = SHA256SUMS of that release",
+    "newVaults": {
+      "tag": "v0.3.1",
+      "url": "https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.1",
+      "note": "vaults made from Dec 28 (onboarding, recovery:e2e) run the attested v0.3.1 vault: its Recovery Kit + guardian path pays only the linked Lifeboat. The shared demo vault stays on v0.3.0; it never enabled that path."
+    }
   },
   "registry": {
     "contract": "CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S",
