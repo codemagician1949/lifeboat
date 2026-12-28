@@ -1,19 +1,18 @@
 # Lifeboat
 
-**Crypto has no undo button. Lifeboat adds one.**
+**Lifeboat protects people who can be forced to hand over their wallet.**
+
+A robber forces Mum to open her wallet. This is the whole flow, and every step runs on Stellar testnet:
+
+1. **Duress PIN.** She types her second PIN, the one she gives a robber.
+2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
+3. **Silent freeze.** At the same moment the phone's freeze-only key freezes her real wallet, and her guardian is alerted. Nothing can leave it except a rescue.
+4. **Guardian veto.** Big transfers wait. Her son in London, her guardian, vetoes the pending transfer with an ML-DSA-65 signature.
+5. **Rescue goes only to your own vault.** He moves everything to the vault she committed at setup. A guardian can never choose where your money goes. The one exception: a guardian-started recovery hands the account to new keys if you don't cancel it within 7 days. Even a guardian holding your Recovery Kit can only pay the vault into your own Lifeboat (v0.3.1). Check it: a vault made by onboarding on the live site, [`CACLYXND…YIEZ`](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ) ([deploy tx](https://stellar.expert/explorer/testnet/tx/84a68c14862ef89c3f69bba7a7cd0105057c1e3820c56e471ddf0e43cc7fd1e5)), runs code hashing to `4666c40d…`, the v0.3.1 release; and `recovery:e2e` step 7 shows kit + guardian paying a stranger refused with `NotAllowed` ([that check](https://github.com/codemagician1949/lifeboat/blob/1f0daed/scripts/recovery-e2e.ts#L134)). The refusal fails in simulation, so it was never submitted and has no transaction hash. The shared demo vault stays on v0.3.0, because it never turned on that path. Your own two keys, the kit plus your passkey, pay anywhere at once (see the limits below).
 
 **Who pays:** wallets and remittance apps that pay out USDC to families like Mum's. They add "Protected mode" with about 10 lines of `@lifeboat/sdk` ([example](examples/protected-wallet)) and pay per protected account. Mum is the user; [details](#who-pays-and-why).
 
-**Forced. Decoy. Frozen. Vetoed. Rescued.**
-
-**The one loop it is built around:** a robber forces Mum to open her wallet. Her duress PIN opens a real decoy that really pays, while the real wallet freezes in silence. Her son in London, her guardian, gets an alert with a plain-language explanation, vetoes the pending transfer and rescues her money. The rescue can go **only to her own vault**, never anywhere a guardian chooses.
-
-Everything else (limits, waiting periods, contacts, cash-out, recovery) exists to make that loop safe:
-- **Big transfers wait**, and someone you trust can stop them.
-- **A duress PIN** opens a real, funded decoy wallet that really pays, and silently freezes the real one.
-- **Rescue goes only to your own vault.** A guardian can never choose where your money goes. The one exception: a guardian-started recovery hands the account to new keys if you don't cancel it within 7 days. Even a guardian holding your Recovery Kit can only pay the vault into your own Lifeboat (v0.3.1). Your own two keys, the kit plus your passkey, pay anywhere at once (see the limits below).
-- **A guardian can't be rushed.** For 24 hours after any freeze or unfreeze, the contract blocks early release; above $1,000 it needs two guardians.
-- **Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 24 claims live in your browser.
+**Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 24 claims live in your browser. Everything else Lifeboat does is under [More features](#more-features).
 
 <p align="center">
   <img src="docs/lifeboat.gif" width="720" alt="Lifeboat in 20 seconds: a big transfer waits, the guardian's Copilot explains it, a duress PIN opens a decoy that really pays, and /proof checks every claim on testnet" />
@@ -71,11 +70,7 @@ Spending limits, timelocks and guardians are old ideas: Argent shipped them on E
    - "Approve it now, it's urgent" is exactly what a robber or scammer forces, so early release is **blocked for 24 hours after any freeze or unfreeze**, and above $1,000 it **needs two guardians**.
    - Loosening any rule waits 48 hours and can be vetoed; tightening is instant.
 
-A helper, not the innovation: when a transfer is queued, the guardian sees the **Guardian Copilot**, a 0–100 risk score with reasons and a recommended action in English, Nigerian Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key (an LLM only rewords it), and it advises only. AI agents can use Lifeboat through MCP, but only to read and to request transfers, which then wait like any other: an agent can't move money or change a rule.
-
 The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). Rescue is the most powerful path, so it uses the signature that's hardest to forge.
-
-**Every veto protects everyone, and you don't have to say who was targeted.** A guardian can report a scammer to the shared scam radar *anonymously*: a Semaphore zero-knowledge proof, made on the guardian's phone and verified on-chain with Soroban's BN254 host functions (added in Protocol 25, "X-Ray"), says "a guardian of an established Lifeboat reports this address" without saying which one.
 
 ### How it compares (checked Dec 17, 2026)
 
@@ -107,7 +102,7 @@ An ordinary Stellar account can't be protected in place, because its key can alw
 
 ## The problem
 
-In Lagos, "one chance" is a bus that isn't a bus. Once you're inside, they take your phone, unlock it, and make you send everything. (In Aug 2025 Lagos police arrested one such gang's leader, wanted for several violent robberies: [police statement](https://x.com/LagosPoliceNG/status/1957454139299893546).) Crypto makes it worse: a transfer is final in five seconds.
+In Lagos, "one chance" is a bus that isn't a bus. Once you're inside, they take your phone, unlock it, and make you send everything. (In Aug 2025 Lagos police arrested one such gang's leader, wanted for several violent robberies: [police statement](https://x.com/LagosPoliceNG/status/1957454139299893546).) Crypto makes it worse: it has no undo button, and a transfer is final in five seconds. Lifeboat adds one.
 
 Remittance families are the most exposed:
 - A son in London sends dollars home, and his mother receives USDC on a phone.
@@ -191,7 +186,6 @@ Status labels:
 | Feature | Status |
 |---|---|
 | **A big send waits** (24h / 48h / 72h by size); the owner sees a countdown and can cancel | Live: `demo:e2e`, `web:e2e` |
-| **The guardian's Copilot explains it**: risk 0–100, reasons, a recommended action, in 5 languages | Live: `web:e2e` (guardian reads the Copilot, then vetoes), `services:e2e` |
 | **Guardian veto** signed with ML-DSA-65 | Live: [/proof](https://lifeboat-theta.vercel.app/proof) (veto tx, no money moved), `web:e2e` |
 | **Rescue, only to the owner's vault** | Live: /proof (every unit went to the vault, nothing elsewhere) |
 | **Duress PIN**: opens a real decoy that really pays, while the freeze-only key silently freezes the real wallet | Live: /proof (decoy paid the robber; freeze tx), `web:e2e` |
@@ -205,18 +199,25 @@ Status labels:
 | Guardian early release (blocked 24h after a freeze or unfreeze; 2 guardians above $1,000) | Live: /proof (paid the landlord only), `demo:e2e` |
 | Two-key vault (offline recovery key + passkey) | Live: /proof (vault paid back to the Lifeboat) |
 | Passkey owner (WebAuthn, OpenZeppelin's verifier) | Live: `web:e2e` with a WebAuthn authenticator |
-| Lost-phone recovery: guardian-signed, 7-day wait the old phone can cancel | Live: `recovery:e2e` 6/6, `web:e2e`; the 7-day wait itself is covered by Rust tests |
+| Lost-phone recovery: guardian-signed, 7-day wait the old phone can cancel | Live: `recovery:e2e` 8/8, `web:e2e`; the 7-day wait itself is covered by Rust tests |
 | Factory with no authority; front-running-proof deploy | Live: /proof (factory interface); Rust test |
 | Verified build: on-chain code = attested release | Live: /proof (6 contracts) |
 | "Protected mode" for any Stellar wallet (`@lifeboat/sdk`) | Live: `example:protected` |
-| Naira cash-out and top-up (SEP-45 sign-in + SEP-24), big cash-outs wait | Live on SDF's test anchor: `anchor:e2e` 6/6, `web:e2e`. Simulated: the test anchor stands in for a Nigerian anchor |
 | Parent mode (big text; Send / Receive / Help), 5 languages | Live: `web:e2e` (Yorùbá). Non-English text reviewed by native speakers |
 | Practice drills (robbery, phone theft) | Live: `web:e2e` |
 
-### Also built
+## More features
+
+None of these is the main flow. They're here, with the same status labels, so you can check them.
+
+A helper, not the innovation: when a transfer is queued, the guardian sees the **Guardian Copilot**, a 0–100 risk score with reasons and a recommended action in English, Nigerian Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key (an LLM only rewords it), and it advises only. AI agents can use Lifeboat through MCP, but only to read and to request transfers, which then wait like any other: an agent can't move money or change a rule.
+
+**Every veto protects everyone, and you don't have to say who was targeted.** A guardian can report a scammer to the shared scam radar *anonymously*: a Semaphore zero-knowledge proof, made on the guardian's phone and verified on-chain with Soroban's BN254 host functions (added in Protocol 25, "X-Ray"), says "a guardian of an established Lifeboat reports this address" without saying which one.
 
 | Feature | Status |
 |---|---|
+| Guardian Copilot explains each held transfer: risk 0–100, reasons, a recommended action, in 5 languages | Live: `web:e2e` (guardian reads the Copilot, then vetoes), `services:e2e` |
+| Naira cash-out and top-up (SEP-45 sign-in + SEP-24), big cash-outs wait | Live on SDF's test anchor: `anchor:e2e` 6/6, `web:e2e`. Simulated: the test anchor stands in for a Nigerian anchor |
 | Exchange deposits to a muxed `W…` address | Live: `deposit:e2e` |
 | Move an existing Stellar wallet in (Freighter, or a secret key / SEP-5 phrase signed in the page) | Live: `migrate:e2e` ([sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf)), `web:e2e` (key path). The Freighter path is built on `@stellar/freighter-api` but not yet clicked through with the real extension |
 | Shared scam radar (advisory, weighted, appeals) | Live: `services:e2e`; Rust tests |
@@ -255,7 +256,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `cargo test --workspace` | contracts, property tests, shared vectors | **150 passed** |
 | `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge, Move in (SEP-5), stats source split | **99 passed** |
 | `bun run demo:e2e` | the whole demo story on testnet | **25/25 scenes** in 114 s |
-| `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped | **6/6** |
+| `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped; the vault's kit + guardian path pays only the linked Lifeboat | **8/8** |
 | `bun run anchor:e2e` | SEP-45 sign-in with the passkey, SEP-24 cash-out (small instant, big waits) and top-up | **6/6** |
 | `bun run airgap:e2e` | guardian veto signed offline, carried by multi-part QR | PASS |
 | `bun run deposit:e2e` | exchange deposit to a muxed `W…` address credits the Lifeboat | PASS |
@@ -381,7 +382,7 @@ The full table has **56 attacks**, each with the test that proves the defence: [
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 33 of 33 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535). Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **99 passed** in 13 files |
-| Testnet e2e | demo 25/25 · recovery 6/6 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 27/27 (live) · air-gap, deposit, CCTP and protected-mode PASS |
+| Testnet e2e | demo 25/25 · recovery 8/8 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 27/27 (live) · air-gap, deposit, CCTP and protected-mode PASS |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,429,485** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 | Anonymous scam report: Groth16 verification of a Semaphore proof (4 public inputs, BN254 pairing), measured on testnet | **32,681,227** CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/e323f6cb92142fe162501bc513a69396e40c6660586733b32487f7f79580f4f4)). In Rust tests the whole `report_anon` is 30.8M and `join` (Poseidon tree insert + ML-DSA) is 6.2M |

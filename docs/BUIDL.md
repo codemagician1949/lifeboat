@@ -10,7 +10,7 @@ Before submitting, check that every number and link matches `docs/STATUS.md`.
 Lifeboat
 
 ## Tagline
-Crypto has no undo button. Lifeboat adds one.
+Lifeboat protects people who can be forced to hand over their wallet.
 
 ## Check every claim first (no install)
 **https://lifeboat-theta.vercel.app/proof**: your browser checks 24 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 23 that don't need a browser).
@@ -21,16 +21,15 @@ Crypto has no undo button. Lifeboat adds one.
 - Video: *(add once recorded)*
 - Threat model: https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md
 
-## What it is: one loop
+## What it is: one flow
 
-A robber forces Mum to open her wallet. **Her duress PIN opens a real decoy that really pays**, while the real wallet freezes in silence. **Her son in London, her guardian, gets an alert that explains the risk**, vetoes the pending transfer and **rescues her money, which can go only to her own vault**. Every step of that loop runs on Stellar testnet, and every step is on the proof page.
+A robber forces Mum to open her wallet. Every step below runs on Stellar testnet, and every step is on the proof page:
 
-The rest is what makes the loop safe:
-
-- **Big transfers wait** (24h, 48h or 72h by size), and a guardian can veto them. Small ones are instant, within a rolling 24-hour USD cap.
-- **A duress PIN** opens a real, funded decoy wallet, and at the same moment silently freezes the real one and alerts the guardian.
-- **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend: the offline Recovery Kit plus the owner's passkey, or plus one guardian if the phone is gone. With a guardian as the second key, the vault pays only the owner's own Lifeboat (v0.3.1). The one exception is owner recovery: a guardian-started recovery waits 7 days and the owner can cancel it from any device; if nobody cancels, the new keys become the owner. The owner's own two keys (kit + passkey) pay anywhere, so the kit should be kept away from the phone.
-- **A helper for the guardian, not the innovation:** the Guardian Copilot explains each held transfer with a 0–100 risk score and reasons in English, Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key; an LLM only rewords it. It advises only and holds no spending key.
+1. **Duress PIN.** She types her second PIN, the one she gives a robber.
+2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
+3. **Silent freeze.** At the same moment the phone's freeze-only key freezes her real wallet and alerts her guardian.
+4. **Guardian veto.** Big transfers wait (24h, 48h or 72h by size; small ones are instant, within a rolling 24-hour USD cap). Her son in London, her guardian, vetoes the pending transfer.
+5. **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend: the offline Recovery Kit plus the owner's passkey, or plus one guardian if the phone is gone. With a guardian as the second key, the vault pays only the owner's own Lifeboat (v0.3.1). The one exception is owner recovery: a guardian-started recovery waits 7 days and the owner can cancel it from any device; if nobody cancels, the new keys become the owner. The owner's own two keys (kit + passkey) pay anywhere, so the kit should be kept away from the phone.
 
 ## Who pays
 
@@ -56,9 +55,15 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 
 ## Features by tier (each feature's status is in the README)
 
-- **Core, live on testnet and checked on /proof:** a big send waits → the guardian reads the Copilot → ML-DSA-65 veto, or rescue to the vault only; duress PIN → real decoy pays + silent freeze.
-- **Key supporting, live:** move an existing Stellar wallet in (Freighter or a test wallet's phrase; [sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf); the page can only reach listed servers), rolling USD cap with an oracle median, 48h vetoable rule changes, early release with limits, two-key vault, passkeys, lost-phone recovery, a factory with no authority, verified build, Protected-mode SDK, SEP-24/45 naira cash-out (SDF test anchor), Parent mode in 5 languages, practice drills.
-- **Also built, live:** USDC in from Ethereum Sepolia via Circle CCTP ([burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95); in the app: home screen → Any chain), muxed exchange deposits, scam radar, air-gapped QR signing, keeper, Web Push, Telegram bot [@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot).
+- **Core, live on testnet and checked on /proof:** duress PIN → real decoy pays + silent freeze → a big send waits → ML-DSA-65 veto → rescue to the vault only.
+- **Key supporting, live:** move an existing Stellar wallet in (Freighter or a test wallet's phrase; [sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf); the page can only reach listed servers), rolling USD cap with an oracle median, 48h vetoable rule changes, early release with limits, two-key vault, passkeys, lost-phone recovery, a factory with no authority, verified build, Protected-mode SDK, Parent mode in 5 languages, practice drills.
+
+## More features
+
+None of these is the main flow.
+
+- **A helper for the guardian, not the innovation:** the Guardian Copilot explains each held transfer with a 0–100 risk score and reasons in English, Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key; an LLM only rewords it. It advises only and holds no spending key.
+- **Also built, live:** USDC in from Ethereum Sepolia via Circle CCTP ([burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95); in the app: home screen → Any chain), SEP-24/45 naira cash-out (SDF test anchor), muxed exchange deposits, scam radar (with anonymous zero-knowledge reports, run live; see Proof below), air-gapped QR signing, keeper, Web Push, Telegram bot [@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot).
 - **Agents (MCP):** an AI agent can read status and request a transfer, and that's all. A request waits like any big send, so an agent can't move money or change a rule.
 - **In the contracts, proven by tests (not in the app):** scheduled payments and the inheritance switch (Rust tests, linked from the [threat model](https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md)); Kani proofs of the policy math (33/33 verified, including the rolling cap).
 
