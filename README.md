@@ -225,7 +225,7 @@ Status labels:
 | Air-gapped guardian signing over multi-part QR (CLI) | Live: `airgap:e2e` |
 | Keeper: TTL extension, opt-in auto-execute | Live: `services:e2e` |
 | Web Push alerts | Live: `services:e2e` (subscription; delivery depends on the browser) |
-| Telegram alerts and `/freeze` from the bot ([@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot)) | **Live bot** on the Railway API (`/health`: `telegram: true`); a delivered alert to a real chat isn't recorded yet. WhatsApp: unit-tested, no token |
+| Telegram alerts and `/freeze` from the bot ([@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot)) | **Live, delivered to a real chat** (2026-12-28): a $15 transfer queued on a test Lifeboat ([tx](https://stellar.expert/explorer/testnet/tx/6fc4e22363217d8af75a094dc925657485268f3bbcf1216a75b60f9218156dd5)) reached Telegram within a minute, with the Copilot line and an "Open guardian app" button ([screenshot](docs/screenshots/telegram-alert.png)). Connect from the app: Rules → Alerts on every device → tap the bot link. WhatsApp: unit-tested, no token |
 | Scheduled payments; inheritance switch (180 days, then a 30-day vetoable wait) | Built: Rust tests with ledger-time jumps; can't run in real time on testnet |
 | Deposit USDC from another chain (Circle CCTP V2) | **Live from Ethereum Sepolia**: `cctp:e2e` PASS and /proof. [Burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint into the Lifeboat](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95): 1 USDC sent, 0.9999 arrived after Circle's fee. The Base Sepolia route uses the same code but hasn't been run live |
 | Live USD→NGN display rate | Live: `web:e2e`; display only |
@@ -399,7 +399,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - **The naira ramp uses the SDF SEP-24 test anchor**, not a Nigerian anchor. Cash-out works, and big cash-outs wait.
   - The test anchor marks a withdrawal as an error when the payment arrives inside a contract call (`execute` or `guardian_approve`), even though the money arrives.
   - That bookkeeping problem is on the anchor's side.
-- **Alerts:** the Telegram bot runs on the live API, but a delivered alert to a real chat isn't recorded yet. WhatsApp is unit-tested with no token. Web Push is live.
+- **Alerts:** the Telegram bot runs on the live API and a real alert has been delivered to a real chat ([screenshot](docs/screenshots/telegram-alert.png), [tx](https://stellar.expert/explorer/testnet/tx/6fc4e22363217d8af75a094dc925657485268f3bbcf1216a75b60f9218156dd5)). `/freeze` from the chat is unit-tested but hasn't been used live from a real chat. WhatsApp is unit-tested with no token. Web Push is live.
 - **The PRF path for encrypting the guardian key** isn't covered by automated tests, because Chrome's virtual authenticator has no PRF. The passphrase path is tested.
 - **A recovered phone re-arms duress in 48h:** it can make a new decoy and duress PIN at once, but its new freeze-only key waits the 48h vetoable path. Until then the duress PIN opens the decoy without freezing the real wallet, and the app says so.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
