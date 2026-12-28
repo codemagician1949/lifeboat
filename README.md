@@ -121,9 +121,9 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
 - Sending $200 to Sub-Saharan Africa costs about **8.5%** on average (World Bank Remittance Prices Worldwide, Q3 2025), the most expensive receiving region.
 - Nigeria ranked **6th** in Chainalysis's 2025 Global Crypto Adoption Index and **2nd** on its grassroots sub-index, with about **$92bn** received on-chain from July 2024 to June 2025.
 - Forced transfers at gunpoint are a documented pattern in Nigeria, not a hypothetical (we found no national statistics, so we cite cases rather than a rate):
-  - **Lagos, Aug 2025:** police arrest a "one chance" gang leader whose victims were made to empty their accounts through PoS machines and bank apps.
-  - **Rivers State, May 2026:** five police officers are dismissed for abducting people at unlawful stop-and-searches and forcing them to open their **bank and crypto apps** and transfer millions of naira.
-  - **Kano, Dec 2026:** armed men invade a home in Gwazaye Quarters and force the occupant to transfer ₦1.9m from his bank account (police statement of Dec 24; suspects charged, not yet tried).
+  - **Rivers State, May 2026:** police report two groups of officers. One, at unlawful stop-and-searches, abducted victims, forcefully opened their **banking and crypto apps** and extorted millions of naira (three arrested, three at large). A separate five were dismissed and face prosecution over unlawful transfers from victims' **bank and crypto accounts**.
+  - **Kano, Dec 2026:** armed men invade a home in Gwazaye Quarters and force the occupant to transfer ₦1.9m from his bank account (police statement of Dec 24; five suspects arrested, others still sought).
+  - **Lagos, Aug 2025:** police arrest a "one chance" gang leader wanted for several violent robberies; a victim's phone was among the items recovered (the reports don't say whether victims were made to transfer money).
 
 **What it costs us to serve one family** (measured on testnet from the 15 demo transactions; see `bun run proof`):
 
@@ -150,9 +150,9 @@ Sources:
 - [Remittance cost, Q3 2025](https://www.africanexponent.com/chart-of-the-day-sending-200-home-to-sub-saharan-africa-costs-8-46-percent/)
 - [Chainalysis 2025 ranking](https://technext24.com/?p=260019)
 - [Nigeria's $92bn on-chain value](https://businessamlive.com/nigeria-tops-sub-saharan-africas-crypto-market-with-92bn-in-value/)
-- [Lagos one-chance gang and PoS transfers (Vanguard)](https://www.vanguardngr.com/2025/08/lagos-police-nab-notorious-one-chance-gang-leader-two-others/)
-- [Rivers officers dismissed over forced bank and crypto transfers (Arise TV)](https://www.arise.tv/police-dismiss-prosecute-five-officers-over-alleged-armed-robbery-kidnapping-other-misconduct/), [also The Will](https://thewillnews.com/police-crack-down-on-rogue-officers-in-rivers-dismiss-five/)
-- [Kano forced ₦1.9m transfer (Leadership)](https://leadership.ng/kano-police-arrest-five-armed-robbery-suspects-recover-guns-n1-9m/), [also Tribune](https://tribuneonlineng.com/kano-police-arrest-five-armed-robbery-suspects-recover-guns-n1-9m/)
+- [Rivers: stop-and-search unit and five dismissed officers, bank and crypto apps (Arise TV)](https://www.arise.tv/police-dismiss-prosecute-five-officers-over-alleged-armed-robbery-kidnapping-other-misconduct/), [also The Will](https://thewillnews.com/police-crack-down-on-rogue-officers-in-rivers-dismiss-five/)
+- [Kano forced ₦1.9m transfer (Daily Trust)](https://dailytrust.com/police-arrest-5-suspected-robbers-recover-guns), [also Leadership](https://leadership.ng/kano-police-arrest-five-armed-robbery-suspects-recover-guns-n1-9m/), [The Sun](https://thesun.ng/kano-police-nab-five-armed-robbery-suspects-recover-rifles-vehicle-n1-9m-cash/)
+- [Lagos one-chance gang leader arrested (Vanguard)](https://www.vanguardngr.com/2025/08/lagos-police-nab-notorious-one-chance-gang-leader-two-others/), [Lagos Police statement](https://x.com/LagosPoliceNG/status/1957454139299893546)
 
 ## What Lifeboat guarantees
 
