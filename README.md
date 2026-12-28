@@ -372,6 +372,22 @@ The full table has **56 attacks**, each with the test that proves the defence: [
 | Anonymous scam report unmasked, spammed or replayed | zero-knowledge membership proof with a fixed weight; join needs an established Lifeboat; one nullifier per member per address; proofs bound to the target | `a_proof_is_bound_to_its_target_root_and_signals`, `zk:live` |
 | Deployed code ≠ published source | the build runs twice and must match byte for byte; attested; on-chain hash = `SHA256SUMS` | `release-contracts.yml`, `gh attestation verify` |
 
+### What if the robber knows about the duress PIN?
+
+A duress PIN on its own doesn't beat a robber who knows the trick: they can say "now give me the other one", and nothing on screen proves there isn't one. So Lifeboat doesn't rely on the robber not knowing. It relies on **no PIN on the phone being able to move much money quickly**:
+
+- **The everyday PIN only reaches the instant limit.** That's $10, $25 or $50 a day, chosen at setup, plus a higher cap to contacts added at least 24 hours earlier. Anything bigger waits 24h, 48h or 72h, alerts the guardian and the owner's other devices, and can be vetoed. A robbery takes minutes, not days.
+- **If the duress PIN went first, the real wallet is already frozen** when the robber forces out the everyday PIN. A frozen wallet can only rescue to the vault. Unfreezing needs a guardian, or 72 hours the guardian can veto. Guardian early release is blocked for 24 hours after any freeze or unfreeze, so "call your son and make him approve it" fails too.
+- **"Raise the limit" waits as well.** Loosening any rule waits 48 hours and can be vetoed. Only tightening is instant.
+- **Savings belong in the vault, which no PIN can open.** Spending from the vault needs the offline Recovery Kit plus the passkey. "Nothing on this phone can move more than today's limit" is simply true.
+
+The more people know this, the better it works. Shops use time-lock safes for the same reason: robbers who know the staff can't open the safe don't try.
+
+Limits we know about:
+
+- **Every Lifeboat has a duress PIN today**, because the app asks for one at setup. A robber can therefore assume a second PIN exists. Making it optional (so no robber can be sure) is not built.
+- **Lifeboat protects money, not people.** A robber who gets little may get angrier. The advice stays the same: hand over the decoy, and don't resist.
+
 ## Tests and costs
 
 | Layer | Result |
