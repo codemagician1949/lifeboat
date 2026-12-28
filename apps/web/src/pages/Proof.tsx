@@ -76,6 +76,7 @@ export default function ProofPage() {
 
   const pass = checks.filter((c) => c.status === "pass").length;
   const fail = checks.filter((c) => c.status === "fail").length;
+  const skip = checks.filter((c) => c.status === "skip").length;
   const groups = [...new Set(checks.map((c) => c.group))];
 
   return (
@@ -101,6 +102,7 @@ export default function ProofPage() {
               {running ? `Checking… ${checks.length}` : `${pass} of ${checks.length} claims check out`}
             </div>
             {!running && fail > 0 && <div className="text-sm text-danger">{fail} failed: see the red rows below.</div>}
+            {!running && skip > 0 && <div className="text-sm text-muted-foreground">{skip} not checked (grey rows): nothing failed; run again later.</div>}
             {err && <div className="text-sm text-danger">{err}</div>}
           </div>
           <Button variant="ghost" disabled={running} onClick={() => void run()}><RotateCw /> Run again</Button>

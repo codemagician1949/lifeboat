@@ -45,7 +45,19 @@ export type ProofInput = {
   passphrase?: string;
   apiUrl?: string;
   fetch?: typeof fetch;
+  /** Evidence shown when GitHub's rate limit stops a check (the check is then "skip", not "fail"). */
+  rateLimitNote?: string;
 };
+
+/** GitHub refused for its rate limit: the claim wasn't checked, which isn't the same as false. */
+export class GitHubRateLimited extends Error {}
+
+/** True when a GitHub API response is a rate-limit refusal (429, or 403 with the limit used up). */
+export function isGitHubRateLimit(url: string, status: number, headers: Headers): boolean {
+  if (!url.startsWith("https://api.github.com/")) return false;
+  if (status === 429) return true;
+  return status === 403 && (headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after"));
+}
 
 const EXPERT = "https://stellar.expert/explorer/testnet";
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b instanceof Uint8Array ? b : new Uint8Array(b))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -121,16 +133,13 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
       const r = await fn();
       add(typeof r === "string" ? { group, claim, status: "pass", evidence: r, link } : { group, claim, link, ...r });
     } catch (e) {
-      add({ group, claim, status: "fail", evidence: e instanceof Error ? e.message : String(e), link });
+      if (e instanceof GitHubRateLimited) add({ group, claim, status: "skip", evidence: e.message, link });
+      else add({ group, claim, status: "fail", evidence: e instanceof Error ? e.message : String(e), link });
     }
   };
   const getJson = async (url: string) => {
     const r = await f(url);
-    if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") {
-      const reset = Number(r.headers.get("x-ratelimit-reset"));
-      const at = reset ? ` until ${new Date(reset * 1000).toISOString().slice(11, 16)} UTC` : "";
-      throw new Error(`not checked: GitHub's limit for this network (60 requests an hour) is used up${at}; run again later`);
-    }
+    if (isGitHubRateLimit(url, r.status, r.headers)) throw new GitHubRateLimited(inp.rateLimitNote ?? "not checked (GitHub rate limit)");
     if (!r.ok) throw new Error(`${url} → HTTP ${r.status}`);
     return r.json() as Promise<any>;
   };

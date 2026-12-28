@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Address, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
-import { demoExpectations, judgeOps } from "../src/proof.ts";
+import { demoExpectations, isGitHubRateLimit, judgeOps, runProof } from "../src/proof.ts";
 
 const cid = () => StrKey.encodeContract(Keypair.random().rawPublicKey());
 const g = () => Keypair.random().publicKey();
@@ -58,4 +58,28 @@ describe("proof: judging demo transactions", () => {
   test("nine demo claims are checked", () => {
     expect(demoExpectations(demo, people)).toHaveLength(9);
   });
+});
+
+describe("GitHub rate limit means 'not checked', not 'false'", () => {
+  const h = (o: Record<string, string> = {}) => new Headers(o);
+  test("recognises GitHub's rate-limit refusals only", () => {
+    expect(isGitHubRateLimit("https://api.github.com/repos/x", 403, h({ "x-ratelimit-remaining": "0" }))).toBe(true);
+    expect(isGitHubRateLimit("https://api.github.com/repos/x", 429, h())).toBe(true);
+    expect(isGitHubRateLimit("https://api.github.com/repos/x", 403, h({ "retry-after": "60" }))).toBe(true);
+    expect(isGitHubRateLimit("https://api.github.com/repos/x", 403, h({ "x-ratelimit-remaining": "12" }))).toBe(false);
+    expect(isGitHubRateLimit("https://api.github.com/repos/x", 404, h())).toBe(false);
+    expect(isGitHubRateLimit("https://horizon-testnet.stellar.org/x", 429, h())).toBe(false);
+  });
+  test("a rate-limited GitHub check is skipped with the note, never failed", async () => {
+    const fake = (async (url: string | URL | Request) =>
+      String(url).startsWith("https://api.github.com/")
+        ? new Response('{"message":"API rate limit exceeded"}', { status: 403, headers: { "x-ratelimit-remaining": "0" } })
+        : new Response("offline", { status: 503 })) as typeof fetch;
+    const d = { factory: cid(), vault: cid(), priceGuard: cid(), account: cid(), decoy: cid(), deployer: g(), people };
+    const checks = await runProof({ deployments: d, demo, fetch: fake, rpcUrl: "https://127.0.0.1:1", rateLimitNote: "NOTE" });
+    const ci = checks.find((c) => c.group === "ci")!;
+    expect(ci.status).toBe("skip");
+    expect(ci.evidence).toBe("NOTE");
+    expect(checks.filter((c) => c.evidence === "NOTE").every((c) => c.status === "skip")).toBe(true);
+  }, 30_000);
 });

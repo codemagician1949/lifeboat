@@ -2,8 +2,8 @@
  * bun run proof
  *
  * Checks Lifeboat's claims against public sources only (Stellar testnet RPC,
- * Horizon, GitHub). Needs no keys, wallet or running service. Exit 0 = every
- * check passed. The same checks run in the browser at /proof.
+ * Horizon, GitHub). Needs no keys, wallet or running service. Exit 0 = nothing
+ * failed (a check GitHub's rate limit stopped is skipped, not failed). The same checks run in the browser at /proof.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -27,10 +27,11 @@ const authedFetch: typeof fetch = ((url: string | URL | Request, init?: RequestI
 
 console.log(`Lifeboat proof: checking claims against testnet + GitHub (demo run ${demo.ranAt})\n`);
 const mark = { pass: "✔", fail: "✘", skip: "–" } as const;
-const checks = await runProof({ deployments, demo, apiUrl, cctp, zk, fetch: authedFetch }, (c: ProofCheck) => {
+const checks = await runProof({ deployments, demo, apiUrl, cctp, zk, fetch: authedFetch, rateLimitNote: "not checked: GitHub rate limit, set GITHUB_TOKEN" }, (c: ProofCheck) => {
   console.log(`  ${mark[c.status]} [${c.group}] ${c.claim}\n      ${c.evidence}${c.link ? `\n      ${c.link}` : ""}`);
 });
 const failed = checks.filter((c) => c.status === "fail").length;
 const passed = checks.filter((c) => c.status === "pass").length;
-console.log(`\n${failed ? "FAIL" : "PASS"}: ${passed}/${checks.length} claims checked${failed ? `, ${failed} failed` : ""}`);
+const skipped = checks.filter((c) => c.status === "skip").length;
+console.log(`\n${failed ? "FAIL" : "PASS"}: ${passed}/${checks.length} claims checked${failed ? `, ${failed} failed` : ""}${skipped ? `, ${skipped} skipped` : ""}`);
 process.exit(failed ? 1 : 0);
