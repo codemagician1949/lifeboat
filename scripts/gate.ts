@@ -1,5 +1,5 @@
 /**
- * The day-1 gate (CLAUDE.md §3), on Stellar testnet:
+ * The day-1 gate, on Stellar testnet:
  *   a guardian's ML-DSA-65 signature vetoes a queued transfer
  *   and rescues the funds to the committed vault.
  *

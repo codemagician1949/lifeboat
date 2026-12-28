@@ -14,7 +14,7 @@ The whole integration takes **about 10 changed or added lines of code** (not cou
 
 The policy is enforced by the contract, not by this code, so a wallet can't weaken it by mistake.
 
-Honest note: CLAUDE.md asks for a Scaffold Stellar sample wallet. This is a plain TypeScript wallet instead, kept small so the diff is easy to read. The SDK calls would be the same inside a Scaffold Stellar app.
+Honest note: our build spec asked for a Scaffold Stellar sample wallet. This is a plain TypeScript wallet instead, kept small so the diff is easy to read. The SDK calls would be the same inside a Scaffold Stellar app.
 
 ## Run it on testnet
 

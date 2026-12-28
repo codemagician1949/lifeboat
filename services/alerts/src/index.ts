@@ -2,7 +2,7 @@
  * Alerts: every `queued`, `admin_proposed`, `frozen`, `rescued`,
  * `inheritance_started`, `early_approved`, `vetoed` and `recovery_proposed`
  * event reaches the guardians AND the owner's other devices, so a thief's
- * actions are seen at once (CLAUDE.md §5.9 A4).
+ * actions are seen at once.
  *
  * Channels (all opt-in, all consent-based):
  *   - Telegram bot (TELEGRAM_BOT_TOKEN): `/watch <account>`, `/stop`,

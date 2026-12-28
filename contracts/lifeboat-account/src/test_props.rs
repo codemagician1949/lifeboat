@@ -1,4 +1,4 @@
-//! Property tests (CLAUDE.md §6): random action sequences against the real
+//! Property tests: random action sequences against the real
 //! contract, checking the invariants after every step.
 //!
 //! (a) Money only leaves to owner-chosen destinations: the queued recipient,

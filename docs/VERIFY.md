@@ -1,4 +1,4 @@
-# VERIFY.md — day-1 checks (§3 of CLAUDE.md)
+# VERIFY.md — day-1 checks
 
 > **Pre-hackathon research notes.** Collected 2026-12-11 (UTC), before the submission window opened. No project code was written.
 > - Facts marked **[checked]** were read on testnet by us with read-only simulations (`stellar contract invoke --send=no`). No transactions were sent.
@@ -30,7 +30,7 @@
   ```
 - **Host level:** `verify_sig_ml_dsa_{44,65,87}(public_key, msg, signature, context)` in module `"c"`, returning `Void` [source: [CAP-87](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)].
 - **A failed verification traps.** It returns no bool; every failure is `Error(Crypto, InvalidInput)`. Causes include a wrong length, a malformed signature, a context over 255 bytes, or a bad signature.
-  - Design consequence (already in CLAUDE.md): a bad guardian signature makes the whole call fail atomically.
+  - Design consequence (already in our build spec): a bad guardian signature makes the whole call fail atomically.
   - Tests must use `try_` client calls or `#[should_panic]`.
 - **Pure FIPS 204 ML-DSA**, not HashML-DSA. The message is passed in full, so we pass our 32-byte digest.
 - **Context:** 0–255 bytes; empty is valid.
@@ -58,7 +58,7 @@
 
 **Conclusion**
 - An ML-DSA-65 veto or rescue costs about 2× an Ed25519 action, at under 0.003 XLM in fees. **V1 passes.**
-- No fallback is needed. The passkey-guardian fallback from CLAUDE.md §3 stays shelved.
+- No fallback is needed. The passkey-guardian fallback from our build spec stays shelved.
 - **To do on day 1:**
   - Reproduce the gate: an ML-DSA-65 **veto** plus a **rescue to the vault** on testnet, from a script.
   - Record our own CPU, byte and fee numbers.
@@ -95,7 +95,7 @@
 1. **If OZ PR #1021 has merged, or a `stellar-accounts` release on sdk 30 exists:** depend on it, pinned by version or git commit.
    - Use OZ smart-account context rules for owner signing (WebAuthn verifier).
    - Implement the Lifeboat rules as our own policy and admin functions on top.
-   - This matches the CLAUDE.md §4 default.
+   - This matches our build spec's default.
 2. **Otherwise:** pin `stellar-accounts` by **git commit from the PR #1021 branch**. The accounts crate doesn't depend on poseidon or ultrahonk. Record it in VERSIONS.md as a pre-release.
 3. **Last resort:** write our own `CustomAccountInterface` on sdk 30.
    - Keep OZ wire formats (`WebAuthnSigData`, `AuthDigestPreimage`) so the Smart Account Kit clients still work.
@@ -133,7 +133,7 @@ All values below are **[checked]** at 2026-12-11 ~12:35 UTC by read-only simulat
   - EURC = **$1.08297**
   - EUR (FX) = **$1.08380**
 - **Freshness rule:** `last_timestamp` matched wall-clock time, so the feeds are updating every 5 minutes. Refuse a price when `now − timestamp > 2 × resolution` (600 s); this value is tunable.
-- **Note:** Reflector reports USDC at 1.0006, not exactly 1.0. The MVP keeps USDC = 1.0 as CLAUDE.md §5.3 says. The stretch median may use live prices for USDC, EURC and XLM; document the choice.
+- **Note:** Reflector reports USDC at 1.0006, not exactly 1.0. The MVP keeps USDC = 1.0 as our build spec says. The stretch median may use live prices for USDC, EURC and XLM; document the choice.
 
 **RedStone**
 - Testnet multi-feed adapter: `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3`.
@@ -226,7 +226,7 @@ The shared ("nido-mldsa-v1") format [sources: [Starseal README](https://github.c
 - **Same:** the key binding (`sha256(pk)`), the `sig_data` map encoding, pure ML-DSA-65, and the context `"nido-mldsa-v1"`. A guardian key made with Starseal or Perch tooling therefore works in Lifeboat, and vice versa for signing.
 - **Different, and must be documented:**
   - Guardian actions (`veto`, `freeze`, `rescue`, `guardian_approve`, upgrade approval) are explicit contract calls, not `__check_auth` signers.
-  - Their message is the **LIFEBOAT-v1 action digest** from CLAUDE.md §5.1 (domain tag, network hash, contract, action, params, nonce, expiry ledger), not the OZ auth digest.
+  - Their message is the **LIFEBOAT-v1 action digest** from our build spec (domain tag, network hash, contract, action, params, nonce, expiry ledger), not the OZ auth digest.
   - Cross-protocol replay is impossible: the preimages differ structurally (the "LIFEBOAT-v1" prefix and SHA-256), and we add a nonce and an expiry.
 - **Shared test vectors:** generate them once with `@noble/post-quantum` in TS, then assert them byte for byte in the Rust tests (fips204 or RustCrypto `ml-dsa` as a dev-dependency) and in the contract.
 

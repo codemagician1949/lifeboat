@@ -1,7 +1,6 @@
 /**
  * Opt-in custody of an account's FREEZE-ONLY key, for the alert bots'
- * `/freeze` command and the Copilot's optional auto-freeze (CLAUDE.md §5.6,
- * §5.9 A4).
+ * `/freeze` command and the Copilot's optional auto-freeze.
  *
  * That key can call `freeze()` and nothing else. If this service is
  * compromised, the worst case is an unwanted freeze; unfreezing needs the

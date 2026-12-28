@@ -1,5 +1,5 @@
 /**
- * Owner recovery after every device is lost (CLAUDE.md §5.1 `propose_recovery`).
+ * Owner recovery after every device is lost (`propose_recovery`).
  *
  * The owner, on a new phone, makes a new passkey and shows a recovery code.
  * A guardian signs `ProposeRecovery(new owner keys)` with ML-DSA-65. The

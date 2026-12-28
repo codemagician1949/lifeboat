@@ -1,4 +1,4 @@
-//! Kani proofs for Lifeboat's policy arithmetic (CLAUDE.md §5.9 E2).
+//! Kani proofs for Lifeboat's policy arithmetic.
 //!
 //! `policy` below is *the same file* the contract compiles
 //! (`lifeboat-common/src/policy.rs`), included by path, so these proofs are

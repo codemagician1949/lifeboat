@@ -474,3 +474,7 @@ We use official packages where one exists. Our own SEP-45 client exists because,
 - **Web:** React, Vite, Tailwind CSS, shadcn/ui (Base UI), framer-motion, lucide, sonner, qrcode.react. **API:** Bun, SQLite.
 
 Built for Stellar Hacks: Full Orbit, December 2026.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

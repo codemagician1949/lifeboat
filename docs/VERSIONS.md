@@ -21,11 +21,11 @@ Checked against crates.io / npm / GitHub on 2026-12-15. Network: Stellar **testn
 | `fips204` (dev only) | 0.5.1 | Makes ML-DSA-65 keys and signatures in tests. The same crate Starseal uses for its tests |
 | `p256` (dev only) | 0.13.2 | Software passkey (secp256r1) for tests. Same version as OZ's dev-dependency |
 | `ed25519-dalek` (dev only) | 2.1.1 | Freeze-only key signatures in tests |
-| `proptest` (dev only) | 1.x | Property tests for the invariants (CLAUDE.md §6) |
+| `proptest` (dev only) | 1.x | Property tests for the invariants |
 
-## Deviation from the CLAUDE.md §4 default (recorded as required)
+## Deviation from our build spec's default (recorded as required)
 
-CLAUDE.md §4 says to build on the OZ smart account and its policies. We build **our own `CustomAccountInterface`** and reuse only OZ's WebAuthn verifier and wire format. Reasons:
+Our build spec says to build on the OZ smart account and its policies. We build **our own `CustomAccountInterface`** and reuse only OZ's WebAuthn verifier and wire format. Reasons:
 
 1. Lifeboat's rules depend on account-wide state that OZ's per-context-rule policies don't model:
    - freeze;
@@ -34,7 +34,7 @@ CLAUDE.md §4 says to build on the OZ smart account and its policies. We build *
    - default-deny for every context, plus the approve rules.
 
    OZ's `spending_limit` policy is per-token, counted in ledgers, and capped at 815 history entries.
-2. The guardian paths (veto, rescue, freeze, early approval) are explicit contract calls signed with ML-DSA-65 and a replay-proof digest (CLAUDE.md §5.1). They aren't `__check_auth` signers.
+2. The guardian paths (veto, rescue, freeze, early approval) are explicit contract calls signed with ML-DSA-65 and a replay-proof digest (our build spec). They aren't `__check_auth` signers.
 3. Default deny is easier to audit and to fuzz when the whole decision lives in one function.
 
 The owner's passkey signatures use **OZ's audited WebAuthn verification** unchanged, so wallets and the Smart Account Kit can produce them the same way.
@@ -65,7 +65,7 @@ See `docs/VERIFY.md` for how each was checked.
 
 | Package | Version | Note |
 |---|---|---|
-| React | 19 | **Deviation:** CLAUDE.md §4 says React 18. The current Vite + shadcn templates target 19; nothing we use needs 18 |
+| React | 19 | **Deviation:** our build spec says React 18. The current Vite + shadcn templates target 19; nothing we use needs 18 |
 | Vite | 8.4 | |
 | Tailwind CSS | 4 (`@tailwindcss/vite`) | |
 | shadcn/ui | style `base-nova` (Base UI primitives) | |

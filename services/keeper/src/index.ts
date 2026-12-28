@@ -5,7 +5,7 @@
  *      delay, veto and freeze, so the keeper gains no power.
  *   2. TTL: extends the instance TTL of every tracked Lifeboat and vault so
  *      nothing gets archived (contracts also bump themselves on each change).
- *   3. Decoy activity (opt-in, CLAUDE.md §5.5): an empty history looks fake,
+ *   3. Decoy activity (opt-in): an empty history looks fake,
  *      so the decoy gets small top-ups from a SEPARATE source (a keeper-owned
  *      testnet key, never the main Lifeboat, so there is no on-chain link
  *      between the two) and small everyday spends to a pool of payees.

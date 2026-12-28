@@ -1,4 +1,4 @@
-# Verified-source contract releases (CLAUDE.md §7 12.15).
+# Verified-source contract releases.
 #
 # On a `v*` tag this builds every contract on a clean GitHub runner with a
 # pinned toolchain, builds them a SECOND time from scratch and fails unless

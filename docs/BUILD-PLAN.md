@@ -1,11 +1,11 @@
-> **Note (2026-12-10):** this is the original long design document, kept for background. `../CLAUDE.md` is the source of truth and has newer decisions:
+> **Note (2026-12-10):** this is the original long design document, kept for background. Later decisions supersede it where they differ:
 > - five owner-chosen exits
 > - the factory front-running fix
 > - the simplified price guard as MVP
 > - Phase B features
 > - the anti-pressure rules
 >
-> Wherever the two differ, follow CLAUDE.md.
+> Wherever the two differ, the README, `docs/VERSIONS.md` and `docs/STATUS.md` describe what was built.
 
 # LIFEBOAT: complete build plan
 *"Crypto has no undo button. Lifeboat adds one."*

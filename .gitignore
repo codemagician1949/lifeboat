@@ -32,3 +32,6 @@ fuzz/corpus/
 *.sqlite*
 .vercel/
 docs/screenshots/_failure*.png
+
+# Local build instructions for the AI assistant; not part of the project
+CLAUDE.md

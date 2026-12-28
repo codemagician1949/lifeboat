@@ -1454,7 +1454,7 @@ fn state_survives_near_expiry_with_ttl_extension() {
     }
 }
 
-/// CLAUDE.md §5.1 "storage and archival": every write sets the TTL to exactly
+/// "Storage and archival": every write sets the TTL to exactly
 /// `BUMP_TO`, and if nobody touches the account for longer than that, the
 /// archived state comes back intact when it is restored (Protocol 23+
 /// restores automatically on access; `stellar contract restore` does it
