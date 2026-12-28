@@ -207,16 +207,55 @@ fn guardian_cannot_replace_the_owner_unless_enabled() {
     assert_eq!(r, Err(Ok(Error::NotAllowed)));
 
     let s = S::new(true);
-    let to = Address::generate(&s.env);
-    let a = VaultAction::Withdraw(s.usdc.clone(), to.clone(), USD);
+    let acct = s.account(&s.v.address);
+    s.link(&acct.address);
+    let a = VaultAction::Withdraw(s.usdc.clone(), acct.address.clone(), USD);
     s.v.withdraw(
         &s.usdc,
-        &to,
+        &acct.address,
         &USD,
         &s.mldsa(&s.recovery, &a),
         &SecondKey::Guardian(s.mldsa(&s.guardian, &a)),
     );
-    assert_eq!(s.bal(&to), USD);
+    assert_eq!(s.bal(&acct.address), USD);
+}
+
+#[test]
+fn kit_and_guardian_pay_only_the_linked_lifeboat() {
+    // Even holding the Recovery Kit, a guardian can't choose a destination:
+    // the guardian path pays only the account the owner linked.
+    let s = S::new(true);
+    let try_pay = |to: &Address| {
+        let a = VaultAction::Withdraw(s.usdc.clone(), to.clone(), USD);
+        s.v.try_withdraw(
+            &s.usdc,
+            to,
+            &USD,
+            &s.mldsa(&s.recovery, &a),
+            &SecondKey::Guardian(s.mldsa(&s.guardian, &a)),
+        )
+    };
+    let stranger = Address::generate(&s.env);
+    // Not linked yet: the guardian path pays no one.
+    assert_eq!(try_pay(&stranger), Err(Ok(Error::NotAllowed)));
+    let acct = s.account(&s.v.address);
+    s.link(&acct.address);
+    // Linked: still not a stranger, nor the guardian's own choice...
+    assert_eq!(try_pay(&stranger), Err(Ok(Error::NotAllowed)));
+    assert_eq!(s.bal(&stranger), 0);
+    // ...only the owner's own Lifeboat.
+    assert_eq!(try_pay(&acct.address), Ok(Ok(())));
+    assert_eq!(s.bal(&acct.address), USD);
+    // The owner's two keys (kit + passkey) can still pay anywhere.
+    let a = VaultAction::Withdraw(s.usdc.clone(), stranger.clone(), USD);
+    s.v.withdraw(
+        &s.usdc,
+        &stranger,
+        &USD,
+        &s.mldsa(&s.recovery, &a),
+        &SecondKey::Owner(s.owner_ok(&a)),
+    );
+    assert_eq!(s.bal(&stranger), USD);
 }
 
 #[test]

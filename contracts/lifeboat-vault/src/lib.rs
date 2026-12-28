@@ -276,7 +276,9 @@ impl LifeboatVault {
     }
 
     /// Withdraw with two keys: the offline recovery key plus the owner's
-    /// passkey (or a guardian, if enabled at setup).
+    /// passkey (any destination), or plus a guardian if enabled at setup.
+    /// The guardian path pays only the linked Lifeboat account, so a guardian
+    /// (even one holding the Recovery Kit) can never choose where money goes.
     pub fn withdraw(
         e: Env,
         asset: Address,
@@ -292,6 +294,9 @@ impl LifeboatVault {
         let c = cfg(&e);
         let action = VaultAction::Withdraw(asset.clone(), to.clone(), amount);
         let with_owner = two_keys(&e, &c, &action, &recovery, &second)?;
+        if !with_owner && linked_account(&e).as_ref() != Some(&to) {
+            return Err(Error::NotAllowed);
+        }
         TokenClient::new(&e, &asset).transfer(&e.current_contract_address(), &to, &amount);
         VaultWithdrawn {
             asset,

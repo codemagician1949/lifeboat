@@ -1259,7 +1259,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "lifeboat-account"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "lifeboat-common",
  "price-guard",
@@ -1271,7 +1271,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-common"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -1280,7 +1280,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-factory"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "lifeboat-common",
  "price-guard",
@@ -1290,7 +1290,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-vault"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "lifeboat-account",
  "lifeboat-common",
@@ -1459,7 +1459,7 @@ dependencies = [
 
 [[package]]
 name = "policy-proofs"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "portable-atomic"
@@ -1503,7 +1503,7 @@ dependencies = [
 
 [[package]]
 name = "price-guard"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "soroban-sdk",
  "test-utils",
@@ -1716,7 +1716,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "scam-radar"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hex-literal",
  "lifeboat-common",
@@ -2289,7 +2289,7 @@ dependencies = [
 
 [[package]]
 name = "test-utils"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2302,7 +2302,7 @@ dependencies = [
 
 [[package]]
 name = "test-vectors"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "lifeboat-account",
  "lifeboat-common",
