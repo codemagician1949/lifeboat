@@ -29,7 +29,7 @@ The rest is what makes the loop safe:
 
 - **Big transfers wait** (24h, 48h or 72h by size), and a guardian can veto them. Small ones are instant, within a rolling 24-hour USD cap.
 - **A duress PIN** opens a real, funded decoy wallet, and at the same moment silently freezes the real one and alerts the guardian.
-- **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend: the offline Recovery Kit plus the owner's passkey, or plus one guardian if the phone is gone. The one exception is owner recovery: a guardian-started recovery waits 7 days and the owner can cancel it from any device; if nobody cancels, the new keys become the owner.
+- **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend: the offline Recovery Kit plus the owner's passkey, or plus one guardian if the phone is gone. Two exceptions: owner recovery (a guardian-started recovery waits 7 days and the owner can cancel it from any device; if nobody cancels, the new keys become the owner), and the vault's two-key withdrawal, which pays instantly to any address, so whoever holds the Recovery Kit and a second key can choose where vault money goes.
 - **A helper for the guardian, not the innovation:** the Guardian Copilot explains each held transfer with a 0–100 risk score and reasons in English, Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key; an LLM only rewords it. It advises only and holds no spending key.
 
 ## Who pays
@@ -83,7 +83,7 @@ The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP
 
 - Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
 - `/proof`: 24 claims checked in your browser against public sources only (`bun run proof`: the 23 that don't need a browser).
-- 55 attacks in the threat model, each with the test that proves the defence.
+- 56 attacks in the threat model, each with the test that proves the defence.
 - Anonymous scam report run live on testnet: guardian [join](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f), then a [report with a zero-knowledge proof](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) that doesn't reveal which Lifeboat sent it (Dec 24, on the previous radar contract; the Dec 26 redeploy started a new, empty group).
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
 - Browser e2e with a real WebAuthn passkey: 27/27 against the live site, including Move in with every request and all storage searched for the phrase. Backend and MCP e2e against the live API.
