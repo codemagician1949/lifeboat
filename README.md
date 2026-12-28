@@ -48,7 +48,7 @@ Everything else (limits, waiting periods, contacts, cash-out, recovery) exists t
 | **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 24 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 27/27 against the live site |
 | **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/6acc7055177bfd501fc573549ece8fcd69d4d48c6dd6c8af1218e33aedf73eb8), [silent freeze](https://stellar.expert/explorer/testnet/tx/762828f8d793eeb83b7cbf4da1f02b680382e31bd5354a0b997531c3ab6766ce), [rescue to vault](https://stellar.expert/explorer/testnet/tx/79f714475310e773d6cf672f12bbde0c27c373339de52dae1bd9addd5ab981eb) |
 | **Market fit (25)** | [Who pays, and why](#who-pays-and-why): cited remittance figures, measured cost to serve, the first buyer. Honest traction: [/stats](https://lifeboat-theta.vercel.app/stats) splits outside users from ours |
-| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 54 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 99 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
+| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 55 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 99 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
 
 ---
 
@@ -87,7 +87,7 @@ The design choice that matters most: some duress designs give a "vault" or recov
 - rescue pays only the vault fixed at setup;
 - changing the vault waits 48h, and a guardian can veto it.
 
-Our decoy also has a believable history, because an empty decoy looks fake.
+An empty decoy looks fake, so the owner can turn on "Make the decoy look lived-in": the keeper gives it small, normal-looking top-ups and spends over time. It's off by default, and a new decoy's history starts with just its first deposit.
 
 ### Already have a Stellar wallet?
 
@@ -142,7 +142,7 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
 
 We have no paying users and no partner yet. This section states who we will ask first, not who has agreed.
 
-**Traction, honestly:** no one outside the team has used Lifeboat yet. Every Lifeboat and transaction so far comes from our tests, scripts and our own devices. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats into "by outside visitors" and "by us", counted so outside use can only be understated (our devices and test runs label themselves; anything unlabelled counts as ours). We're inviting 5–10 people to try the 2-minute practice ([plan](docs/USER-INTERVIEWS.md)) and will report the real number, however small.
+**Usage:** testnet only so far, all of it ours; [/stats](https://lifeboat-theta.vercel.app/stats) separates outside visitors from our own tests.
 
 Sources:
 - [CBN 2025 inflows via Vanguard](https://www.vanguardngr.com/?p=2883411)
@@ -348,12 +348,13 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **54 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **55 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
 | Stolen, unlocked phone | instant cap; big transfers wait; guardian veto or freeze | `demo:e2e`, `test.rs` |
-| Forced transfer ("one chance") | decoy wallet + silent freeze + rescue to the vault | `demo:e2e`, `web:e2e` 16–17 |
+| Forced transfer ("one chance") | decoy wallet + silent freeze + rescue to the vault | `demo:e2e`, `web:e2e` duress checks |
+| Robber suspects the decoy and forces the everyday PIN | the freeze already went out when the duress PIN was typed; unfreezing needs a guardian (or 72h the guardian can veto) | `freeze_blocks_every_exit_except_rescue`, `owner_alone_unfreezes_after_72h_unless_vetoed` |
 | Many small payments | two rolling 24h USD buckets | proptest `rolling_ring_never_exceeds_cap`, `many_small_payments_hit_the_rolling_cap` |
 | Junk token / stale or divergent oracle | an unpriced token counts as +∞ USD; median, freshness and spread checks; a refused price means wait | `price-guard` tests, Kani `delay_tiers_are_monotone_and_bounded` |
 | Unlimited `approve`, malicious call | the full allowance counts; default deny; delayed allowlist | `test.rs`, fuzz `check_auth_contexts` |
