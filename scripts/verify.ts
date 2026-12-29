@@ -25,7 +25,7 @@ const steps: [string, string[], string?][] = [
 ];
 if (process.env.KANI) steps.push(["Kani proofs (rolling cap, tiers, delays, overflow)", ["cargo", "kani", "-p", "policy-proofs", "-j", "4", "--output-format", "terse"]]);
 if (!process.env.SKIP_TESTNET) {
-  steps.push(["testnet demo replay (25 scenes)", ["bun", "run", "scripts/demo-e2e.ts"]]);
+  steps.push(["testnet demo replay (29 scenes)", ["bun", "run", "scripts/demo-e2e.ts"]]);
   steps.push(["proof: claims checked against testnet + GitHub only", ["bun", "run", "scripts/proof.ts"]]);
   steps.push(["exchange deposit to a muxed W… address", ["bun", "run", "scripts/deposit-e2e.ts"]]);
   steps.push(["move an existing wallet in (SEP-5 phrase → sweep)", ["bun", "run", "scripts/migrate-e2e.ts"]]);

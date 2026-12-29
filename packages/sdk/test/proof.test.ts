@@ -55,8 +55,8 @@ describe("proof: judging demo transactions", () => {
   test("no contract call at all fails", () => {
     expect(judgeOps([{ type: "payment", transaction_successful: true }], veto, who).ok).toBe(false);
   });
-  test("nine demo claims are checked", () => {
-    expect(demoExpectations(demo, people)).toHaveLength(9);
+  test("ten demo claims are checked", () => {
+    expect(demoExpectations(demo, people)).toHaveLength(10);
   });
 });
 

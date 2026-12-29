@@ -77,6 +77,7 @@ export function demoExpectations(d: ProofInput["demo"], people: Record<string, s
     { match: /silently freezes/, claim: "The freeze-only key froze the real Lifeboat (no money moved)", expect: { fn: /^freeze/, contract: "account", noMoves: true } },
     { match: /rescues everything/, claim: "The guardian's rescue sent everything to Mum's vault and nowhere else", expect: { fn: /^rescue$/, contract: "account", allFromAccountTo: d.vault } },
     { match: /^Vault withdrawal/, claim: "The two-key vault paid back to Mum's Lifeboat", expect: { moves: [{ from: d.vault, to: d.account }] } },
+    { match: /pre-freeze vault swap is void/, claim: "The thief's vault swap, proposed before the freeze, was void after the unfreeze and closed (no money moved)", expect: { fn: /^drop_stale$/, contract: "account", noMoves: true } },
   ];
 }
 
@@ -296,7 +297,7 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   }
 
   // 6. CI on main.
-  await attempt("ci", "CI on main passes (fmt, clippy, 150 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
+  await attempt("ci", "CI on main passes (fmt, clippy, 160 Rust tests, TS tests, Kani)", `https://github.com/${repo}/actions`, async () => {
     const runs = await getJson(`https://api.github.com/repos/${repo}/actions/runs?branch=main&per_page=10`);
     const done = (runs.workflow_runs as { name: string; status: string; conclusion: string; html_url: string; head_sha: string }[]).find(
       (r) => r.name.toLowerCase() === "ci" && r.status === "completed",

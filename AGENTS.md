@@ -17,18 +17,18 @@ Offline:
 | Command | Expected last lines | Time |
 |---|---|---|
 | `SKIP_TESTNET=1 bun run verify` | `PASS: all 7 steps` (fmt, build the account Wasm, clippy, cargo test, bun test, tsc, web build) | ~2 min |
-| `cargo test --workspace` | `test result: ok.` for each crate; 150 tests in total | ~1 min |
-| `bun test` | `101 pass` / `0 fail` (13 files) | ~3 s |
+| `cargo test --workspace` | `test result: ok.` for each crate; 160 tests in total. **On a fresh copy, build the account Wasm first** (`stellar contract build --package lifeboat-account`, or run `verify` above, which does it): the factory tests embed it, and without it they fail with `No such file or directory` | ~1 min |
+| `bun test` | `117 pass` / `0 fail` (17 files) | ~3 s |
 | `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props` | `test result: ok. 3 passed; 0 failed` (the 3 property invariants, 10,000 random cases each; CI runs 500) | ~15 min (860 s on our laptop) |
-| `bun run proof` | 23 lines starting `✔`, then `PASS: 23/23 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often. If that limit is used up, the GitHub-based checks print `–` with `not checked: GitHub rate limit, set GITHUB_TOKEN` and the summary reads `PASS: 15/23 claims checked, 8 skipped`, exit code 0: skipped isn't failed) | ~20 s |
-| `cargo kani -p policy-proofs -j 4 --output-format terse` | `Complete - 33 successfully verified harnesses, 0 failures, 33 total.` | ~10 min with 5 threads; the slowest, `rolling_cap_slot_00`, ~5 min |
+| `bun run proof` | 24 lines starting `✔`, then `PASS: 24/24 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often. If that limit is used up, the GitHub-based checks print `–` with `not checked: GitHub rate limit, set GITHUB_TOKEN` and the summary reads `PASS: 15/23 claims checked, 8 skipped`, exit code 0: skipped isn't failed) | ~20 s |
+| `cargo kani -p policy-proofs -j 4 --output-format terse` | `Complete - 35 successfully verified harnesses, 0 failures, 35 total.` | ~10 min with 5 threads; the slowest, `rolling_cap_slot_00`, ~5 min |
 
 Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):
 
 | Command | Expected last lines | Time |
 |---|---|---|
 | `bun run verify` | `PASS: all 15 steps`: including `proof` and CCTP (on a fresh clone without the funded EVM key, CCTP reports SKIPPED and the summary reads `PASS: all 14 steps (1 skipped)`). A fresh clone makes its own throwaway testnet keys in `.lifeboat/`; the demo replay and the anchor test then deploy their own vault, decoy and Lifeboat instead of using the shared demo ones (checked from a clean clone on Dec 21) | ~8 min |
-| `bun run demo:e2e` | `PASS: 25 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
+| `bun run demo:e2e` | `PASS: 29 scenes on testnet in …s. Hashes in deployments/testnet-demo.json` | ~2 min |
 | `bun run deposit:e2e` | 3 `✔` lines (balance +25 XLM, recipient is the C-address, `to_muxed_id`), then `PASS` | ~30 s |
 | `bun run migrate:e2e` | A plan line (moves 9998 XLM, 2 XLM stays), 2 `✔` lines (Lifeboat +9998 XLM, old wallet keeps its reserve), then `PASS` | ~30 s |
 | `bun run example:protected` | `PASS: 5 checks` | ~1 min |

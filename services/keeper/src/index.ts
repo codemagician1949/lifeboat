@@ -17,6 +17,8 @@ import type { Database } from "bun:sqlite";
 import { Contract, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, xdr, rpc } from "@stellar/stellar-sdk";
 import { Ed25519Key, LifeboatClient, scval as sv, type Chain } from "@lifeboat/sdk";
 
+/** Below this the top-up source is replaced (a round spends at most 80 XLM). */
+const TOPUP_MIN = 200n * 10_000_000n;
 const XLM = 10_000_000n;
 const between = (lo: number, hi: number) => BigInt(Math.floor(lo + Math.random() * (hi - lo)));
 
@@ -47,11 +49,29 @@ export class Keeper {
     this.db.query("INSERT INTO keeper_meta (k, v) VALUES (?, ?)").run(k, v);
     return v;
   }
-  /** The top-up source: its own key, funded by friendbot, unrelated to any Lifeboat. */
+  /**
+   * The top-up source: its own key, funded by friendbot, unrelated to any
+   * Lifeboat. Friendbot funds an account only once, so when this one runs
+   * low (every decoy round spends 20-80 XLM) it is replaced by a fresh
+   * friendbot-funded key instead of failing every round.
+   */
   private async topupSource(): Promise<Keypair> {
-    const kp = Keypair.fromSecret(this.kv("topupSecret", () => Keypair.random().secret()));
+    let kp = Keypair.fromSecret(this.kv("topupSecret", () => Keypair.random().secret()));
     await this.chain.fund(kp.publicKey()).catch(() => {});
+    if (this.xlm && (await this.xlmBalance(kp.publicKey())) < TOPUP_MIN) {
+      kp = Keypair.random();
+      await this.chain.fund(kp.publicKey());
+      this.db.query("UPDATE keeper_meta SET v = ? WHERE k = 'topupSecret'").run(kp.secret());
+      console.log(`keeper: top-up source ran low, switched to a fresh friendbot-funded key ${kp.publicKey().slice(0, 6)}…`);
+    }
     return kp;
+  }
+  private async xlmBalance(addr: string): Promise<bigint> {
+    try {
+      return BigInt((await this.chain.read(this.key.publicKey(), this.xlm!, "balance", [sv.addr(addr)])) as bigint);
+    } catch {
+      return 0n;
+    }
   }
   /** A few plain addresses that look like a shop, a taxi, airtime... */
   private async payees(): Promise<string[]> {

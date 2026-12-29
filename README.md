@@ -12,7 +12,7 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 
 **Who pays:** wallets and remittance apps that pay out USDC to families like Mum's. They add "Protected mode" with about 10 lines of `@lifeboat/sdk` ([example](examples/protected-wallet)) and pay per protected account. Mum is the user; [details](#who-pays-and-why).
 
-**Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 24 claims live in your browser. Everything else Lifeboat does is under [More features](#more-features).
+**Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 25 claims live in your browser. Everything else Lifeboat does is under [More features](#more-features).
 
 <p align="center">
   <img src="docs/lifeboat.gif" width="720" alt="Lifeboat in 20 seconds: a big transfer waits, the guardian's Copilot explains it, a duress PIN opens a decoy that really pays, and /proof checks every claim on testnet" />
@@ -20,36 +20,36 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 <p align="center"><sub>Real screens from the live app, captured by <code>web:e2e</code>; rebuild with <code>python3 scripts/make-gif.py</code>.</sub></p>
 
 > ### Check it in 2 minutes
-> **The three strongest claims, each one transaction on testnet** (from the Dec 26 `demo:e2e` run; Mum's Lifeboat is [`CDKO7DZ7…NF5Y`](https://stellar.expert/explorer/testnet/contract/CDKO7DZ7BP5UPBC3RUY5BW5CYCB55YIGX5DDCDMKIFF4F3JF6PYGNF5Y)):
+> **The three strongest claims, each one transaction on testnet** (from the Dec 26 `demo:e2e` run; Mum's Lifeboat is [`CBETDKL5…KSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ)):
 >
 > | Claim | Contract | Transaction |
 > |---|---|---|
-> | **Vetoed:** the guardian stopped a forced transfer with an ML-DSA-65 signature, checked on-chain by Protocol 30's post-quantum verifier. No money moved | Mum's Lifeboat [`CDKO7DZ7…NF5Y`](https://stellar.expert/explorer/testnet/contract/CDKO7DZ7BP5UPBC3RUY5BW5CYCB55YIGX5DDCDMKIFF4F3JF6PYGNF5Y) | [`e179c5aa…`](https://stellar.expert/explorer/testnet/tx/e179c5aa38e26a193ba3bb6baa6ee20174d9a3b7185af8b595c296812d76b291) (4,429,485 CPU instructions) |
-> | **Duress:** the decoy really paid the robber, while the freeze-only key silently froze the real Lifeboat | decoy [`CCUH66BD…WKYL`](https://stellar.expert/explorer/testnet/contract/CCUH66BDJMV34CP5GO4Z2ZLTWT46F5G3EJV6FHIKZC4ZTQZM6PQZWKYL); Mum's Lifeboat | pay [`6acc7055…`](https://stellar.expert/explorer/testnet/tx/6acc7055177bfd501fc573549ece8fcd69d4d48c6dd6c8af1218e33aedf73eb8), freeze [`762828f8…`](https://stellar.expert/explorer/testnet/tx/762828f8d793eeb83b7cbf4da1f02b680382e31bd5354a0b997531c3ab6766ce) |
-> | **Rescued only to the vault:** the guardian's rescue sent everything to Mum's own vault and nowhere else | Mum's Lifeboat → vault [`CBDVA5BF…HDMI`](https://stellar.expert/explorer/testnet/contract/CBDVA5BFVQGRT5GJJGJU7S6ZUQNWJS2W63O72SFVJ6PT76BZLLRMHDMI) | [`79f71447…`](https://stellar.expert/explorer/testnet/tx/79f714475310e773d6cf672f12bbde0c27c373339de52dae1bd9addd5ab981eb) |
+> | **Vetoed:** the guardian stopped a forced transfer with an ML-DSA-65 signature, checked on-chain by Protocol 30's post-quantum verifier. No money moved | Mum's Lifeboat [`CBETDKL5…KSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ) | [`e179c5aa…`](https://stellar.expert/explorer/testnet/tx/52d1663a65f01c1a0f9bbbe43c3e0dedd081ab7521b4f2529e74e150c1548148) (4,473,868 CPU instructions) |
+> | **Duress:** the decoy really paid the robber, while the freeze-only key silently froze the real Lifeboat | decoy [`CBYC465R…3NWT`](https://stellar.expert/explorer/testnet/contract/CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT); Mum's Lifeboat | pay [`6acc7055…`](https://stellar.expert/explorer/testnet/tx/e2ac78939f713d48c157c5ea2fd0f80db928ae35317edbf3a730d56de57c713b), freeze [`762828f8…`](https://stellar.expert/explorer/testnet/tx/0a089167b873dece572c7baef667c8b9b715061d5176c3ea45fb0ab9beeca33c) |
+> | **Rescued only to the vault:** the guardian's rescue sent everything to Mum's own vault and nowhere else | Mum's Lifeboat → vault [`CAACMK5M…SE7F`](https://stellar.expert/explorer/testnet/contract/CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F) | [`79f71447…`](https://stellar.expert/explorer/testnet/tx/04dba6ea1a0306e1a419f375547cecee93c5f3f8cd79206e1f8885e2798f1478) |
 >
 > The [proof page](https://lifeboat-theta.vercel.app/proof) re-checks all three in your browser: what each transaction called and where every unit of money went.
 >
 > - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
->   - Your browser checks 24 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for; the page itself can't send data to unlisted servers.
->   - Same checks from a terminal: `bun run proof` (**23/23**, exit code 0; the browser-lock check needs a browser).
+>   - Your browser checks 25 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for; the page itself can't send data to unlisted servers.
+>   - Same checks from a terminal: `bun run proof` (**24/24**, exit code 0; the browser-lock check needs a browser).
 > - **Live app (testnet):** https://lifeboat-theta.vercel.app → *Try the 2-minute practice*.
 >   - It creates a real Lifeboat on testnet with a passkey, funded with practice XLM.
 >   - No wallet or XLM needed.
 > - **Run it yourself:** `bun install && bun run demo`. This starts the local app and API against the deployed testnet contracts.
-> - **Replay every scene on testnet:** `bun run demo:e2e`. It runs 25 scenes in about 2 minutes and writes the tx hashes to [`deployments/testnet-demo.json`](deployments/testnet-demo.json).
+> - **Replay every scene on testnet:** `bun run demo:e2e`. It runs 29 scenes in about 2 minutes and writes the tx hashes to [`deployments/testnet-demo.json`](deployments/testnet-demo.json).
 > - **More transactions** (stellar.expert, testnet, from the last `demo:e2e` run):
->   - the three above, plus [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/73c76d7a9e0dee1bee4e1ea13b4702f1468d6c19f87594c394c2c0fdfbaf7417)
-> - **Factory:** [`CDWRBR7S…ESO3`](https://stellar.expert/explorer/testnet/contract/CDWRBR7SLQCKUAUNVQ5BX5GXPA6QJUUCF7B3GMV46PJ25XPTABZOESO3). It was deployed from the attested [v0.3.0 release](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0); the full table is below.
+>   - the three above, plus [early release of urgent rent](https://stellar.expert/explorer/testnet/tx/503009c383ce0e8a08a94c6b00e5a3415d19024e36914f786c89f9f0aba0a9bb)
+> - **Factory:** [`CAAZSQYF…LVQQ`](https://stellar.expert/explorer/testnet/contract/CAAZSQYFGEJUH6SD2PSXZDRQJWGBVKBNIJHOLTOZIBGJEVZJKLHWLVQQ). It was deployed from the attested [v0.3.2 release](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.2); the full table is below.
 
 ### Judges' guide
 
 | Criterion | Where to check it (no install unless noted) |
 |---|---|
-| **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 24 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 27/27 against the live site |
-| **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/6acc7055177bfd501fc573549ece8fcd69d4d48c6dd6c8af1218e33aedf73eb8), [silent freeze](https://stellar.expert/explorer/testnet/tx/762828f8d793eeb83b7cbf4da1f02b680382e31bd5354a0b997531c3ab6766ce), [rescue to vault](https://stellar.expert/explorer/testnet/tx/79f714475310e773d6cf672f12bbde0c27c373339de52dae1bd9addd5ab981eb) |
+| **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 25 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 27/27 against the live site |
+| **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/e2ac78939f713d48c157c5ea2fd0f80db928ae35317edbf3a730d56de57c713b), [silent freeze](https://stellar.expert/explorer/testnet/tx/0a089167b873dece572c7baef667c8b9b715061d5176c3ea45fb0ab9beeca33c), [rescue to vault](https://stellar.expert/explorer/testnet/tx/04dba6ea1a0306e1a419f375547cecee93c5f3f8cd79206e1f8885e2798f1478) |
 | **Market fit (25)** | [Who pays, and why](#who-pays-and-why): cited remittance figures, measured cost to serve, the first buyer. Honest traction: [/stats](https://lifeboat-theta.vercel.app/stats) splits outside users from ours |
-| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 56 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 101 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
+| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 63 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 117 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
 
 ---
 
@@ -162,7 +162,7 @@ Money can leave a Lifeboat only in these five ways. No other way exists. A prope
 
 | # | Exit | Who chose the destination |
 |---|---|---|
-| 1 | **Instant**: within the rolling 24h USD cap (with a separate cap for contacts active ≥ 24h) | The owner, signed |
+| 1 | **Instant**: within the rolling 24h USD cap (no 24-hour period can exceed it; a separate cap for contacts active ≥ 24h) | The owner, signed |
 | 2 | **Queued**: waits 24h, 48h or 72h by size and can be vetoed; guardians can release it early | The owner, signed |
 | 3 | **Scheduled**: a recurring payment set up through the 48h vetoable admin path | The owner, committed in advance |
 | 4 | **Rescue**: started by a guardian | The vault committed at setup (changing it takes 48h and can be vetoed) |
@@ -220,17 +220,17 @@ A helper, not the innovation: when a transfer is queued, the guardian sees the *
 | Exchange deposits to a muxed `W…` address | Live: `deposit:e2e` |
 | Move an existing Stellar wallet in (Freighter, or a secret key / SEP-5 phrase signed in the page) | Live: `migrate:e2e` ([sweep tx](https://stellar.expert/explorer/testnet/tx/c74a6b6d6893930de410193c0863b410269d527f3e550ff62830d8f967e593bf)), `web:e2e` (key path). The Freighter path is built on `@stellar/freighter-api` but not yet clicked through with the real extension |
 | Shared scam radar (advisory, weighted, appeals) | Live: `services:e2e`; Rust tests |
-| **Anonymous scam reports**: Semaphore v4 zero-knowledge proofs (Groth16 on BN254), group kept on-chain | **Proof verification live on testnet**: `zk:live` ([a real proof checked on-chain](https://stellar.expert/explorer/testnet/tx/e323f6cb92142fe162501bc513a69396e40c6660586733b32487f7f79580f4f4), 32,681,227 CPU instructions), `zk:browser` (proof made in Chrome in ~4 s, accepted by the testnet radar), and /proof re-checks it. 11 Rust tests with real proofs. **Run live end to end (Dec 24):** `bun run zk:report -- --send` 8/8: the guardian [joined](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f) the group with its ML-DSA signature (Lifeboat 7+ days old, $50+), then [reported a test address anonymously](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) with a zero-knowledge proof (32,982,855 CPU instructions); the count went 0 → 1 and a second report by the same member was refused. Receipt: `deployments/testnet-zk-report.json`. That run used the previous radar (`CDOO3LIR…TOX5`, scam-radar code unchanged since); the Dec 26 v0.3.0 radar's group starts empty, and joining it needs a Lifeboat from the current factory at least 7 days old, so the earliest live join there is Jan 2, 2027. The guardian app's Join / Report buttons call the same contract functions but weren't clicked live |
+| **Anonymous scam reports**: Semaphore v4 zero-knowledge proofs (Groth16 on BN254), group kept on-chain | **Proof verification live on testnet**: `zk:live` ([a real proof checked on-chain](https://stellar.expert/explorer/testnet/tx/89e102006aacca55979fcc85ff39abfd2e573e8830e64cca0267bd12092e2969), 32,681,227 CPU instructions), `zk:browser` (proof made in Chrome in ~4 s, accepted by the testnet radar), and /proof re-checks it. 11 Rust tests with real proofs. **Run live end to end (Dec 24):** `bun run zk:report -- --send` 8/8: the guardian [joined](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f) the group with its ML-DSA signature (Lifeboat 7+ days old, $50+), then [reported a test address anonymously](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) with a zero-knowledge proof (32,982,855 CPU instructions); the count went 0 → 1 and a second report by the same member was refused. Receipt: `deployments/testnet-zk-report.json`. That run used the previous radar (`CDOO3LIR…TOX5`, scam-radar code unchanged since); the Dec 29 v0.3.2 radar's group starts empty, and joining it needs a Lifeboat from the current factory at least 7 days old, so the earliest live join there is Jan 5, 2027. The guardian app's Join / Report buttons call the same contract functions but weren't clicked live |
 | MCP server for agents (read tools; writes only queue or propose) | Live: `mcp:e2e` 8/8 |
 | Air-gapped guardian signing over multi-part QR (CLI) | Live: `airgap:e2e` |
 | Keeper: TTL extension, opt-in auto-execute | Live: `services:e2e` |
 | Web Push alerts | Live: `services:e2e` (subscription; delivery depends on the browser) |
-| Telegram alerts and `/freeze` from the bot ([@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot)) | **Live, delivered to a real chat** (2026-12-28): a $15 transfer queued on a test Lifeboat ([tx](https://stellar.expert/explorer/testnet/tx/6fc4e22363217d8af75a094dc925657485268f3bbcf1216a75b60f9218156dd5)) reached Telegram within a minute, with the Copilot line and an "Open guardian app" button ([screenshot](docs/screenshots/telegram-alert.png)). Connect from the app: Rules → Alerts on every device → tap the bot link. WhatsApp: unit-tested, no token |
+| Telegram alerts and `/freeze` from the bot ([@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot)) | **Live, delivered to a real chat** (2026-12-28): a $15 transfer queued on a test Lifeboat ([tx](https://stellar.expert/explorer/testnet/tx/6fc4e22363217d8af75a094dc925657485268f3bbcf1216a75b60f9218156dd5)) reached Telegram within a minute, with the Copilot line and an "Open guardian app" button ([screenshot](docs/screenshots/telegram-alert.png)). Connect from the app: Rules → Alerts on every device → tap the bot link. Watching only sends alerts: since v0.3.2 a chat can `/freeze` only after the owner links it with a one-time code from the app. WhatsApp: unit-tested, no token |
 | Scheduled payments; inheritance switch (180 days, then a 30-day vetoable wait) | Built: Rust tests with ledger-time jumps; can't run in real time on testnet |
 | Deposit USDC from another chain (Circle CCTP V2) | **Live from Ethereum Sepolia**: `cctp:e2e` PASS and /proof. [Burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint into the Lifeboat](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95): 1 USDC sent, 0.9999 arrived after Circle's fee. The Base Sepolia route uses the same code but hasn't been run live |
 | Live USD→NGN display rate | Live: `web:e2e`; display only |
 | Public stats page | Live: [/stats](https://lifeboat-theta.vercel.app/stats) (testnet numbers) |
-| Kani proofs of the policy math | All 33 harnesses verified, in CI, including the rolling cap (one harness per hour slot) |
+| Kani proofs of the policy math | All 35 harnesses verified, in CI, including the rolling cap (one harness per hour slot) |
 
 ## How to run
 
@@ -251,19 +251,19 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `bun run proof` | 23 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state (including the vault keeping time by its account), a live zero-knowledge proof check, the CCTP deposit, CI | **23/23** |
-| `cargo test --workspace` | contracts, property tests, shared vectors | **150 passed** |
-| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge, Move in (SEP-5), stats source split | **101 passed** |
-| `bun run demo:e2e` | the whole demo story on testnet | **25/25 scenes** in 114 s |
+| `bun run proof` | 24 claims checked against testnet + GitHub only: release hashes, factory interface, every key demo tx (function called, where money went), live state (including the vault keeping time by its account), a live zero-knowledge proof check, the CCTP deposit, CI | **23/23** |
+| `cargo test --workspace` | contracts, property tests, shared vectors | **160 passed** |
+| `bun test` | SDK payload vs contract (shared vectors), QR, recovery codes, CCTP, relayer rules, alerts, MCP, Copilot eval, FX median, proof judge, Move in (SEP-5), stats source split | **117 passed** |
+| `bun run demo:e2e` | the whole demo story on testnet | **29/29 scenes** in 128 s |
 | `bun run recovery:e2e` | lost phone: guardian-signed recovery, online and air-gapped; the vault's kit + guardian path pays only the linked Lifeboat | **8/8** |
 | `bun run anchor:e2e` | SEP-45 sign-in with the passkey, SEP-24 cash-out (small instant, big waits) and top-up | **6/6** |
 | `bun run airgap:e2e` | guardian veto signed offline, carried by multi-part QR | PASS |
 | `bun run deposit:e2e` | exchange deposit to a muxed `W…` address credits the Lifeboat | PASS |
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
-| `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **20/20** against the live API |
+| `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **22/22** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
 | `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **27/27** against the live Vercel + Railway deployment (Dec 26; includes the vault link made at onboarding, Move in, "kept nothing", the browser lock and the /stats split) |
-| `cargo kani -p policy-proofs -j 4 --output-format terse` | formal proofs of the policy math | **33/33** harnesses verified (~10 min on 5 threads) |
+| `cargo kani -p policy-proofs -j 4 --output-format terse` | formal proofs of the policy math | **35/35** harnesses verified (~10 min on 5 threads) |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
 | `bun run zk:browser` (with `bun run web` running) | Chrome makes an anonymous-report proof; the testnet radar verifies it | PASS |
 | `bun run zk:fixture` | regenerates the embedded Semaphore verification keys and the Rust test proofs (runs under Node; snarkjs hangs under Bun) | writes 2 files |
@@ -284,16 +284,16 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 
 ## Testnet contracts
 
-Every contract was deployed from the attested [v0.3.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0) release files (Dec 26: the vault now keeps time by its account, see [STATUS](docs/STATUS.md)). Each on-chain Wasm hash equals its release's `SHA256SUMS`; /proof checks this. **New vaults** (from Dec 28) are deployed from the attested [v0.3.1](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.1) vault, whose Recovery Kit + guardian path pays only the linked Lifeboat (on-chain hash `4666c40d…`, as in its `SHA256SUMS`); the shared demo vault stays on v0.3.0, because it never enabled that path.
+Every contract was deployed from the attested [v0.3.2](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.2) release files (Dec 29: the fixes from the [outside review](#threat-model-summary)). Each on-chain Wasm hash equals its release's `SHA256SUMS`; /proof checks this. New Lifeboats and vaults made from Dec 29 run the same v0.3.2 code. Earlier releases: [v0.3.1](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.1) (vault: Recovery Kit + guardian pays only the linked Lifeboat; unchanged in v0.3.2), [v0.3.0](https://github.com/codemagician1949/lifeboat/releases/tag/v0.3.0) and older; accounts made from them keep running their code.
 
 | Contract | ID |
 |---|---|
-| `lifeboat-factory` | [`CDWRBR7SLQCKUAUNVQ5BX5GXPA6QJUUCF7B3GMV46PJ25XPTABZOESO3`](https://stellar.expert/explorer/testnet/contract/CDWRBR7SLQCKUAUNVQ5BX5GXPA6QJUUCF7B3GMV46PJ25XPTABZOESO3) |
-| `price-guard` (Reflector + RedStone median) | [`CBBGTNDY2N72535EUR6LBXEZMU5XYAQG7V7EEOJTKHSB6RKPMCPNRV3C`](https://stellar.expert/explorer/testnet/contract/CBBGTNDY2N72535EUR6LBXEZMU5XYAQG7V7EEOJTKHSB6RKPMCPNRV3C) |
-| `scam-radar` (advisory; named and anonymous reports) | [`CAY24IQHUS3AB27Z2XLFL26JW3ZMYO23O77V3PATTDBV4FUD4UHQPL54`](https://stellar.expert/explorer/testnet/contract/CAY24IQHUS3AB27Z2XLFL26JW3ZMYO23O77V3PATTDBV4FUD4UHQPL54) |
-| `lifeboat-vault` (demo) | [`CBDVA5BFVQGRT5GJJGJU7S6ZUQNWJS2W63O72SFVJ6PT76BZLLRMHDMI`](https://stellar.expert/explorer/testnet/contract/CBDVA5BFVQGRT5GJJGJU7S6ZUQNWJS2W63O72SFVJ6PT76BZLLRMHDMI) |
-| `lifeboat-account` (from the deploy script) | [`CDKEATLSRRES2SBXGDNEL2LLUZ4BSHO3YJ2Q6Y5ZY3FMQ6QKQF7WWUCU`](https://stellar.expert/explorer/testnet/contract/CDKEATLSRRES2SBXGDNEL2LLUZ4BSHO3YJ2Q6Y5ZY3FMQ6QKQF7WWUCU) |
-| decoy account (same Wasm, decoy config) | [`CCUH66BDJMV34CP5GO4Z2ZLTWT46F5G3EJV6FHIKZC4ZTQZM6PQZWKYL`](https://stellar.expert/explorer/testnet/contract/CCUH66BDJMV34CP5GO4Z2ZLTWT46F5G3EJV6FHIKZC4ZTQZM6PQZWKYL) |
+| `lifeboat-factory` | [`CAAZSQYFGEJUH6SD2PSXZDRQJWGBVKBNIJHOLTOZIBGJEVZJKLHWLVQQ`](https://stellar.expert/explorer/testnet/contract/CAAZSQYFGEJUH6SD2PSXZDRQJWGBVKBNIJHOLTOZIBGJEVZJKLHWLVQQ) |
+| `price-guard` (Reflector + RedStone median) | [`CCYEL5IEJXRRRHW5T3OJ62ADXPLRA2QBNJO2EIOVAN3W5TLNMW4SCZKQ`](https://stellar.expert/explorer/testnet/contract/CCYEL5IEJXRRRHW5T3OJ62ADXPLRA2QBNJO2EIOVAN3W5TLNMW4SCZKQ) |
+| `scam-radar` (advisory; named and anonymous reports) | [`CAOGLKY6DVC4E4D4VZ54IGE4KTY7VH5Z73AYRHLIIO7IUYEKHQP4TNVI`](https://stellar.expert/explorer/testnet/contract/CAOGLKY6DVC4E4D4VZ54IGE4KTY7VH5Z73AYRHLIIO7IUYEKHQP4TNVI) |
+| `lifeboat-vault` (demo) | [`CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F`](https://stellar.expert/explorer/testnet/contract/CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F) |
+| `lifeboat-account` (from the deploy script) | [`CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY`](https://stellar.expert/explorer/testnet/contract/CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY) |
+| decoy account (same Wasm, decoy config) | [`CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT`](https://stellar.expert/explorer/testnet/contract/CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT) |
 
 More records:
 - Wasm hashes, deploy transactions and the Stellar Registry entries are in [`deployments/testnet.json`](deployments/testnet.json).
@@ -301,9 +301,9 @@ More records:
 
 **Check the build yourself:**
 ```bash
-gh release download v0.3.0 -R codemagician1949/lifeboat
-gh attestation verify lifeboat-account_v0.3.0.wasm -R codemagician1949/lifeboat
-stellar contract fetch --id CDKEATLSRRES2SBXGDNEL2LLUZ4BSHO3YJ2Q6Y5ZY3FMQ6QKQF7WWUCU --network testnet | shasum -a 256   # 219d61b7… = the line in SHA256SUMS
+gh release download v0.3.2 -R codemagician1949/lifeboat
+gh attestation verify lifeboat-account_v0.3.2.wasm -R codemagician1949/lifeboat
+stellar contract fetch --id CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY --network testnet | shasum -a 256   # 219d61b7… = the line in SHA256SUMS
 ```
 
 ## Architecture
@@ -334,7 +334,7 @@ flowchart LR
 
 - **`__check_auth` is default-deny:**
   - Token transfers must fit the rolling USD cap.
-  - `approve` counts the full allowance against the cap.
+  - `approve` counts the full allowance against the cap, and the spender is recorded so a freeze revokes it.
   - Any other call must be on a delayed allowlist.
   - Contract deploys are rejected.
 - **Owner signatures** use OpenZeppelin's WebAuthn verifier unchanged, so passkeys work from Safari, Chrome and Android.
@@ -352,7 +352,9 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): flows, storage and archi
 
 ## Threat model (summary)
 
-The full table has **56 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+The full table has **63 attacks**, each with the test that proves the defence: [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+
+**Outside review (Dec 29).** A reviewer found seven gaps between what we promised and what the code did at the edges: chat `/freeze` trusted anyone watching an account, a freeze didn't stop allowances already given, changes queued before a freeze or recovery could still apply afterwards, the duress freeze wasn't retried, practice-mode key custody was only labelled, keeper opt-in had no login, and the 24h cap was really 23–24h. All seven are fixed in v0.3.2, each with tests (threat-model rows 4, 7 and 57–63).
 
 | Attack | What stops it | Proven by |
 |---|---|---|
@@ -360,9 +362,12 @@ The full table has **56 attacks**, each with the test that proves the defence: [
 | Forced transfer ("one chance") | decoy wallet + silent freeze + rescue to the vault | `demo:e2e`, `web:e2e` duress checks |
 | Robber suspects the decoy and forces the everyday PIN | the freeze already went out when the duress PIN was typed; unfreezing needs a guardian (or 72h the guardian can veto) | `freeze_blocks_every_exit_except_rescue`, `owner_alone_unfreezes_after_72h_unless_vetoed` |
 | Home invasion finds the phone **and** the paper Recovery Kit | not stopped: your own two keys empty the vault at once (stated above). Keep the kit away from home. A guardian with the kit can pay only your Lifeboat | vault `withdraw_needs_recovery_key_and_owner`, `phone_alone_cannot_withdraw`, `kit_and_guardian_pay_only_the_linked_lifeboat` |
-| Many small payments | two rolling 24h USD buckets | proptest `rolling_ring_never_exceeds_cap`, `many_small_payments_hit_the_rolling_cap` |
+| Many small payments | two rolling USD caps; no 24-hour period, wherever it starts, can exceed one | proptest `rolling_ring_never_exceeds_cap`, `rolling_cap_holds_over_any_exact_24_hours`, Kani `spend_counts_for_a_full_24_hours` |
 | Junk token / stale or divergent oracle | an unpriced token counts as +∞ USD; median, freshness and spread checks; a refused price means wait | `price-guard` tests, Kani `delay_tiers_are_monotone_and_bounded` |
 | Unlimited `approve`, malicious call | the full allowance counts; default deny; delayed allowlist | `test.rs`, fuzz `check_auth_contexts` |
+| An allowance given before the freeze is drawn after it | a freeze sets every allowance the account gave to zero, in the same transaction | `freeze_revokes_allowances_given_before_it`, `demo:e2e` |
+| A thief queues a vault swap, then the freeze lands | any freeze or unfreeze voids the owner's pending changes; a recovery voids all older ones | `owner_proposal_made_before_a_freeze_is_void_after_unfreeze`, `recovery_voids_everything_the_old_keys_left_queued`, `demo:e2e` |
+| A stranger `/watch`es an address and `/freeze`s it from chat | only chats the owner linked with a one-time code can freeze | `alerts.test.ts` |
 | Rogue guardian steals | rescue goes only to the committed vault; there is no spend path | proptest `money_only_leaves_to_owner_chosen_destinations` |
 | Rogue guardian "recovers" the account | 7-day wait; the owner cancels from any device; red banner in the app | `recovery_by_guardian_waits_7_days_owner_can_cancel`, `recovery:e2e`, `web:e2e` 15 |
 | Thief loosens rules or adds himself as a contact | loosening waits 48h (contacts 24h) and can be vetoed | proptest `admin_changes_never_apply_early_or_after_veto`, Kani `a_tightening_never_loosens_anything` |
@@ -392,15 +397,15 @@ Limits we know about:
 
 | Layer | Result |
 |---|---|
-| Rust unit + property tests (account 67, scam-radar 24, price-guard 14, vault 21, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **150 passed** |
+| Rust unit + property tests (account 77, scam-radar 24, price-guard 14, vault 21, common 9, factory 5, vectors 1, plus the 9 policy tests run again by `policy-proofs`) | **160 passed** |
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes. **10,000 random cases each passed** (Dec 26, 860 s: `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props`); CI runs 500 each on every push, plain `cargo test` 48 |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
-| Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 33 of 33 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535). Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
-| TypeScript (`bun test`) | **101 passed** in 13 files |
-| Testnet e2e | demo 25/25 · recovery 8/8 · anchor 6/6 · services 20/20 · MCP 8/8 · browser 27/27 (live) · air-gap, deposit, CCTP and protected-mode PASS |
-| Guardian ML-DSA-65 veto, measured on testnet | **4,429,485** CPU instructions (the network limit is 100,000,000) |
+| Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 35 of 35 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535), and a spend stays counted for a full 24 hours, so no exact 24-hour period can exceed the cap. Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
+| TypeScript (`bun test`) | **117 passed** in 17 files |
+| Testnet e2e | demo 29/29 · recovery 8/8 · services 22/22 · MCP 8/8 · browser 27/27 · zk 4/4 (Dec 29, v0.3.2) · anchor 6/6 · air-gap, deposit, CCTP and protected-mode PASS |
+| Guardian ML-DSA-65 veto, measured on testnet | **4,473,868** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
-| Anonymous scam report: Groth16 verification of a Semaphore proof (4 public inputs, BN254 pairing), measured on testnet | **32,681,227** CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/e323f6cb92142fe162501bc513a69396e40c6660586733b32487f7f79580f4f4)). In Rust tests the whole `report_anon` is 30.8M and `join` (Poseidon tree insert + ML-DSA) is 6.2M |
+| Anonymous scam report: Groth16 verification of a Semaphore proof (4 public inputs, BN254 pairing), measured on testnet | **32,681,227** CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/89e102006aacca55979fcc85ff39abfd2e573e8830e64cca0267bd12092e2969)). In Rust tests the whole `report_anon` is 30.8M and `join` (Poseidon tree insert + ML-DSA) is 6.2M |
 
 **Copilot eval:** 13 hand-written synthetic cases: robbery, phone theft, rent, a salary split, a normal large payment, and others.
 - The rules engine gets 100% precision and 100% recall on "should the guardian veto?".
@@ -415,12 +420,13 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - **The naira ramp uses the SDF SEP-24 test anchor**, not a Nigerian anchor. Cash-out works, and big cash-outs wait.
   - The test anchor marks a withdrawal as an error when the payment arrives inside a contract call (`execute` or `guardian_approve`), even though the money arrives.
   - That bookkeeping problem is on the anchor's side.
-- **Alerts:** the Telegram bot runs on the live API and a real alert has been delivered to a real chat ([screenshot](docs/screenshots/telegram-alert.png), [tx](https://stellar.expert/explorer/testnet/tx/6fc4e22363217d8af75a094dc925657485268f3bbcf1216a75b60f9218156dd5)). `/freeze` from the chat is unit-tested but hasn't been used live from a real chat. WhatsApp is unit-tested with no token. Web Push is live.
+- **Alerts:** the Telegram bot runs on the live API and a real alert has been delivered to a real chat ([screenshot](docs/screenshots/telegram-alert.png), [tx](https://stellar.expert/explorer/testnet/tx/6fc4e22363217d8af75a094dc925657485268f3bbcf1216a75b60f9218156dd5)). `/freeze` from the chat (only from a chat the owner linked with a one-time code, since v0.3.2) is unit-tested but hasn't been used live from a real chat. WhatsApp is unit-tested with no token. Web Push is live.
 - **The PRF path for encrypting the guardian key** isn't covered by automated tests, because Chrome's virtual authenticator has no PRF. The passphrase path is tested.
 - **A recovered phone re-arms duress in 48h:** it can make a new decoy and duress PIN at once, but its new freeze-only key waits the 48h vetoable path. Until then the duress PIN opens the decoy without freezing the real wallet, and the app says so.
 - **Stellar Registry:** published under `unverified/`. The verified namespace needs the registry manager's signature.
 - **stellar.expert:** the release workflow submits every hash to stellar.expert's validation API, which answered `{"ok":1}`. We haven't seen a "verified" badge on the testnet pages, so we don't claim one.
-- **Practice mode keeps every role on one device,** so one person can play both sides. The separate-device guardian flow (`/join`) is real and tested.
+- **Practice mode keeps every role on one device,** so one person can play both sides. The separate-device guardian flow (`/join`) is real and tested. "Leave practice mode" (Settings) is enforced in code: it needs a guardian on another phone and the Recovery Kit typed in, then removes the practice guardian on-chain and deletes its key and the recovery key from the phone. Its rules are unit-tested; it isn't run on testnet by a script yet.
+- **The duress freeze is retried until confirmed.** If the phone is offline when the duress PIN is typed, the request is kept and retried until the chain says frozen (also on reconnect and app start). Until it lands, the real wallet still has only its instant cap.
 
 **Mocked:**
 - **Naira amounts are for display only.** The rate is live: the API's `GET /fx` takes the median of two public USD/NGN sources (open.er-api.com and the jsDelivr currency-api), refreshed hourly. The home screen shows it as "$1 = ₦…". Reflector's testnet FX oracle has no NGN feed, so we can't read the rate on-chain yet. Caps and delays never use this number; they're priced in USD on-chain.
@@ -437,9 +443,10 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Queued transfers are visible on-chain.
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
+- **The v0.3.2 rules apply to Lifeboats deployed from v0.3.2 on** (freeze revokes allowances; a freeze, unfreeze or recovery voids older pending changes; the exact 24-hour cap). Older accounts keep their rules unless the owner upgrades them (48h, a guardian's ML-DSA approval, vetoable). Transfers queued before a freeze are not voided: guardians veto them.
 - **Owner recovery is the one way a guardian can end up choosing destinations.** A guardian's recovery proposal waits 7 days and only the owner can cancel it, so an owner who can't respond for 7 days (in hospital, say) loses control to whoever holds the proposed keys. Other guardians can't veto a recovery today; we chose that so a rogue second guardian can't block a real owner who lost every phone. A recovery doesn't unfreeze a frozen account. Letting a second guardian veto, or making the wait longer, is a contract change we haven't made.
-- **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault into your Lifeboat, and since v0.3.1 that is the only place this path can pay (tested on testnet: `recovery:e2e` step 7 also checks that kit + guardian paying anyone else is refused). A guardian alone can never open it. Vaults made before Dec 25 don't have that path, and the shared demo vault (redeployed Dec 26) never turned it on, so it stays on v0.3.0. To check v0.3.1 on-chain: a vault made by onboarding on the live site, [`CACLYXND…YIEZ`](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ) ([deploy tx](https://stellar.expert/explorer/testnet/tx/84a68c14862ef89c3f69bba7a7cd0105057c1e3820c56e471ddf0e43cc7fd1e5)), runs code hashing to `4666c40d…`, the v0.3.1 release. The step-7 refusal of kit + guardian paying a stranger ([that check](https://github.com/codemagician1949/lifeboat/blob/1f0daed/scripts/recovery-e2e.ts#L134)) fails in simulation, so it was never submitted and has no transaction hash. Your own two keys, the kit plus your passkey, still pay anywhere at once.
-- **The vault keeps its own heir, but shares the account's clock.** The app links every new vault to its account during setup, so any owner-signed action in your Lifeboat also keeps the vault's 180-day switch off. A link can only hold the switch back, never bring it forward, and an unreadable account falls back to the vault's own clock. The app warns, with a one-tap fix, when the vault's heir differs from the account's or the vault isn't linked. The shared demo vault runs v0.3.0 and is linked ([link tx](https://stellar.expert/explorer/testnet/tx/fcd485fb980fc38a727feba9f7b61b50cf4aa42785579c866806211be7afd992)). Vaults made before Dec 26 run the older contract, which can't link: for them, "I'm still here" resets both clocks.
+- **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault into your Lifeboat, and since v0.3.1 that is the only place this path can pay (tested on testnet: `recovery:e2e` step 7 also checks that kit + guardian paying anyone else is refused). A guardian alone can never open it. Vaults made before Dec 25 don't have that path, and the shared demo vault (redeployed Dec 29 on v0.3.2) doesn't turn it on. To check v0.3.1 on-chain: a vault made by onboarding on the live site, [`CACLYXND…YIEZ`](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ) ([deploy tx](https://stellar.expert/explorer/testnet/tx/84a68c14862ef89c3f69bba7a7cd0105057c1e3820c56e471ddf0e43cc7fd1e5)), runs code hashing to `4666c40d…`, the v0.3.1 release. The step-7 refusal of kit + guardian paying a stranger ([that check](https://github.com/codemagician1949/lifeboat/blob/1f0daed/scripts/recovery-e2e.ts#L134)) fails in simulation, so it was never submitted and has no transaction hash. Your own two keys, the kit plus your passkey, still pay anywhere at once.
+- **The vault keeps its own heir, but shares the account's clock.** The app links every new vault to its account during setup, so any owner-signed action in your Lifeboat also keeps the vault's 180-day switch off. A link can only hold the switch back, never bring it forward, and an unreadable account falls back to the vault's own clock. The app warns, with a one-tap fix, when the vault's heir differs from the account's or the vault isn't linked. The shared demo vault runs v0.3.0 and is linked ([link tx](https://stellar.expert/explorer/testnet/tx/30aaea8a49e488d9e7d637b674b1af2cfcf2128f66b11d76c8cb5cd62ec3bc2b)). Vaults made before Dec 26 run the older contract, which can't link: for them, "I'm still here" resets both clocks.
 - **Anonymous scam reports use BN254, which is not post-quantum.** They only protect an advisory signal: nothing that moves money or changes rules ever relies on them. Joining the group is public (only the reports are anonymous); eligibility (7 days, $50) is checked when joining, not at each report; the relayer that submits a report sees the reporter's IP address; and each member may report many addresses, but each address only once and at a quarter of a full report's weight.
 
 ## Stellar standards we follow
