@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Chain, GuardianKey, SoftPasskey, LifeboatClient, RadarClient, Relay, Ed25519Key, deployDigest, scval as sv, DEFAULT_LIMITS, USD } from "../packages/sdk/src/index.ts";
+import { Chain, GuardianKey, SoftPasskey, LifeboatClient, RadarClient, Relay, Ed25519Key, deployDigest, signConsent, scval as sv, DEFAULT_LIMITS, USD } from "../packages/sdk/src/index.ts";
 
 const API = process.env.API_URL ?? "http://localhost:8787";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -148,6 +148,21 @@ check(wrong.error, "a key that isn't the account's freeze key must be refused");
 const opt = await post("/freezekey/optin", { account: id, seed: freezeSeed.toString("hex"), copilot: true });
 check(opt.chatFreeze && opt.copilotAutoFreeze, "freeze-key opt-in failed");
 ok("freeze-only key opt-in: a wrong key is refused, the real one accepted");
+const rawPost = (p: string, b: unknown) => fetch(`${API}${p}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+check((await rawPost("/freezekey/link", { account: id, seed: randomBytes(32).toString("hex") })).status === 400, "a link code without the freeze-only key must be refused");
+const lk = await post("/freezekey/link", { account: id, seed: freezeSeed.toString("hex") });
+check(/^[A-Za-z0-9_-]{20}$/.test(lk.code) && lk.whatsapp === `LINK ${lk.code}`, "no link code");
+ok("chat /freeze link: needs the freeze-only key; returns a one-time code (watching alone can't freeze)");
+
+// ---- keeper opt-in needs the owner's signed consent ---------------------------------
+const fk = new Ed25519Key(freezeSeed);
+check((await rawPost("/keeper/optin", { account: id })).status === 403, "keeper opt-in without consent must be refused");
+check((await rawPost("/keeper/optin", signConsent(new Ed25519Key(randomBytes(32)), id, "keeper:on"))).status === 403, "keeper opt-in signed by a stranger must be refused");
+const c1 = signConsent(fk, id, "keeper:on");
+check((await post("/keeper/optin", c1)).autoExecute === true, "keeper opt-in with consent failed");
+check((await rawPost("/keeper/optin", c1)).status === 403, "a replayed consent must be refused");
+check((await post("/keeper/optout", signConsent(fk, id, "keeper:off"))).autoExecute === false, "keeper opt-out failed");
+ok("keeper auto-execute: a stranger or a replay is refused; the owner's signed consent switches it");
 
 // ---- web push ----------------------------------------------------------------------
 const pk = await get("/push/key");

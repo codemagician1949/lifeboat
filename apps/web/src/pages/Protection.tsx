@@ -9,11 +9,11 @@ import { motion } from "framer-motion";
 import { Bell, BellRing, Bot, CalendarClock, Copy, HeartPulse, Loader2, MessageCircle, QrCode, Snowflake, Trash2, UserMinus, UserPlus, Users, Wand2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { DAY, type Schedule } from "@lifeboat/sdk";
+import { DAY, signConsent, type Schedule } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { api, API, client, env, guardianKey, usePoll, vaultClient, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { api, API, client, env, freezeKey, guardianKey, usePoll, vaultClient, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { countdown, explorer, short, usd, xlm } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { pushState, pushSupported, subscribePush, unsubscribePush } from "@/lib/push";
@@ -344,7 +344,7 @@ export function AlertsSection({ session, role = "owner" }: { session: Session; r
           ) : (
             `Send it to the Lifeboat bot${health?.whatsapp ? " on WhatsApp" : ""} once the backend runs with a bot token.`
           )}{" "}
-          Reply <span className="font-mono">/freeze</span> to freeze in one tap (needs the bot freeze below).
+          This only sends alerts. To freeze from a chat, link it with a one-time code below.
         </div>
       </div>
     </Section>
@@ -371,6 +371,17 @@ export function FreezeBotSection({ session, wallet }: { session: Session; wallet
       setBusy(false);
     }
   };
+  const [link, setLink] = useState<{ telegram: string | null; whatsapp: string } | null>(null);
+  const makeLink = async () => {
+    setBusy(true);
+    try {
+      setLink(await api<{ telegram: string | null; whatsapp: string }>(`/freezekey/link`, { account: session.account, seed: wallet.freezeSeed }));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Section icon={Snowflake} tone="danger" title="Let the bot and Copilot freeze for me" desc="Opt-in. The backend gets your freeze-only key: it can freeze, and nothing else. It can't move a cent; unfreezing still needs you plus a guardian.">
       <div className="space-y-2">
@@ -386,6 +397,29 @@ export function FreezeBotSection({ session, wallet }: { session: Session; wallet
           </span>
           <Switch checked={!!st?.copilotAutoFreeze} disabled={busy || !st} onCheckedChange={(v: boolean) => set(v || !!st?.chatFreeze, v)} />
         </div>
+        {st?.chatFreeze && (
+          <div className="rounded-xl bg-black/20 px-3 py-2.5 text-xs">
+            <div className="text-muted-foreground">
+              Watching an account only sends alerts: anyone can watch a public address. Only a chat you link here can freeze. Each code works once, for 24 hours.
+            </div>
+            {link ? (
+              <div className="mt-2 space-y-1" data-testid="freeze-link">
+                {link.telegram && (
+                  <a className="block text-safe" href={link.telegram} target="_blank" rel="noreferrer">
+                    Open in Telegram to link that chat
+                  </a>
+                )}
+                <div>
+                  WhatsApp: send <span className="font-mono">{link.whatsapp}</span>
+                </div>
+              </div>
+            ) : (
+              <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={makeLink}>
+                Link a chat for /freeze
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </Section>
   );
@@ -393,7 +427,7 @@ export function FreezeBotSection({ session, wallet }: { session: Session; wallet
 
 // ---- keeper / decoy activity -------------------------------------------------------------------
 
-export function KeeperSwitch({ account }: { account: string }) {
+export function KeeperSwitch({ account, wallet }: { account: string; wallet: Wallet }) {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     void fetch(`${API}/keeper/${account}`).then((r) => r.json()).then((j) => setOn(Boolean(j.autoExecute))).catch(() => setOn(false));
@@ -404,7 +438,9 @@ export function KeeperSwitch({ account }: { account: string }) {
       disabled={on == null}
       onCheckedChange={async (v: boolean) => {
         try {
-          await api(`/keeper/${v ? "optin" : "optout"}`, { account });
+          // Signed on this phone with the freeze-only key; the key stays here.
+          if (!wallet.freezeSeed) throw new Error("This phone has no freeze-only key to sign with. Set one in Settings first.");
+          await api(`/keeper/${v ? "optin" : "optout"}`, signConsent(freezeKey(wallet), account, v ? "keeper:on" : "keeper:off"));
           setOn(v);
         } catch (e) {
           toast.error((e as Error).message);

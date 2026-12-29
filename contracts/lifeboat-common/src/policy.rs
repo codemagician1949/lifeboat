@@ -9,15 +9,20 @@
 pub const USD: i128 = 10_000_000;
 pub const HOUR: u64 = 3_600;
 pub const DAY: u64 = 24 * HOUR;
-/// Number of one-hour buckets in the rolling window.
-pub const BUCKETS: usize = 24;
+/// Number of one-hour buckets in the rolling window: the current hour plus
+/// the 24 before it.
+pub const BUCKETS: usize = 25;
 
-/// A rolling 24h spend window made of 24 one-hour buckets.
+/// A rolling 24h spend window made of one-hour buckets.
 ///
 /// `hour[i]` is the absolute hour index (`timestamp / 3600`) that bucket `i`
-/// holds, and `usd[i]` the USD spent in that hour. A bucket only counts while
-/// its hour is within the last 24 hours (the current hour plus the 23 before
-/// it), so the effective window is between 23 and 24 hours long.
+/// holds, and `usd[i]` the USD spent in that hour. A bucket counts while its
+/// hour is the current hour or one of the 24 before it, so a spend keeps
+/// counting for between 24 and 25 hours. That makes the cap exact in the
+/// safe direction: **no 24-hour period, wherever it starts, can contain more
+/// than the cap** (two spends less than 24h apart are at most 24 hour-indices
+/// apart, so the earlier one is always still counted). The cost is that a
+/// spend frees up after 24-25h rather than exactly 24h.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ring {
     pub hour: [u64; BUCKETS],
@@ -39,7 +44,7 @@ impl Ring {
     }
 
     /// True if a bucket stamped `bucket_hour` still counts at `now_hour`.
-    fn live(bucket_hour: u64, now_hour: u64) -> bool {
+    pub fn live(bucket_hour: u64, now_hour: u64) -> bool {
         bucket_hour <= now_hour && now_hour - bucket_hour < BUCKETS as u64
     }
 
@@ -228,17 +233,21 @@ mod tests {
     }
 
     #[test]
-    fn ring_forgets_after_24_hours() {
+    fn ring_forgets_between_24_and_25_hours() {
         let mut r = Ring::new();
-        let t0 = 1_000 * DAY;
+        let t0 = 1_000 * DAY + 59 * 60; // 00:59
         assert!(r.try_spend(t0, 100 * USD, 100 * USD));
         assert!(
-            !r.try_spend(t0 + 23 * HOUR, 1, 100 * USD),
-            "still inside the window"
+            !r.try_spend(t0 + 24 * HOUR - 1, 1, 100 * USD),
+            "never frees up inside 24 hours"
         );
         assert!(
-            r.try_spend(t0 + 24 * HOUR, 100 * USD, 100 * USD),
-            "old bucket expired"
+            !r.try_spend(t0 + 24 * HOUR, 1, 100 * USD),
+            "same hour-index 24h later: still counted (safe side)"
+        );
+        assert!(
+            r.try_spend(t0 + 25 * HOUR - 59 * 60, 100 * USD, 100 * USD),
+            "old bucket expired once its hour is 25 hour-indices back"
         );
     }
 

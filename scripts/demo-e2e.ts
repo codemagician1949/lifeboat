@@ -204,9 +204,20 @@ export async function demo(chain = new Chain()) {
   const decoyPay = xlmFor(2n * USD);
   const dp = await decoy.transfer({ index: 0, passkey: decoyPasskey }, XLM, d.people.robber, decoyPay);
   ok("Duress PIN: the decoy wallet really pays the robber a small amount", dp, `${fmt(decoyPay)} XLM`);
+  // Before the freeze: the thief left an allowance and a vault swap behind.
+  const spender = Keypair.random().publicKey();
+  const allowAmt = xlmFor(20n * USD);
+  const apv = await acct.approveSpender(owner, XLM, spender, allowAmt, (await chain.latestLedger()) + 5_000);
+  check((await acct.allowanceOf(XLM, spender)) === allowAmt, "allowance", "allowance not set");
+  ok("Thief gives a spender a $20 allowance (counted in full against the instant cap)", apv);
+  const swap = await acct.propose(owner, { type: "SetVault", vault: d.people.robber });
+  const swapId = BigInt(swap.returnValue as bigint);
+  ok("…and proposes swapping the vault to his own address (waits 48h)", swap, `proposal #${swapId}`);
   const fz = await acct.freezeWithKey(freezeKey);
   check((await acct.status()).frozen, "freeze", "account not frozen");
   ok("…while the freeze-only key silently freezes the real Lifeboat", fz);
+  check((await acct.allowanceOf(XLM, spender)) === 0n, "allowance", "freeze did not revoke the allowance");
+  ok("The freeze revoked the allowance: the spender can draw nothing", undefined, "allowance 20 → 0");
   await refused("Frozen: even a coffee is refused", acct.transfer(owner, XLM, d.people.bob, coffee), "Frozen");
   // keep the decoy's balance believable for the next run
   await chain.invoke(sponsor, XLM, "transfer", [sv.addr(sponsor.publicKey()), sv.addr(decoyId), sv.i128(decoyPay)]);
@@ -233,6 +244,8 @@ export async function demo(chain = new Chain()) {
 
   // 11. Unfreeze needs owner + guardian; then early approval is blocked for 24h.
   ok("Unfreeze: Mum's passkey plus a guardian", await acct.unfreeze(g2, owner));
+  check(await acct.isStale(swapId), "stale", "the pre-freeze vault swap should be void");
+  ok("The thief's pre-freeze vault swap is void after the unfreeze; anyone can clear it", await acct.dropStale(swapId), `proposal #${swapId}`);
   const q2 = await acct.queue(owner, XLM, d.people.landlord, xlmFor(80n * USD));
   const q2id = BigInt(q2.returnValue as bigint);
   await refused("Forced unfreeze, then 'approve it now!': blocked for 24h", acct.approve([g1], q2id), "EarlyApprovalBlocked");

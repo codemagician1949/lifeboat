@@ -103,6 +103,10 @@ export interface AlertsOptions {
   freezer?: Freezer;
   /** Whether a freeze-only key is on file for this account. */
   canFreeze?: (account: string) => boolean;
+  /** Redeems a one-time link code the owner made in the app (proved with
+   * the freeze-only key). Returns the account, or null if the code is
+   * unknown, used or expired. Only a chat linked this way may /freeze. */
+  redeemLink?: (code: string) => string | null;
   fetch?: Fetch;
   sendPush?: (sub: webpush.PushSubscription, payload: string) => Promise<{ statusCode: number }>;
 }
@@ -122,6 +126,7 @@ export class Alerts {
       CREATE TABLE IF NOT EXISTS tg_subs (chat INTEGER, account TEXT, PRIMARY KEY (chat, account));
       CREATE TABLE IF NOT EXISTS wa_subs (phone TEXT, account TEXT, PRIMARY KEY (phone, account));
       CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT, account TEXT, role TEXT, sub TEXT, PRIMARY KEY (endpoint, account));
+      CREATE TABLE IF NOT EXISTS freeze_ops (channel TEXT, who TEXT, account TEXT, PRIMARY KEY (channel, who, account));
     `);
     this.fetch = o.fetch ?? ((url, init) => fetch(url, init));
     if (o.vapid) webpush.setVapidDetails(o.vapid.subject, o.vapid.publicKey, o.vapid.privateKey);
@@ -153,10 +158,13 @@ export class Alerts {
     const push = this.push ? (this.db.query("SELECT endpoint, role, sub FROM push_subs WHERE account = ?").all(e.contract) as { endpoint: string; role: string; sub: string }[]) : [];
     if (!tg.length && !wa.length && !push.length) return;
     const more = this.o.extra ? await this.o.extra(e).catch(() => undefined) : undefined;
-    const freezeHint = this.o.canFreeze?.(e.contract) && e.name !== "frozen" ? `\nNot you? Reply /freeze ${e.contract} to freeze it now.` : "";
+    const canFreeze = Boolean(this.o.canFreeze?.(e.contract)) && e.name !== "frozen";
+    // Only chats the owner linked for freezing are offered /freeze.
+    const freezeHint = (channel: "telegram" | "whatsapp", who: string) =>
+      canFreeze && this.isOperator(channel, who, e.contract) ? `\nNot you? Reply /freeze ${e.contract} to freeze it now.` : "";
 
     for (const { chat } of tg) {
-      const text = `🛟 *${a.title}*\n${a.body}${more ? `\n\n${more}` : ""}${freezeHint}`;
+      const text = `🛟 *${a.title}*\n${a.body}${more ? `\n\n${more}` : ""}${freezeHint("telegram", String(chat))}`;
       await this.tg("sendMessage", {
         chat_id: chat,
         text,
@@ -165,7 +173,7 @@ export class Alerts {
       }).then(() => this.log("telegram", String(chat), e.contract, text), (err) => console.error("telegram:", err.message));
     }
     for (const { phone } of wa) {
-      const text = `🛟 ${a.title}\n${a.body}${more ? `\n\n${more}` : ""}\n\n${a.link}${freezeHint.replace("/freeze", "FREEZE")}`;
+      const text = `🛟 ${a.title}\n${a.body}${more ? `\n\n${more}` : ""}\n\n${a.link}${freezeHint("whatsapp", phone).replace("/freeze", "FREEZE")}`;
       await this.waSend(phone, text).then(() => this.log("whatsapp", phone, e.contract, text), (err) => console.error("whatsapp:", err.message));
     }
     for (const p of push) {
@@ -196,20 +204,40 @@ export class Alerts {
 
   // ---- commands (shared by Telegram and WhatsApp) -----------------------------------------
 
+  /** True if the owner linked this chat or phone to freeze `account`. */
+  isOperator(channel: "telegram" | "whatsapp", who: string, account: string) {
+    return Boolean(this.db.query("SELECT 1 FROM freeze_ops WHERE channel = ? AND who = ? AND account = ?").get(channel, who, account));
+  }
+
+  /** Forgets every chat linked to freeze `account` (on opt-out). */
+  unlinkAll(account: string) {
+    this.db.query("DELETE FROM freeze_ops WHERE account = ?").run(account);
+  }
+
   /** Handles WATCH / STOP / FREEZE from a chat or phone. Returns the reply. */
   async command(channel: "telegram" | "whatsapp", from: string, text: string): Promise<string> {
     const [rawCmd, rawArg] = text.trim().split(/\s+/);
     const cmd = (rawCmd ?? "").replace(/^\//, "").replace(/@\w+$/, "").toLowerCase();
-    // Telegram deep links arrive as "/start watch_C…".
+    // Telegram deep links arrive as "/start watch_C…" or "/start link_<code>".
+    if ((cmd === "start" && /^link_/i.test(rawArg ?? "")) || cmd === "link") {
+      const code = (rawArg ?? "").replace(/^link_/i, "");
+      const account = code ? this.o.redeemLink?.(code) ?? null : null;
+      if (!account) return "That link code is unknown, used or expired. Make a new one in the Lifeboat app (Protection → Let the bot freeze for me).";
+      const table = channel === "telegram" ? "tg_subs" : "wa_subs";
+      const col = channel === "telegram" ? "chat" : "phone";
+      this.db.query(`INSERT OR IGNORE INTO ${table} (${col}, account) VALUES (?, ?)`).run(channel === "telegram" ? Number(from) : from, account);
+      this.db.query("INSERT OR IGNORE INTO freeze_ops (channel, who, account) VALUES (?, ?, ?)").run(channel, from, account);
+      return `Linked. This chat gets every alert for ${account.slice(0, 6)}… and can freeze it: send ${channel === "telegram" ? "/freeze" : "FREEZE"}.`;
+    }
     let arg = rawArg?.replace(/^watch_/i, "");
     const table = channel === "telegram" ? "tg_subs" : "wa_subs";
     const col = channel === "telegram" ? "chat" : "phone";
     const key = channel === "telegram" ? Number(from) : from;
     if (cmd === "freeze" && !arg) {
       // A bare /freeze works when this chat watches exactly one account.
-      const rows = this.db.query(`SELECT account FROM ${table} WHERE ${col} = ?`).all(key) as { account: string }[];
+      const rows = this.db.query("SELECT account FROM freeze_ops WHERE channel = ? AND who = ?").all(channel, from) as { account: string }[];
       if (rows.length === 1) arg = rows[0]!.account;
-      else if (rows.length > 1) return "You watch more than one account. Send /freeze followed by the account address.";
+      else if (rows.length > 1) return "This chat can freeze more than one account. Send /freeze followed by the account address.";
     }
     if ((cmd === "watch" || cmd === "start") && arg && ACCOUNT.test(arg)) {
       this.db.query(`INSERT OR IGNORE INTO ${table} (${col}, account) VALUES (?, ?)`).run(key, arg);
@@ -217,13 +245,14 @@ export class Alerts {
     }
     if (cmd === "stop") {
       this.db.query(`DELETE FROM ${table} WHERE ${col} = ?`).run(key);
+      this.db.query("DELETE FROM freeze_ops WHERE channel = ? AND who = ?").run(channel, from);
       return "Stopped all alerts here.";
     }
     if (cmd === "freeze" && arg && ACCOUNT.test(arg)) {
-      // Only someone already watching this account may freeze it from here.
-      const watching = this.db.query(`SELECT 1 FROM ${table} WHERE ${col} = ? AND account = ?`).get(key, arg);
-      if (!watching) return `Send WATCH ${arg} first. Only people watching an account can freeze it from chat.`;
       if (!this.o.freezer || !this.o.canFreeze?.(arg)) return "This account hasn't turned on chat freezing. Freeze it from the app, or ask a guardian.";
+      // Watching is not enough: anyone can watch a public address. Only a
+      // chat the owner linked with a one-time code from the app may freeze.
+      if (!this.isOperator(channel, from, arg)) return "This chat can get alerts but can't freeze that account. The owner links a chat for /freeze in the app (Protection → Let the bot freeze for me).";
       try {
         const hash = await this.o.freezer(arg);
         return `Frozen. Nothing can leave except a rescue to the vault. Unfreezing needs the owner plus a guardian. Tx ${hash.slice(0, 10)}…`;
@@ -232,8 +261,8 @@ export class Alerts {
       }
     }
     return channel === "telegram"
-      ? "Send /watch <Lifeboat account C…> to get alerts, /freeze <account> to freeze it, /stop to unsubscribe."
-      : "Send WATCH <Lifeboat account C…> to get alerts, FREEZE <account> to freeze it, STOP to unsubscribe.";
+      ? "Send /watch <Lifeboat account C…> to get alerts, /stop to unsubscribe. /freeze works only in a chat the owner linked from the app."
+      : "Send WATCH <Lifeboat account C…> to get alerts, STOP to unsubscribe. FREEZE works only on a phone the owner linked from the app.";
   }
 
   // ---- Telegram ----------------------------------------------------------------------------

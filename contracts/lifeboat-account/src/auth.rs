@@ -9,7 +9,7 @@
 //! |---------------------------------|-------------------------------------------------------------|
 //! | this account's own functions    | allowed (each function enforces its own rules)              |
 //! | token `transfer(from=us, ..)`   | not frozen; priced; within the instant or contact 24h cap   |
-//! | token `approve(from=us, ..)`    | not frozen; full allowance priced and counted against the cap |
+//! | token `approve(from=us, ..)`    | not frozen; full allowance priced and counted against the cap; spender tracked so a freeze revokes it |
 //! | SEP-45 `web_auth_verify`        | allowed: an anchor sign-in moves nothing (see below)        |
 //! | any other contract function     | only if (contract, function) is allowlisted, not frozen     |
 //! | contract creation               | denied                                                      |
@@ -223,12 +223,14 @@ fn check_approve(
     if &from != me {
         return Err(Error::TransferNotFromAccount);
     }
+    let spender: Address = arg(e, args, 1)?;
     let amount: i128 = arg(e, args, 2)?;
     if amount < 0 {
         return Err(Error::InvalidAmount);
     }
     // Revoking an allowance only reduces risk: always allowed.
     if amount == 0 {
+        storage::untrack_spender(e, token, &spender);
         return Ok(());
     }
     if frozen {
@@ -242,6 +244,11 @@ fn check_approve(
         .try_spend(e.ledger().timestamp(), usd, cfg.limits.instant_cap)
     {
         return Err(Error::OverInstantCap);
+    }
+    // Remember the spender: a freeze sets every tracked allowance to zero,
+    // because a spender draws on it without asking this account again.
+    if !storage::track_spender(e, token, &spender) {
+        return Err(Error::TooManyAllowances);
     }
     Ok(())
 }

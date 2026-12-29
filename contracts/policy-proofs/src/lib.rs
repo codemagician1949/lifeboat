@@ -29,7 +29,7 @@ mod proofs {
     }
 
     /// Bucket-by-bucket equality. (`==` on the arrays lowers to a byte-wise
-    /// memcmp of 576 bytes, which would need a far higher unwind bound.)
+    /// memcmp of 600 bytes, which would need a far higher unwind bound.)
     fn same(a: &Ring, b: &Ring) -> bool {
         let mut i = 0;
         while i < BUCKETS {
@@ -49,16 +49,16 @@ mod proofs {
     }
 
     /// A *well-formed* ring seen from time `now`: bucket `i` holds an hour
-    /// that is `i` modulo 24, at most 3 days before or 2 days after the
+    /// that is `i` modulo `BUCKETS` (25), at most 3 days before or 2 days after the
     /// current day (live, recently stale and future-stamped buckets all
     /// occur, including the 24h boundary), and 0..=255 USD.
     ///
     /// Well-formed is the only kind of ring the contract can hold: it starts
     /// from `Ring::new()` (all empty) and only `try_spend` changes it, which
-    /// writes bucket `now_hour % 24` with hour `now_hour`. Each rolling-cap
+    /// writes bucket `now_hour % BUCKETS` with hour `now_hour`. Each rolling-cap
     /// harness below asserts that frame property too, so the invariant is
     /// re-established by the same proof. (A ring that breaks the invariant,
-    /// e.g. hour `h` stored in bucket `(h + 1) % 24`, can lose a live bucket
+    /// e.g. hour `h` stored in bucket `(h + 1) % BUCKETS`, can lose a live bucket
     /// when its slot is recycled; Kani finds that counterexample at once.)
     fn wf_ring_near(now: u64) -> Ring {
         let now_hour = now / HOUR;
@@ -78,9 +78,9 @@ mod proofs {
     }
 
     /// Rolling cap at time `now`, for every well-formed ring, amount
-    /// 0..=255 and cap 0..=65_535: a successful spend never leaves the 24h
+    /// 0..=255 and cap 0..=65_535: a successful spend never leaves the rolling
     /// window above the cap, adds exactly the amount, and changes only
-    /// bucket `now_hour % 24` (stamped `now_hour`, so the ring stays well
+    /// bucket `now_hour % BUCKETS` (stamped `now_hour`, so the ring stays well
     /// formed); a refused spend changes nothing. No overflow, no panic.
     fn rolling_cap_at(now: u64) {
         let mut r = wf_ring_near(now);
@@ -107,8 +107,8 @@ mod proofs {
 
     /// One harness per position of the current hour in the ring (`now` is
     /// fixed per harness; the ring, amount and cap are symbolic). The policy
-    /// depends on `now` only through `now_hour % 24` and each bucket's hour
-    /// *relative to* `now_hour`, so these 24 cover every slot; a fully
+    /// depends on `now` only through `now_hour % BUCKETS` and each bucket's hour
+    /// *relative to* `now_hour`, so these 25 cover every slot; a fully
     /// symbolic `now` puts two 64-bit dividers in front of the solver and
     /// didn't finish. `rolling_cap_first_day` covers hours near 0, where
     /// `now_hour - 24` would wrap.
@@ -130,6 +130,19 @@ mod proofs {
         rolling_cap_slot_15 = 15; rolling_cap_slot_16 = 16; rolling_cap_slot_17 = 17;
         rolling_cap_slot_18 = 18; rolling_cap_slot_19 = 19; rolling_cap_slot_20 = 20;
         rolling_cap_slot_21 = 21; rolling_cap_slot_22 = 22; rolling_cap_slot_23 = 23;
+        rolling_cap_slot_24 = 24;
+    }
+
+    /// The window is a true 24h window in the safe direction: a spend at
+    /// any time `t1` is still counted at every later time `t2` less than
+    /// 24 hours after it. So no 24-hour period can hold more than the cap.
+    #[kani::proof]
+    fn spend_counts_for_a_full_24_hours() {
+        let t1: u64 = kani::any();
+        let dt: u64 = kani::any();
+        kani::assume(dt < DAY);
+        kani::assume(t1 <= u64::MAX - dt);
+        assert!(Ring::live(t1 / HOUR, (t1 + dt) / HOUR));
     }
 
     #[kani::proof]

@@ -86,6 +86,20 @@ pub struct AdminCancelled {
     pub id: u64,
 }
 
+/// A proposal voided by a later freeze, unfreeze or recovery (or whose
+/// guardian proposer was removed) was closed.
+#[contractevent]
+pub struct AdminStale {
+    #[topic]
+    pub id: u64,
+}
+
+/// Freezing set every tracked allowance to zero.
+#[contractevent]
+pub struct AllowancesRevoked {
+    pub count: u32,
+}
+
 #[contractevent]
 pub struct AdminVetoed {
     #[topic]

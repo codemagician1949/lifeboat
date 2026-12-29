@@ -14,3 +14,4 @@ export * from "./qrparts.ts";
 export * from "./recovery.ts";
 export * from "./proof.ts";
 export * from "./migrate.ts";
+export * from "./consent.ts";

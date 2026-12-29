@@ -15,7 +15,9 @@
 //!    owner-vetoable wait, paying only the committed heir.
 //!
 //! A guardian can block, delay, rescue or release, but never pick a
-//! destination or an amount. Freeze stops every exit except rescue.
+//! destination or an amount. Freeze stops every exit except rescue: it also
+//! revokes every allowance the account gave, and voids the owner's pending
+//! admin proposals.
 #![no_std]
 
 mod auth;
@@ -133,6 +135,7 @@ fn new_proposal(e: &Env, change: AdminChange, proposer: Proposer) -> Result<u64,
         return Err(Error::TooManyOpen);
     }
     storage::set_proposal(e, &p);
+    storage::set_proposal_epochs(e, id);
     events::AdminProposed {
         id,
         change,
@@ -161,6 +164,47 @@ fn validate_change(e: &Env, cfg: &Config, change: &AdminChange) -> Result<(), Er
         AdminChange::Unfreeze if !storage::is_frozen(e) => Err(Error::NotFrozen),
         _ => Ok(()),
     }
+}
+
+/// Why a pending proposal can no longer be applied, if it can't:
+/// - any proposal made before a recovery replaced the owner keys;
+/// - an owner proposal made before the latest freeze or unfreeze (a phone
+///   that was robbed or coerced can't leave changes queued behind a freeze);
+/// - a guardian proposal whose guardian has since been removed.
+fn stale_reason(e: &Env, cfg: &Config, p: &Proposal) -> Option<Error> {
+    let (freeze_ep, owner_ep) = storage::proposal_epochs(e, p.id);
+    if owner_ep != storage::owner_epoch(e) {
+        return Some(Error::ProposalStale);
+    }
+    match &p.proposer {
+        Proposer::Owner if freeze_ep != storage::freeze_epoch(e) => Some(Error::ProposalStale),
+        Proposer::Guardian(h) if !cfg.guardians.contains(h) => Some(Error::ProposerNotGuardian),
+        _ => None,
+    }
+}
+
+/// Freezes the account (if it isn't already) and revokes every allowance
+/// it has given, so no spender can draw on one while frozen. A token that
+/// refuses the revoke can't block the freeze.
+fn freeze_now(e: &Env, by: u32) {
+    storage::set_frozen(e, true);
+    let me = e.current_contract_address();
+    let spenders = storage::spenders(e);
+    let seq = e.ledger().sequence();
+    let mut n = 0u32;
+    for (token, spender) in spenders.iter() {
+        if TokenClient::new(e, &token)
+            .try_approve(&me, &spender, &0, &seq)
+            .is_ok()
+        {
+            n += 1;
+        }
+    }
+    storage::clear_spenders(e);
+    if n > 0 {
+        events::AllowancesRevoked { count: n }.publish(e);
+    }
+    events::Frozen { by }.publish(e);
 }
 
 #[contractimpl]
@@ -346,8 +390,7 @@ impl LifeboatAccount {
                 2
             }
         };
-        storage::set_frozen(&e, true);
-        events::Frozen { by: code }.publish(&e);
+        freeze_now(&e, code);
         Ok(())
     }
 
@@ -394,8 +437,7 @@ impl LifeboatAccount {
             }
         }
         if !storage::is_frozen(&e) {
-            storage::set_frozen(&e, true);
-            events::Frozen { by: 1 }.publish(&e);
+            freeze_now(&e, 1);
         }
         Ok(())
     }
@@ -442,6 +484,24 @@ impl LifeboatAccount {
         Ok(())
     }
 
+    /// Anyone: close a pending proposal that can no longer apply (made
+    /// before a later freeze, unfreeze or recovery, or its guardian proposer
+    /// was removed), so it stops taking an open slot.
+    pub fn drop_stale(e: Env, id: u64) -> Result<(), Error> {
+        storage::bump_instance(&e);
+        let p = storage::proposal(&e, id).ok_or(Error::NoSuchProposal)?;
+        if p.status != ProposalStatus::Pending {
+            return Err(Error::ProposalNotPending);
+        }
+        let cfg = storage::config(&e);
+        if stale_reason(&e, &cfg, &p).is_none() {
+            return Err(Error::ProposalNotStale);
+        }
+        Self::close_proposal(&e, id, ProposalStatus::Stale)?;
+        events::AdminStale { id }.publish(&e);
+        Ok(())
+    }
+
     /// Guardian: veto a pending proposal. A guardian can't veto its own
     /// removal (so a rogue guardian can't lock the account), and only the
     /// owner can stop a recovery.
@@ -478,7 +538,11 @@ impl LifeboatAccount {
             return Err(Error::Frozen);
         }
         let mut cfg = storage::config(&e);
-        // Re-check against the current config: it may have changed since.
+        // Re-check against the current config and security state: either
+        // may have changed since the proposal was made.
+        if let Some(err) = stale_reason(&e, &cfg, &p) {
+            return Err(err);
+        }
         validate_change(&e, &cfg, &p.change)?;
         p.status = ProposalStatus::Applied;
         storage::set_proposal(&e, &p);
@@ -526,7 +590,11 @@ impl LifeboatAccount {
                     .update_current_contract(soroban_sdk::ContractExecutable::Wasm(hash));
                 return Ok(());
             }
-            AdminChange::Recovery(owners) => cfg.owners = owners,
+            AdminChange::Recovery(owners) => {
+                cfg.owners = owners;
+                // New owner keys: nothing the old keys left queued applies.
+                storage::bump_owner_epoch(&e);
+            }
             AdminChange::Unfreeze => {
                 storage::set_frozen(&e, false);
                 events::Unfrozen {
@@ -764,6 +832,20 @@ impl LifeboatAccount {
             }
         }
         out
+    }
+
+    /// True if a pending proposal can no longer be applied (see `drop_stale`).
+    pub fn is_stale(e: Env, id: u64) -> bool {
+        let cfg = storage::config(&e);
+        storage::proposal(&e, id).is_some_and(|p| {
+            p.status == ProposalStatus::Pending && stale_reason(&e, &cfg, &p).is_some()
+        })
+    }
+
+    /// (token, spender) allowances this account has given and a freeze
+    /// would revoke.
+    pub fn allowances(e: Env) -> Vec<(Address, Address)> {
+        storage::spenders(&e)
     }
 
     pub fn get_proposal(e: Env, id: u64) -> Option<Proposal> {

@@ -27,6 +27,8 @@ export interface ProposalRow {
   created_at: bigint | number;
   apply_after: bigint | number;
   status: unknown[];
+  /** v0.3.2+: voided by a later freeze, unfreeze or recovery. */
+  stale?: boolean;
 }
 
 const hexOf = (v: unknown) => Array.from(v instanceof Uint8Array ? v : new Uint8Array(v as ArrayLike<number>), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -74,11 +76,21 @@ const ready = (p: ProposalRow) => Number(p.apply_after) <= Date.now() / 1000;
 
 /** Owner: what's waiting to change, with Cancel and (when due) Apply. */
 export function OwnerProposals({ session, refresh }: { session: Session; refresh: () => void }) {
-  const q = usePoll(async () => ((await client(session.account)).adminPending() as unknown as Promise<ProposalRow[]>), [session.account], 9000);
+  const q = usePoll(
+    async () => {
+      const c = await client(session.account);
+      const rows = (await c.adminPending()) as unknown as ProposalRow[];
+      // v0.3.2+: a freeze, unfreeze or recovery voids older proposals. (Older
+      // accounts have no is_stale view: treat everything as live.)
+      return Promise.all(rows.map(async (p) => ({ ...p, stale: p.status?.[0] === "Pending" ? await c.isStale(BigInt(p.id)).catch(() => false) : false })));
+    },
+    [session.account],
+    9000,
+  );
   const [busy, setBusy] = useState<string | null>(null);
   const items = (q.data ?? []).filter(isPending);
   if (!items.length) return null;
-  const recovery = items.find((p) => p.change[0] === "Recovery");
+  const recovery = items.find((p) => p.change[0] === "Recovery" && !p.stale);
 
   const act = async (key: string, fn: () => Promise<{ hash: string }>, ok: string) => {
     setBusy(key);
@@ -114,17 +126,23 @@ export function OwnerProposals({ session, refresh }: { session: Session; refresh
           const d = describeChange(p.change);
           const id = BigInt(p.id);
           return (
-            <div key={String(p.id)} className={cn("flex items-center justify-between gap-3 rounded-2xl bg-black/20 p-3", d.danger && "ring-1 ring-danger/30")}>
+            <div key={String(p.id)} data-stale={p.stale ? "1" : undefined} className={cn("flex items-center justify-between gap-3 rounded-2xl bg-black/20 p-3", d.danger && "ring-1 ring-danger/30")}>
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium">
                   #{String(p.id)} · {d.title}
                 </div>
                 <div className="truncate text-[11px] text-muted-foreground">
-                  {d.detail} · by {byGuardian(p) ? "a guardian" : "you"} · {ready(p) ? "ready to apply" : `applies in ${countdown(Number(p.apply_after))}`}
+                  {d.detail} · by {byGuardian(p) ? "a guardian" : "you"} ·{" "}
+                  {p.stale ? <span className="text-wait">void: made before a freeze, unfreeze or recovery</span> : ready(p) ? "ready to apply" : `applies in ${countdown(Number(p.apply_after))}`}
                 </div>
               </div>
               <div className="flex shrink-0 gap-1.5">
-                {ready(p) && p.change[0] !== "Upgrade" && (
+                {p.stale && (
+                  <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act(`d${id}`, async () => (await client(session.account)).dropStale(id), `Void change #${id} cleared.`)}>
+                    {busy === `d${id}` ? <Loader2 className="animate-spin" /> : <Check />} Clear
+                  </Button>
+                )}
+                {!p.stale && ready(p) && p.change[0] !== "Upgrade" && (
                   <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act(`a${id}`, async () => (await client(session.account)).apply(id), `Change #${id} applied.`)}>
                     {busy === `a${id}` ? <Loader2 className="animate-spin" /> : <Check />} Apply
                   </Button>

@@ -1551,3 +1551,250 @@ fn trap_tests_fail_only_because_of_the_signature() {
         TransferStatus::Vetoed
     );
 }
+
+// =========================================================================
+// v0.3.2: freeze revokes allowances; stale proposals; exact 24h cap
+// =========================================================================
+
+fn approve_ctx(s: &Setup, spender: &Address, amt: i128) -> Context {
+    ctx(
+        &s.env,
+        &s.usdc,
+        "approve",
+        vec![
+            &s.env,
+            s.id.into_val(&s.env),
+            spender.into_val(&s.env),
+            amt.into_val(&s.env),
+            5_000u32.into_val(&s.env),
+        ],
+    )
+}
+
+#[test]
+fn freeze_revokes_allowances_given_before_it() {
+    let s = Setup::new(1);
+    let spender = Address::generate(&s.env);
+    let thief = Address::generate(&s.env);
+    // The owner approves 40 USDC: __check_auth counts it and records the spender.
+    assert_eq!(
+        s.check(vec![&s.env, approve_ctx(&s, &spender, 40 * USD)]),
+        Ok(())
+    );
+    assert_eq!(s.acct.allowances().len(), 1);
+    // The token-side allowance exists (created here with mocked owner auth).
+    let usdc = TokenClient::new(&s.env, &s.usdc);
+    s.env.mock_all_auths();
+    usdc.approve(&s.id, &spender, &(40 * USD), &5_000);
+    usdc.transfer_from(&spender, &s.id, &thief, &(5 * USD));
+    assert_eq!(usdc.allowance(&s.id, &spender), 35 * USD);
+    // Real auth from here on: no mocks. A guardian freezes.
+    s.env.set_auths(&[]);
+    s.acct
+        .freeze(&FreezeAuth::Guardian(s.gsig(0, GuardianAction::Freeze)));
+    assert_eq!(usdc.allowance(&s.id, &spender), 0, "freeze revoked it");
+    assert_eq!(s.acct.allowances().len(), 0);
+    // The spender can't draw on it any more.
+    s.env.mock_all_auths();
+    assert!(usdc
+        .try_transfer_from(&spender, &s.id, &thief, &USD)
+        .is_err());
+    assert_eq!(s.bal(&s.usdc, &thief), 5 * USD);
+}
+
+#[test]
+fn freeze_only_key_also_revokes_allowances() {
+    let s = Setup::new(1);
+    let spender = Address::generate(&s.env);
+    assert_eq!(
+        s.check(vec![&s.env, approve_ctx(&s, &spender, 10 * USD)]),
+        Ok(())
+    );
+    let usdc = TokenClient::new(&s.env, &s.usdc);
+    s.env.mock_all_auths();
+    usdc.approve(&s.id, &spender, &(10 * USD), &5_000);
+    s.env.set_auths(&[]);
+    let exp = s.env.ledger().sequence() + 10;
+    let d = s.acct.action_digest(&GuardianAction::Freeze, &1, &exp);
+    s.acct.freeze(&FreezeAuth::FreezeKey(FreezeKeySig {
+        signature: s.freeze_key.sign(&s.env, &d.to_array()),
+        nonce: 1,
+        expiry_ledger: exp,
+    }));
+    assert_eq!(usdc.allowance(&s.id, &spender), 0);
+}
+
+#[test]
+fn revoking_an_allowance_untracks_it_and_the_list_is_bounded() {
+    let s = Setup::new(1);
+    let mut spenders = std::vec::Vec::new();
+    for _ in 0..crate::storage::MAX_SPENDERS {
+        let sp = Address::generate(&s.env);
+        assert_eq!(s.check(vec![&s.env, approve_ctx(&s, &sp, USD)]), Ok(()));
+        spenders.push(sp);
+    }
+    let one_more = Address::generate(&s.env);
+    assert_eq!(
+        s.check(vec![&s.env, approve_ctx(&s, &one_more, USD)]),
+        Err(Error::TooManyAllowances)
+    );
+    // Revoking one frees a slot.
+    assert_eq!(
+        s.check(vec![&s.env, approve_ctx(&s, &spenders[0], 0)]),
+        Ok(())
+    );
+    assert_eq!(s.acct.allowances().len(), crate::storage::MAX_SPENDERS - 1);
+    assert_eq!(
+        s.check(vec![&s.env, approve_ctx(&s, &one_more, USD)]),
+        Ok(())
+    );
+}
+
+#[test]
+fn owner_proposal_made_before_a_freeze_is_void_after_unfreeze() {
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    let rogue_vault = Address::generate(&s.env);
+    // A thief with the unlocked phone proposes a new vault; then the duress freeze lands.
+    let id = s.acct.propose(&AdminChange::SetVault(rogue_vault.clone()));
+    s.acct.freeze(&FreezeAuth::Owner);
+    s.acct.unfreeze(&s.gsig(0, GuardianAction::Unfreeze));
+    s.advance(2 * DAY + 1);
+    assert!(s.acct.is_stale(&id));
+    assert_eq!(s.acct.try_apply(&id, &None), Err(Ok(Error::ProposalStale)));
+    assert_ne!(s.acct.config().vault, rogue_vault);
+    // Anyone can close it, freeing the slot; a fresh proposal works normally.
+    s.acct.drop_stale(&id);
+    assert_eq!(
+        s.acct.get_proposal(&id).unwrap().status,
+        ProposalStatus::Stale
+    );
+    assert_eq!(s.acct.status().open_proposals, 0);
+    let id2 = s.acct.propose(&AdminChange::SetVault(rogue_vault.clone()));
+    assert_eq!(
+        s.acct.try_drop_stale(&id2),
+        Err(Ok(Error::ProposalNotStale))
+    );
+    s.advance(2 * DAY + 1);
+    s.acct.apply(&id2, &None);
+    assert_eq!(s.acct.config().vault, rogue_vault);
+}
+
+#[test]
+fn owner_proposal_made_while_frozen_is_void_after_unfreeze() {
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    s.acct.freeze(&FreezeAuth::Owner);
+    // Coerced while frozen: "raise the limits".
+    let mut loose = default_limits();
+    loose.instant_cap *= 10;
+    let id = s.acct.propose(&AdminChange::SetLimits(loose));
+    s.acct.unfreeze(&s.gsig(0, GuardianAction::Unfreeze));
+    s.advance(2 * DAY + 1);
+    assert_eq!(s.acct.try_apply(&id, &None), Err(Ok(Error::ProposalStale)));
+}
+
+#[test]
+fn refreezing_an_already_frozen_account_keeps_the_unfreeze_proposal() {
+    // A thief holding the freeze-only key can't reset the owner's 72h unfreeze.
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    s.acct.freeze(&FreezeAuth::Owner);
+    let p = s.acct.propose(&AdminChange::Unfreeze);
+    s.acct.freeze(&FreezeAuth::Owner);
+    s.advance(3 * DAY);
+    s.acct.apply(&p, &None);
+    assert!(!s.acct.status().frozen);
+}
+
+#[test]
+fn recovery_by_a_removed_guardian_cannot_apply() {
+    let s = Setup::new(2);
+    s.env.mock_all_auths();
+    let new_key = Ed25519Key::from_seed([77; 32]);
+    let owners = vec![&s.env, OwnerKey::Ed25519(new_key.public_key(&s.env))];
+    let rec = s.acct.propose_recovery(
+        &owners,
+        &s.gsig(0, GuardianAction::ProposeRecovery(owners.clone())),
+    );
+    // The owner removes guardian 0 but forgets to cancel its recovery.
+    let rm = s
+        .acct
+        .propose(&AdminChange::RemoveGuardian(s.g[0].key_hash(&s.env)));
+    s.advance(7 * DAY);
+    s.acct.apply(&rm, &None);
+    assert_eq!(
+        s.acct.try_apply(&rec, &None),
+        Err(Ok(Error::ProposerNotGuardian))
+    );
+    assert_ne!(s.acct.config().owners, owners);
+    s.acct.drop_stale(&rec);
+}
+
+#[test]
+fn recovery_voids_everything_the_old_keys_left_queued() {
+    let s = Setup::new(1);
+    s.env.mock_all_auths();
+    let rogue = Address::generate(&s.env);
+    // The old (stolen) keys queue a heir change; the guardian recovers the account.
+    let thief = s.acct.propose(&AdminChange::SetHeir(Some(rogue.clone())));
+    let new_key = Ed25519Key::from_seed([77; 32]);
+    let owners = vec![&s.env, OwnerKey::Ed25519(new_key.public_key(&s.env))];
+    let rec = s.acct.propose_recovery(
+        &owners,
+        &s.gsig(0, GuardianAction::ProposeRecovery(owners.clone())),
+    );
+    s.advance(7 * DAY);
+    s.acct.apply(&rec, &None);
+    assert_eq!(
+        s.acct.try_apply(&thief, &None),
+        Err(Ok(Error::ProposalStale))
+    );
+    assert_ne!(s.acct.config().heir, Some(rogue));
+}
+
+#[test]
+fn rolling_cap_holds_over_any_exact_24_hours() {
+    let s = Setup::new(1);
+    let bob = Address::generate(&s.env);
+    let cap = default_limits().instant_cap;
+    // Spend the whole cap at hh:59:59, then try again 23h00m01s later
+    // (the next hour-index that a 24-slot ring would already have dropped).
+    let l = s.env.ledger().get();
+    s.advance(3_600 - l.timestamp % 3_600 - 1);
+    assert_eq!(
+        s.check(vec![&s.env, s.transfer_ctx(&s.usdc, &bob, cap)]),
+        Ok(())
+    );
+    s.advance(23 * 3_600 + 2);
+    assert_eq!(
+        s.check(vec![&s.env, s.transfer_ctx(&s.usdc, &bob, USD)]),
+        Err(Error::OverInstantCap),
+        "less than 24h later the cap is still used up"
+    );
+    s.advance(3_600);
+    assert_eq!(
+        s.check(vec![&s.env, s.transfer_ctx(&s.usdc, &bob, USD)]),
+        Ok(())
+    );
+}
+
+#[test]
+fn cost_of_a_freeze_that_revokes_the_maximum_allowances() {
+    let s = Setup::new(1);
+    let usdc = TokenClient::new(&s.env, &s.usdc);
+    for _ in 0..crate::storage::MAX_SPENDERS {
+        let sp = Address::generate(&s.env);
+        assert_eq!(s.check(vec![&s.env, approve_ctx(&s, &sp, USD)]), Ok(()));
+        s.env.mock_all_auths();
+        usdc.approve(&s.id, &sp, &USD, &5_000);
+    }
+    s.env.set_auths(&[]);
+    let sig = s.gsig(0, GuardianAction::Freeze);
+    s.env.cost_estimate().budget().reset_default();
+    s.acct.freeze(&FreezeAuth::Guardian(sig));
+    let cpu = s.env.cost_estimate().budget().cpu_instruction_cost();
+    std::println!("COST freeze(ML-DSA-65) revoking 8 allowances cpu={cpu}");
+    assert!(cpu < 100_000_000, "fits the per-tx limit");
+    assert_eq!(s.acct.allowances().len(), 0);
+}

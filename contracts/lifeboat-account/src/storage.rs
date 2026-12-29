@@ -66,7 +66,21 @@ pub enum Key {
     /// Full muxed destination (strkey) of a queued transfer, when it has an
     /// id: e.g. an anchor's `M…` address for a cash-out.
     MuxedTo(u64),
+    // instance (v0.3.2)
+    /// Bumped on every freeze/unfreeze transition: voids owner proposals made before it.
+    FreezeEpoch,
+    /// Bumped when a recovery replaces the owner keys: voids every proposal made before it.
+    OwnerEpoch,
+    /// (token, spender) pairs this account has given a non-zero allowance to.
+    Spenders,
+    // persistent (v0.3.2)
+    /// (freeze epoch, owner epoch) when a proposal was made.
+    ProposalEpochs(u64),
 }
+
+/// At most this many (token, spender) allowances are tracked; a freeze
+/// revokes all of them, so the list must stay small.
+pub const MAX_SPENDERS: u32 = 8;
 
 pub fn bump_instance(e: &Env) {
     e.storage().instance().extend_ttl(BUMP_WHEN_BELOW, BUMP_TO);
@@ -112,11 +126,79 @@ pub fn freeze_changed_at(e: &Env) -> Option<u64> {
     e.storage().instance().get(&Key::FreezeChangedAt)
 }
 
+/// Sets the freeze flag. A real transition (frozen <-> not frozen) also
+/// bumps the freeze epoch, which voids the owner's pending proposals.
 pub fn set_frozen(e: &Env, frozen: bool) {
+    if is_frozen(e) != frozen {
+        let ep = freeze_epoch(e) + 1;
+        e.storage().instance().set(&Key::FreezeEpoch, &ep);
+    }
     e.storage().instance().set(&Key::Frozen, &frozen);
     e.storage()
         .instance()
         .set(&Key::FreezeChangedAt, &e.ledger().timestamp());
+}
+
+pub fn freeze_epoch(e: &Env) -> u32 {
+    e.storage().instance().get(&Key::FreezeEpoch).unwrap_or(0)
+}
+
+pub fn owner_epoch(e: &Env) -> u32 {
+    e.storage().instance().get(&Key::OwnerEpoch).unwrap_or(0)
+}
+
+pub fn bump_owner_epoch(e: &Env) {
+    let ep = owner_epoch(e) + 1;
+    e.storage().instance().set(&Key::OwnerEpoch, &ep);
+}
+
+pub fn spenders(e: &Env) -> Vec<(Address, Address)> {
+    e.storage()
+        .instance()
+        .get(&Key::Spenders)
+        .unwrap_or(Vec::new(e))
+}
+
+/// Remembers (token, spender). `false` if the list is full.
+pub fn track_spender(e: &Env, token: &Address, spender: &Address) -> bool {
+    let mut v = spenders(e);
+    let pair = (token.clone(), spender.clone());
+    if v.contains(&pair) {
+        return true;
+    }
+    if v.len() >= MAX_SPENDERS {
+        return false;
+    }
+    v.push_back(pair);
+    e.storage().instance().set(&Key::Spenders, &v);
+    true
+}
+
+pub fn untrack_spender(e: &Env, token: &Address, spender: &Address) {
+    let v = spenders(e);
+    if let Some(i) = v.first_index_of(&(token.clone(), spender.clone())) {
+        let mut v = v;
+        v.remove(i);
+        e.storage().instance().set(&Key::Spenders, &v);
+    }
+}
+
+pub fn clear_spenders(e: &Env) {
+    e.storage().instance().remove(&Key::Spenders);
+}
+
+/// (freeze epoch, owner epoch) a proposal was made in. Proposals stored
+/// before v0.3.2 have none and read as (0, 0).
+pub fn proposal_epochs(e: &Env, id: u64) -> (u32, u32) {
+    get(e, &Key::ProposalEpochs(id)).unwrap_or((0, 0))
+}
+
+pub fn set_proposal_epochs(e: &Env, id: u64) {
+    put(
+        e,
+        &Key::ProposalEpochs(id),
+        &(freeze_epoch(e), owner_epoch(e)),
+    )
 }
 
 pub fn last_activity(e: &Env) -> u64 {

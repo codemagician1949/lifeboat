@@ -70,7 +70,15 @@ struct Model {
 fn window_sum(log: &[(u64, i128)], now: u64) -> i128 {
     let h = now / HOUR;
     log.iter()
-        .filter(|(t, _)| h - t / HOUR < 24)
+        .filter(|(t, _)| h - t / HOUR < crate::policy::BUCKETS as u64)
+        .map(|(_, u)| u)
+        .sum()
+}
+
+/// Spends accepted in the exact 24 hours ending at `now`: (now - 24h, now].
+fn exact_24h_sum(log: &[(u64, i128)], now: u64) -> i128 {
+    log.iter()
+        .filter(|(t, _)| now - t < DAY)
         .map(|(_, u)| u)
         .sum()
 }
@@ -219,6 +227,8 @@ proptest! {
             }
             prop_assert!(ring.total(t) <= cap);
             prop_assert_eq!(ring.total(t), window_sum(&log, t));
+            // The guarantee users are told: no exact 24-hour period holds more than the cap.
+            prop_assert!(exact_24h_sum(&log, t) <= cap);
         }
     }
 }

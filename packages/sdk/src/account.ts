@@ -15,12 +15,13 @@ import * as sv from "./scval.ts";
 export const ERRORS: Record<number, string> = {
   1: "InvalidConfig", 2: "InvalidLimits", 10: "UnknownOwnerKey", 11: "WrongProofType",
   20: "Frozen", 21: "OverInstantCap", 22: "Unpriced", 23: "NotAllowed", 24: "ContractCreationDenied",
-  25: "BadTransferArgs", 26: "TransferNotFromAccount", 30: "UnknownGuardian", 31: "StaleNonce",
+  25: "BadTransferArgs", 26: "TransferNotFromAccount", 27: "TooManyAllowances", 30: "UnknownGuardian", 31: "StaleNonce",
   32: "SignatureExpired", 33: "DuplicateGuardian", 34: "NotEnoughGuardians", 35: "NoFreezeKey",
   36: "GuardianCannotVetoOwnRemoval", 40: "NoSuchTransfer", 41: "NotPending", 42: "TooEarly",
   43: "Expired", 44: "TooManyOpen", 45: "InvalidAmount", 46: "EarlyApprovalBlocked",
   50: "NoSuchProposal", 51: "ProposalNotPending", 52: "UpgradeNeedsGuardian", 53: "NotTightening",
-  54: "WrongProposer", 55: "LastGuardian", 56: "TooManyGuardians", 60: "NotFrozen", 61: "AlreadyFrozen",
+  54: "WrongProposer", 55: "LastGuardian", 56: "TooManyGuardians",
+  57: "ProposalStale", 58: "ProposerNotGuardian", 59: "ProposalNotStale", 60: "NotFrozen", 61: "AlreadyFrozen",
   70: "NoSuchSchedule", 71: "NotDue", 72: "NoHeir", 73: "OwnerStillActive", 74: "NoClaim", 75: "ClaimExists", 80: "NotThisVault",
 };
 
@@ -119,6 +120,12 @@ export class LifeboatClient {
   inheritance = () => this.read<InheritanceClaim | undefined>("inheritance");
   /** [instant bucket, contact bucket], USD with 7 decimals. */
   spent24h = () => this.read<[bigint, bigint]>("spent_24h");
+  /** v0.3.2+: true if a pending proposal was voided by a later freeze, unfreeze or recovery. */
+  isStale = (id: bigint) => this.read<boolean>("is_stale", [sv.u64(id)]);
+  /** v0.3.2+: [token, spender] allowances a freeze would revoke. */
+  allowances = () => this.read<[string, string][]>("allowances");
+  /** v0.3.2+: anyone closes a proposal that can no longer apply. */
+  dropStale = (id: bigint) => this.chain.invoke(this.submitter, this.id, "drop_stale", [sv.u64(id)]);
   async nextNonce(keyHashOrPubkey: Uint8Array): Promise<bigint> {
     return BigInt(await this.read<bigint | number>("nonce", [sv.bytes(keyHashOrPubkey)])) + 1n;
   }
@@ -145,6 +152,15 @@ export class LifeboatClient {
       ownerSigner(this.id, owner),
     ]);
   }
+  /** Owner gives `spender` an allowance (counted in full against the instant cap; a freeze revokes it). */
+  approveSpender(owner: OwnerKeyHandle, asset: string, spender: string, amount: bigint, expirationLedger: number) {
+    return this.chain.invoke(this.submitter, asset, "approve", [sv.addr(this.id), sv.addr(spender), sv.i128(amount), sv.u32(expirationLedger)], [
+      ownerSigner(this.id, owner),
+    ]);
+  }
+  /** Token allowance this account gave `spender`. */
+  allowanceOf = (asset: string, spender: string) =>
+    this.chain.read(this.submitter.publicKey(), asset, "allowance", [sv.addr(this.id), sv.addr(spender)]) as Promise<bigint>;
   queue = (o: OwnerKeyHandle, asset: string, to: string, amount: bigint) =>
     this.owner(o, "queue", [sv.addr(asset), sv.addr(to), sv.i128(amount)]);
   cancel = (o: OwnerKeyHandle, id: bigint) => this.owner(o, "cancel", [sv.u64(id)]);

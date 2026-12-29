@@ -19,6 +19,9 @@ const FRIENDLY: Record<string, string> = {
   NotThisVault: "That account doesn't use this vault, so it can't be linked to it.",
   OwnerStillActive: "The owner was active too recently: the 180-day switch isn't armed.",
   ClaimExists: "An inheritance claim is already running.",
+  ProposalStale: "This change was proposed before a freeze, unfreeze or recovery, so it no longer applies. Propose it again if you still want it.",
+  ProposerNotGuardian: "The guardian who proposed this has since been removed, so it can't apply.",
+  TooManyAllowances: "Too many spending approvals are open. Revoke one first.",
 };
 
 export function friendlyError(e: unknown): string {

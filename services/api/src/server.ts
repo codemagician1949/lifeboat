@@ -29,7 +29,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Chain, LifeboatClient, RadarClient, TESTNET, predictTransfer, scval as sv, type RawLimits } from "@lifeboat/sdk";
+import { Chain, LifeboatClient, RadarClient, TESTNET, checkConsent, predictTransfer, scval as sv, type RawLimits } from "@lifeboat/sdk";
 import { Relayer, RelayError, RateLimiter, type Deployments } from "@lifeboat/relayer";
 import { Indexer } from "@lifeboat/indexer";
 import { Alerts, describe, ALERT_EVENTS } from "@lifeboat/alerts";
@@ -99,6 +99,9 @@ const copilotFor = async (account: string, transferId: bigint, lang: Lang = "en"
 };
 
 const freezeKeys = new FreezeKeys(indexer.db, chain, key);
+indexer.db.exec("CREATE TABLE IF NOT EXISTS consent_seen (account TEXT PRIMARY KEY, at INTEGER)");
+const lastConsentAt = (a: string) => (indexer.db.query("SELECT at FROM consent_seen WHERE account = ?").get(a) as { at: number } | null)?.at ?? 0;
+const setLastConsentAt = (a: string, at: number) => indexer.db.query("INSERT INTO consent_seen (account, at) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET at = excluded.at").run(a, at);
 const decoyTicks = new RateLimiter(3, 3600_000);
 const AUTOFREEZE_AT = Number(process.env.COPILOT_AUTOFREEZE_AT ?? 85);
 
@@ -128,6 +131,7 @@ const alerts = new Alerts(indexer.db, {
   vapid: { ...vapidKeys(), subject: process.env.VAPID_SUBJECT ?? "https://github.com/codemagician1949/lifeboat" },
   freezer: (a) => freezeKeys.freeze(a),
   canFreeze: (a) => freezeKeys.has(a),
+  redeemLink: (code) => freezeKeys.redeem(code),
   extra: async (e) => {
     if (e.name !== "queued") return undefined;
     const x = await copilotFor(e.contract, BigInt(e.topics[1] as string));
@@ -256,7 +260,17 @@ async function route(req: Request, ip: string): Promise<Response> {
     case "POST /freezekey":
       if (!isAccount(body.account) || typeof body.seed !== "string") return json({ error: "account and seed required" }, 400);
       if (arg === "optin") return json(await freezeKeys.optIn(body.account, body.seed, Boolean(body.copilot)).catch((e) => ({ error: e.message })));
-      if (arg === "optout") return json(await freezeKeys.optOut(body.account, body.seed).catch((e) => ({ error: e.message })));
+      if (arg === "optout") {
+        const r = await freezeKeys.optOut(body.account, body.seed).catch((e) => ({ error: e.message }));
+        if (!("error" in r)) alerts.unlinkAll(body.account);
+        return json(r);
+      }
+      if (arg === "link") {
+        const r = await freezeKeys.link(body.account, body.seed).catch((e) => ({ error: e.message as string }));
+        if ("error" in r) return json(r, 400);
+        const bot = process.env.TELEGRAM_BOT_NAME;
+        return json({ ...r, telegram: bot ? `https://t.me/${bot}?start=link_${r.code}` : null, whatsapp: `LINK ${r.code}` });
+      }
       break;
     case "GET /freezekey":
       if (!isAccount(arg)) break;
@@ -329,12 +343,22 @@ async function route(req: Request, ip: string): Promise<Response> {
         return json({ hashes: await keeper.decoyTick(body.account) });
       }
       break;
-    case "POST /keeper":
+    case "POST /keeper": {
+      // Owner consent, signed by the device's freeze-only key (the key never
+      // leaves the phone). Stops a stranger switching someone's preference.
       if (!isAccount(body.account)) return json({ error: "account required" }, 400);
+      if (arg !== "optin" && arg !== "optout") break;
+      const action = arg === "optin" ? "keeper:on" : "keeper:off";
+      const consent = { account: body.account, action: String(body.action ?? ""), at: Number(body.at), sig: String(body.sig ?? "") };
+      const cfg = (await new LifeboatClient(chain, body.account, key).config().catch(() => null)) as { freeze_key?: Uint8Array | null } | null;
+      if (!cfg) return json({ error: "not a Lifeboat account" }, 400);
+      const why = checkConsent(consent, action, cfg.freeze_key ? new Uint8Array(cfg.freeze_key) : null, Date.now(), lastConsentAt(body.account));
+      if (why) return json({ error: `owner consent refused: ${why}` }, 403);
+      setLastConsentAt(body.account, consent.at);
       if (arg === "optin") keeper.optIn(body.account);
-      else if (arg === "optout") keeper.optOut(body.account);
-      else break;
+      else keeper.optOut(body.account);
       return json({ ok: true, autoExecute: keeper.optedIn(body.account) });
+    }
   }
   return json({ error: "not found" }, 404);
 }

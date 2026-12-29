@@ -27,6 +27,8 @@ function setup(over: Partial<ConstructorParameters<typeof Alerts>[1]> = {}) {
     sendPush: async (sub, payload) => (pushes.push({ sub, payload: JSON.parse(payload) }), { statusCode: 201 }),
     freezer: async (acc) => (froze.push(acc), "f".repeat(64)),
     canFreeze: (acc) => acc === ACCT,
+    // One valid code per account, as the API issues after proving the freeze-only key.
+    redeemLink: (code) => (code === "code-for-acct-1" ? ACCT : code === "code-for-other1" ? OTHER : null),
     extra: async () => "Copilot: risk 70/100.",
     ...over,
   });
@@ -46,26 +48,49 @@ group("alert wording", () => {
 });
 
 group("commands", () => {
-  test("watch, freeze and stop over Telegram", async () => {
+  test("a stranger who only watches an account can't freeze it", async () => {
     const { a, froze } = setup();
-    expect(await a.command("telegram", "42", `/freeze ${ACCT}`)).toContain("WATCH");
+    expect(await a.command("telegram", "666", `/watch ${ACCT}`)).toContain("Watching");
+    expect(await a.command("telegram", "666", `/freeze ${ACCT}`)).toContain("can't freeze");
+    expect(await a.command("telegram", "666", "/freeze")).not.toContain("Frozen");
+    expect(await a.command("whatsapp", "2340000000666", `WATCH ${ACCT}`)).toContain("Watching");
+    expect(await a.command("whatsapp", "2340000000666", `FREEZE ${ACCT}`)).toContain("can't freeze");
     expect(froze).toEqual([]);
-    expect(await a.command("telegram", "42", `/watch ${ACCT}`)).toContain("Watching");
-    expect(await a.command("telegram", "42", `/freeze ${ACCT}`)).toContain("Frozen");
+  });
+  test("a made-up, reused or wrong link code links nothing", async () => {
+    const { a, froze } = setup();
+    expect(await a.command("telegram", "666", "/start link_guess-guess-guess")).toContain("unknown");
+    expect(await a.command("telegram", "666", "/link nope")).toContain("unknown");
+    expect(await a.command("telegram", "666", `/freeze ${ACCT}`)).toContain("can't freeze");
+    expect(froze).toEqual([]);
+  });
+  test("a chat the owner linked (Telegram deep link /start link_…) can freeze; /stop unlinks it", async () => {
+    const { a, froze } = setup();
+    expect(await a.command("telegram", "42", "/start link_code-for-acct-1")).toContain("Linked");
+    expect(await a.command("telegram", "42", "/freeze")).toContain("Frozen");
     expect(froze).toEqual([ACCT]);
     expect(await a.command("telegram", "42", "/stop")).toContain("Stopped");
-  });
-  test("Telegram deep link (/start watch_C…) subscribes, and a bare /freeze uses the one watched account", async () => {
-    const { a, froze } = setup();
-    expect(await a.command("telegram", "7", `/start watch_${ACCT}`)).toContain("Watching");
-    expect(await a.command("telegram", "7", "/freeze")).toContain("Frozen");
+    expect(await a.command("telegram", "42", `/freeze ${ACCT}`)).toContain("can't freeze");
     expect(froze).toEqual([ACCT]);
-    await a.command("telegram", "7", `/watch ${OTHER}`);
-    expect(await a.command("telegram", "7", "/freeze")).toContain("more than one");
+  });
+  test("linked for one account only: it can't freeze another", async () => {
+    const { a, froze } = setup();
+    await a.command("whatsapp", "2348000000000", "LINK code-for-acct-1");
+    await a.command("whatsapp", "2348000000000", `WATCH ${OTHER}`);
+    expect(await a.command("whatsapp", "2348000000000", `FREEZE ${OTHER}`)).not.toContain("Frozen");
+    expect(await a.command("whatsapp", "2348000000000", "FREEZE")).toContain("Frozen");
+    expect(froze).toEqual([ACCT]);
+  });
+  test("owner opt-out unlinks every chat", async () => {
+    const { a, froze } = setup();
+    await a.command("telegram", "42", "/start link_code-for-acct-1");
+    a.unlinkAll(ACCT);
+    expect(await a.command("telegram", "42", `/freeze ${ACCT}`)).toContain("can't freeze");
+    expect(froze).toEqual([]);
   });
   test("freeze refuses accounts that didn't opt in", async () => {
     const { a, froze } = setup();
-    await a.command("whatsapp", "2348000000000", `WATCH ${OTHER}`);
+    await a.command("whatsapp", "2348000000000", "LINK code-for-other1");
     expect(await a.command("whatsapp", "2348000000000", `FREEZE ${OTHER}`)).toContain("hasn't turned on");
     expect(froze).toEqual([]);
   });
@@ -77,22 +102,26 @@ group("commands", () => {
 });
 
 group("delivery", () => {
-  test("every subscribed channel gets the alert with the Copilot line and a freeze hint", async () => {
+  test("every subscribed channel gets the alert with the Copilot line; only linked chats get the freeze hint", async () => {
     const { a, calls, pushes } = setup();
-    await a.command("telegram", "42", `/watch ${ACCT}`);
-    await a.command("whatsapp", "2348000000000", `WATCH ${ACCT}`);
+    await a.command("telegram", "42", "/start link_code-for-acct-1");
+    await a.command("whatsapp", "2348000000000", "LINK code-for-acct-1");
+    await a.command("telegram", "666", `/watch ${ACCT}`);
     a.subscribePush(ACCT, "guardian", { endpoint: "https://push.test/1", keys: { p256dh: "p", auth: "a" } });
     a.subscribePush(ACCT, "owner", { endpoint: "https://push.test/2", keys: { p256dh: "p", auth: "a" } });
     await a.onEvent(queued);
     const tg = calls.find((c) => c.url.includes("api.telegram.org"))!;
     expect(tg.body.text).toContain("Copilot: risk 70/100.");
     expect(tg.body.text).toContain(`/freeze ${ACCT}`);
+    const stranger = calls.find((c) => c.url.includes("api.telegram.org") && c.body.chat_id === 666)!;
+    expect(stranger.body.text).toContain("Copilot");
+    expect(stranger.body.text).not.toContain("/freeze");
     const wa = calls.find((c) => c.url === "https://graph.test/123/messages")!;
     expect(wa.body).toMatchObject({ messaging_product: "whatsapp", to: "2348000000000", type: "text" });
     expect(wa.body.text.body).toContain(`FREEZE ${ACCT}`);
     expect(pushes.map((p) => p.payload.role).sort()).toEqual(["guardian", "owner"]);
     expect(pushes[0]!.payload.url).toContain("/guardian?account=");
-    expect(a.sent.length).toBe(4);
+    expect(a.sent.length).toBe(5);
   });
   test("events nobody watches and non-alert events send nothing", async () => {
     const { a, calls, pushes } = setup();

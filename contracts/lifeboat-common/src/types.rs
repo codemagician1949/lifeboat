@@ -221,6 +221,9 @@ pub enum ProposalStatus {
     Applied,
     Cancelled,
     Vetoed,
+    /// Voided by a later freeze, unfreeze or recovery, or its guardian
+    /// proposer was removed (see `drop_stale`).
+    Stale,
 }
 
 #[contracttype]
@@ -298,6 +301,8 @@ pub enum Error {
     ContractCreationDenied = 24,
     BadTransferArgs = 25,
     TransferNotFromAccount = 26,
+    /// Too many open allowances to track (revoke one first).
+    TooManyAllowances = 27,
     // guardian signatures
     UnknownGuardian = 30,
     StaleNonce = 31,
@@ -322,6 +327,13 @@ pub enum Error {
     WrongProposer = 54,
     LastGuardian = 55,
     TooManyGuardians = 56,
+    /// The proposal was made before a freeze, unfreeze or recovery that
+    /// voids it. Re-propose it.
+    ProposalStale = 57,
+    /// The guardian who proposed this is no longer a guardian.
+    ProposerNotGuardian = 58,
+    /// `drop_stale` on a proposal that is still valid.
+    ProposalNotStale = 59,
     // freeze
     NotFrozen = 60,
     AlreadyFrozen = 61,

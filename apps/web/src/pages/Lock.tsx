@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { motion, useAnimationControls } from "framer-motion";
 import { Delete } from "lucide-react";
 import { Logo } from "@/components/brand";
-import { client, freezeKey, pinHash, type Wallet } from "@/lib/lifeboat";
+import { pinHash, type Wallet } from "@/lib/lifeboat";
+import { requestDuressFreeze } from "@/lib/duress";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -27,11 +28,9 @@ export default function Lock({ wallet, onUnlock }: { wallet: Wallet; onUnlock: (
     const h = await pinHash(next, wallet.account);
     if (h === wallet.pinHash) return onUnlock("owner");
     if (h === wallet.duressHash) {
-      // Silent: no await, no toast, no error surface.
-      void client(wallet.account)
-        .then((c) => c.freezeWithKey(freezeKey(wallet)))
-        .then((r) => sessionStorage.setItem("lifeboat.duressFreeze", r.hash))
-        .catch(() => sessionStorage.setItem("lifeboat.duressFreeze", "failed"));
+      // Silent: no await, no toast, no error surface. The request is saved
+      // first and retried until the chain confirms the freeze (lib/duress).
+      requestDuressFreeze(wallet);
       return onUnlock("decoy");
     }
     setBad(true);

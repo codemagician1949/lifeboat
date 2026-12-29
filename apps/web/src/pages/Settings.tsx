@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { scval as sv } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { client, env, freezeKeyActive, guardianKey, rearmDuress, vaultClient, xlmFor, type RearmStep, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { client, env, freezeKeyActive, guardianKey, isPractice, leavePractice, rearmDuress, vaultClient, xlmFor, type RearmStep, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { passkeySigner } from "@/lib/passkey";
 import { explorer, short, usd, xlm } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
@@ -52,6 +52,15 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
   const [busy, setBusy] = useState<string | null>(null);
   const [vaultBal, setVaultBal] = useState<bigint | null>(null);
   const [vaultGuardianPath, setVaultGuardianPath] = useState(false);
+  const [kit, setKit] = useState("");
+  const [kitStart, setKitStart] = useState("");
+  const practice = isPractice(wallet);
+  /** The recovery key: on this device only in practice mode; otherwise typed from the paper kit, used once, never stored. */
+  const recoveryKey = () => {
+    const k = wallet.recoverySeed || kit.replace(/\s+/g, "").toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(k)) throw new Error("Type the 64 characters of your Recovery Kit.");
+    return guardianKey(k);
+  };
   const { t, lang, parent } = useI18n();
 
   useEffect(() => {
@@ -154,7 +163,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
         </div>
       </Row>
 
-      {session.mode === "owner" && !!wallet.recoverySeed && (
+      {session.mode === "owner" && !!session.vault && (!!wallet.recoverySeed || wallet.practice === false) && (
         <Row icon={Vault} title="Your vault" desc={`Rescues land here, and only here. It opens with your offline recovery key plus your passkey${vaultGuardianPath ? ", or plus one guardian if your passkey is gone" : ""}. ${short(session.vault, 6)}`}>
           <div className="flex items-center justify-between rounded-2xl bg-black/20 p-3">
             <div>
@@ -167,7 +176,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
               onClick={() =>
                 run(
                   "vault",
-                  async () => (await vaultClient(session.vault)).withdraw(guardianKey(wallet.recoverySeed), passkeySigner(wallet.passkey), (await env()).cfg.assets.XLM, session.account, vaultBal!),
+                  async () => (await vaultClient(session.vault)).withdraw(recoveryKey(), passkeySigner(wallet.passkey), (await env()).cfg.assets.XLM, session.account, vaultBal!),
                   "Withdrawn from the vault with two keys.",
                 )
               }
@@ -175,7 +184,10 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
               {busy === "vault" && <Loader2 className="animate-spin" />} Withdraw
             </Button>
           </div>
-          {vaultGuardianPath && (
+          {!wallet.recoverySeed && (
+            <Input placeholder="Recovery Kit (64 characters, from paper)" value={kit} onChange={(e) => setKit(e.target.value)} className="mt-2 h-10 rounded-xl font-mono text-xs" autoComplete="off" spellCheck={false} />
+          )}
+          {vaultGuardianPath && practice && (
             <Button
               variant="ghost"
               size="sm"
@@ -192,7 +204,43 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
               {busy === "vaultg" && <Loader2 className="animate-spin" />} Passkey gone? Recovery Kit + guardian
             </Button>
           )}
-          <div className="mt-2 text-[11px] text-muted-foreground">Practice mode keeps the recovery key and the guardian key on this device so you can try both ways. Real use keeps the recovery key on paper and the guardian key on your guardian's phone.</div>
+          <div className="mt-2 text-[11px] text-muted-foreground">
+            {practice
+              ? "Practice mode keeps the recovery key and the guardian key on this device so you can try both ways. Leave practice mode below to delete them from this phone."
+              : "This phone holds no recovery key and no guardian key. The vault opens with your paper Recovery Kit plus your passkey."}
+          </div>
+        </Row>
+      )}
+
+      {session.mode === "owner" && practice && (
+        <Row icon={ShieldCheck} tone="wait" title="Leave practice mode" desc="Practice mode keeps every role on this phone so one person can try it all. For real use, your guardian holds the guardian key on their own phone and your Recovery Kit lives on paper. This deletes both from this phone, for good.">
+          <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-xs text-muted-foreground">
+            <li>Invite a guardian above. They join on their own phone, and the change applies after 48h.</li>
+            <li>Type the first 8 characters of your Recovery Kit, to show it's written down.</li>
+            <li>This phone's practice guardian is proposed for removal (7 days, it can't veto), and its key and the recovery key are deleted here now.</li>
+          </ol>
+          <div className="flex gap-2">
+            <Input placeholder="First 8 characters of your Recovery Kit" value={kitStart} onChange={(e) => setKitStart(e.target.value)} className="h-10 rounded-xl font-mono text-xs" autoComplete="off" spellCheck={false} />
+            <Button
+              variant="secondary"
+              className="h-10 shrink-0 rounded-xl"
+              data-testid="leave-practice"
+              disabled={kitStart.trim().length < 8 || !!busy}
+              onClick={() =>
+                run(
+                  "leave",
+                  async () => {
+                    const r = await leavePractice(wallet, session.owner, kitStart);
+                    onWallet?.(r.wallet);
+                    return { hash: r.hash };
+                  },
+                  "Practice mode off. This phone no longer holds a guardian key or your recovery key.",
+                )
+              }
+            >
+              {busy === "leave" && <Loader2 className="animate-spin" />} Leave
+            </Button>
+          </div>
         </Row>
       )}
 
@@ -205,7 +253,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
       <Row icon={Bot} title="Auto-execute when the wait ends" desc="The keeper calls execute() for you. It can't skip the wait, a veto or a freeze.">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Keeper</span>
-          <KeeperSwitch account={session.account} />
+          <KeeperSwitch account={session.account} wallet={wallet} />
         </div>
       </Row>
 

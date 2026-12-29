@@ -19,6 +19,7 @@ import {
 } from "@lifeboat/sdk";
 import { Keypair } from "@stellar/stellar-sdk";
 import { createPasskey, hex, passkeySigner, passkeysAvailable, unhex, type StoredPasskey } from "./passkey";
+import { practiceExitBlocker, storable } from "./practice";
 
 import { API, type Config } from "./api";
 export { API, type Config } from "./api";
@@ -79,7 +80,14 @@ export interface Wallet {
   /** Set on a phone that took over through owner recovery: it is the owner
    * only (no guardian key, no recovery key, no freeze-only key, no decoy). */
   recovered?: boolean;
+  /** `false` once the owner left practice mode (see `leavePractice`): this
+   * device then holds no recovery key and no guardian key, enforced on every
+   * save. Absent or `true`: practice mode, every role on one device. */
+  practice?: boolean;
 }
+
+/** True while this device still plays every role (practice mode). */
+export const isPractice = (w: Wallet) => w.practice !== false && !w.recovered;
 
 const KEY = "lifeboat.wallet.v1";
 export const loadWallet = (): Wallet | null => {
@@ -89,7 +97,9 @@ export const loadWallet = (): Wallet | null => {
     return null;
   }
 };
-export const saveWallet = (w: Wallet) => localStorage.setItem(KEY, JSON.stringify(w));
+/** Saves the wallet. Outside practice mode the recovery key is never
+ * written to this device, whatever the caller passed. */
+export const saveWallet = (w: Wallet) => localStorage.setItem(KEY, JSON.stringify(storable(w)));
 export const clearWallet = () => localStorage.removeItem(KEY);
 
 export async function pinHash(pin: string, salt: string) {
@@ -122,6 +132,30 @@ export function sessionFor(w: Wallet, mode: "owner" | "decoy"): Session {
 }
 
 export const guardianKey = guardianFrom;
+
+/**
+ * Leaves practice mode. Enforced, not just labelled:
+ * 1. Refused unless the account already has a guardian whose key is NOT on
+ *    this device (someone who joined through /join on their own phone).
+ * 2. Refused unless the owner types the start of the Recovery Kit (proof it
+ *    was written down), because the copy here is about to be deleted.
+ * 3. Proposes removing this device's practice guardian on-chain (7 days,
+ *    the removed guardian can't veto), then deletes the practice guardian
+ *    key and the recovery key from this device. `saveWallet` refuses to
+ *    store a recovery key from then on.
+ */
+export async function leavePractice(w: Wallet, owner: Session["owner"], kitStart: string): Promise<{ wallet: Wallet; hash: string }> {
+  if (!isPractice(w)) throw new Error("This device already left practice mode.");
+  const local = hex(guardianFrom(w.guardianSeed).keyHash);
+  const c = await client(w.account);
+  const guardians = ((await c.config()).guardians as Uint8Array[]).map((g) => hex(new Uint8Array(g)));
+  const blocker = practiceExitBlocker(guardians, local, w.recoverySeed, kitStart);
+  if (blocker) throw new Error(blocker);
+  const r = guardians.includes(local) ? await c.propose(owner, { type: "RemoveGuardian", keyHash: unhex(local) }) : { hash: "" };
+  const next: Wallet = { ...w, practice: false, recoverySeed: "", guardianSeed: seed() };
+  saveWallet(next);
+  return { wallet: next, hash: r.hash };
+}
 export const freezeKey = (w: Wallet) => new Ed25519Key(unhex(w.freezeSeed));
 
 // ---- onboarding: deploy everything ------------------------------------------------------
