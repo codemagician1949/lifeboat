@@ -2,6 +2,8 @@
 
 **Lifeboat protects people who can be forced to hand over their wallet.**
 
+**[Watch the 3-minute demo video](https://youtu.be/LJv958fR5mw)** · [Live app (testnet)](https://lifeboat-theta.vercel.app) · [Check every claim in your browser](https://lifeboat-theta.vercel.app/proof)
+
 A robber forces Mum to open her wallet. This is the whole flow, and every step runs on Stellar testnet:
 
 1. **Duress PIN.** She types her second PIN, the one she gives a robber.

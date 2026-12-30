@@ -18,7 +18,7 @@ Lifeboat protects people who can be forced to hand over their wallet.
 ## Links
 - Live app (testnet): https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (creates a real testnet Lifeboat with a passkey; no wallet needed)
 - Repo: https://github.com/codemagician1949/lifeboat
-- Video: *(add once recorded)*
+- Video (3 min): https://youtu.be/LJv958fR5mw
 - Threat model: https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md
 
 ## What it is: one flow
