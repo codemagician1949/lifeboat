@@ -163,7 +163,7 @@ export function MoveInSheet({ open, onOpenChange, session, onDone }: { open: boo
                 ))}
               </ul>
               <p className="mt-4 text-xs text-muted-foreground">
-                Before, one key could move all of it in seconds. Now big sends wait for your guardian, and the keys that can rescue it or change its rules are post-quantum (ML-DSA).
+                Before, one key could move all of it in seconds. Now big sends wait for your guardian, and your guardian's key, the one that can rescue it, is post-quantum (ML-DSA-65).
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
                 From now on, give people your Lifeboat address. Money sent to the old address later isn't protected until you move it in again.

@@ -57,7 +57,7 @@
   An independent demo reports 4,682,229 CPU and 6,708 bytes for ML-DSA-65 [source: [brunomlr/mldsa-smart-account-demo](https://github.com/brunomlr/mldsa-smart-account-demo)].
 
 **Conclusion**
-- An ML-DSA-65 veto or rescue costs about 2× an Ed25519 action, at under 0.003 XLM in fees. **V1 passes.**
+- An ML-DSA-65 veto or rescue costs about 2× an Ed25519 action, at under 0.003 XLM in fees in this day-1 spike (a bare veto; the full contract's veto cost 0.046 XLM in the Dec 29 demo, see `bun run fees`). **V1 passes.**
 - No fallback is needed. The passkey-guardian fallback from our build spec stays shelved.
 - **To do on day 1:**
   - Reproduce the gate: an ML-DSA-65 **veto** plus a **rescue to the vault** on testnet, from a script.

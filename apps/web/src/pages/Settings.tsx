@@ -244,7 +244,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
         </Row>
       )}
 
-      <GuardiansSection session={session} refresh={refresh} />
+      <GuardiansSection session={session} refresh={refresh} retired={wallet.retiredGuardians} />
 
       <SchedulesSection session={session} snap={snap} refresh={refresh} />
 

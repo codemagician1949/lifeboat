@@ -73,9 +73,9 @@ export function demoExpectations(d: ProofInput["demo"], people: Record<string, s
     { match: /vetoes it with ML-DSA/, claim: "A guardian's ML-DSA-65 veto stopped the thief's queued transfer (no money moved)", expect: { fn: /^veto$/, contract: "account", noMoves: true } },
     { match: /vetoes the contact proposal/, claim: "A guardian vetoed the thief's 'add me as a contact' proposal", expect: { fn: /^veto/, contract: "account", noMoves: true } },
     { match: /releases it early/, claim: "Early release paid the landlord the owner chose, nobody else", expect: { fn: /^guardian_approve$/, contract: "account", moves: [{ from: d.account, to: people.landlord! }] } },
-    { match: /decoy wallet really pays/, claim: "Under duress the decoy (a separate account) really paid the robber", expect: { moves: [{ from: d.decoy, to: people.robber! }] } },
-    { match: /silently freezes/, claim: "The freeze-only key froze the real Lifeboat (no money moved)", expect: { fn: /^freeze/, contract: "account", noMoves: true } },
-    { match: /rescues everything/, claim: "The guardian's rescue sent everything to Mum's vault and nowhere else", expect: { fn: /^rescue$/, contract: "account", allFromAccountTo: d.vault } },
+    { match: /decoy wallet really pays/, claim: "The decoy (a separate account) really paid the robber's address", expect: { moves: [{ from: d.decoy, to: people.robber! }] } },
+    { match: /silently freezes/, claim: "A freeze() call froze the real Lifeboat (no money moved)", expect: { fn: /^freeze/, contract: "account", noMoves: true } },
+    { match: /rescues everything/, claim: "Every asset the guardian's rescue moved went to Mum's vault, nowhere else", expect: { fn: /^rescue$/, contract: "account", allFromAccountTo: d.vault } },
     { match: /^Vault withdrawal/, claim: "The two-key vault paid back to Mum's Lifeboat", expect: { moves: [{ from: d.vault, to: d.account }] } },
     { match: /pre-freeze vault swap is void/, claim: "The thief's vault swap, proposed before the freeze, was void after the unfreeze and closed (no money moved)", expect: { fn: /^drop_stale$/, contract: "account", noMoves: true } },
   ];
@@ -165,7 +165,7 @@ export async function runProof(inp: ProofInput, onCheck: (c: ProofCheck) => void
   let factoryWasm: Awaited<ReturnType<typeof server.getContractWasmByContractId>> | null = null;
   for (const [label, id, asset] of contracts) {
     const t = tagOf(asset);
-    await attempt("build", `${label} runs the ${t} release`, `${EXPERT}/contract/${id}`, async () => {
+    await attempt("build", `${label} runs the exact Wasm published in the ${t} release (SHA-256 match)`, `${EXPERT}/contract/${id}`, async () => {
       const want = await digest(asset, t);
       if (!want) throw new Error(`release ${t} has no ${asset} digest on GitHub`);
       const wasm = await server.getContractWasmByContractId(id);

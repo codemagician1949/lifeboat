@@ -61,7 +61,7 @@ const toBytes = (v: unknown) => (v instanceof Uint8Array ? v : new Uint8Array(v 
 
 // ---- guardians ------------------------------------------------------------------------------
 
-export function GuardiansSection({ session, refresh }: { session: Session; refresh: () => void }) {
+export function GuardiansSection({ session, refresh, retired = [] }: { session: Session; refresh: () => void; retired?: string[] }) {
   const [busy, run] = useRun(refresh);
   const [key, setKey] = useState("");
   const [invite, setInvite] = useState(false);
@@ -78,7 +78,7 @@ export function GuardiansSection({ session, refresh }: { session: Session; refre
           <div key={g} className="flex items-center justify-between rounded-xl bg-black/20 px-3 py-2">
             <div className="text-xs">
               <span className="font-mono">{g.slice(0, 10)}…{g.slice(-6)}</span>
-              <span className="ml-2 text-muted-foreground">{g === mine ? "this device (practice)" : `guardian ${i + 1}`}</span>
+              <span className="ml-2 text-muted-foreground">{g === mine ? "this device (practice)" : retired.includes(g) ? "old practice guardian: key deleted, removal pending (7 days), protects nothing" : `guardian ${i + 1}`}</span>
             </div>
             {gs.length > 1 && (
               <Button
@@ -93,6 +93,11 @@ export function GuardiansSection({ session, refresh }: { session: Session; refre
           </div>
         ))}
       </div>
+      {gs.length > 0 && gs.every((g) => g === mine || retired.includes(g)) && (
+        <div className="mt-2 text-[11px] text-danger" data-testid="no-independent-guardian">
+          No independent guardian yet: every guardian key here is on this phone or deleted, so nobody else can veto or rescue. Invite someone you trust.
+        </div>
+      )}
       {gs.length === 1 && <div className="mt-2 text-[11px] text-wait">With one guardian, transfers over $1,000 can never be released early. Add a second guardian to allow it.</div>}
       <div className="mt-3 flex gap-2">
         <Button variant="outline" className="h-10 flex-1 rounded-xl" onClick={() => setInvite((v) => !v)}>

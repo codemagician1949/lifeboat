@@ -84,6 +84,10 @@ export interface Wallet {
    * device then holds no recovery key and no guardian key, enforced on every
    * save. Absent or `true`: practice mode, every role on one device. */
   practice?: boolean;
+  /** Key hashes (hex) of practice guardians whose keys this device deleted when it
+   * left practice mode. Their removal waits 7 days on-chain; until then the app
+   * labels them so they never look like an independent guardian. */
+  retiredGuardians?: string[];
 }
 
 /** True while this device still plays every role (practice mode). */
@@ -152,7 +156,8 @@ export async function leavePractice(w: Wallet, owner: Session["owner"], kitStart
   const blocker = practiceExitBlocker(guardians, local, w.recoverySeed, kitStart);
   if (blocker) throw new Error(blocker);
   const r = guardians.includes(local) ? await c.propose(owner, { type: "RemoveGuardian", keyHash: unhex(local) }) : { hash: "" };
-  const next: Wallet = { ...w, practice: false, recoverySeed: "", guardianSeed: seed() };
+  const retiredGuardians = [...new Set([...(w.retiredGuardians ?? []), local])];
+  const next: Wallet = { ...w, practice: false, recoverySeed: "", guardianSeed: seed(), retiredGuardians };
   saveWallet(next);
   return { wallet: next, hash: r.hash };
 }

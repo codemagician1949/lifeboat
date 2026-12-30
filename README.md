@@ -2,13 +2,15 @@
 
 **Lifeboat protects people who can be forced to hand over their wallet.**
 
+It's an undo window, not a time machine: a big transfer waits, and while it waits a guardian can stop it. A payment that already went through, such as an instant one within the daily limit, is final.
+
 **[Watch the 3-minute demo video](https://youtu.be/LJv958fR5mw)** · [Live app (testnet)](https://lifeboat-theta.vercel.app) · [Check every claim in your browser](https://lifeboat-theta.vercel.app/proof)
 
 A robber forces Mum to open her wallet. This is the whole flow, and every step runs on Stellar testnet:
 
 1. **Duress PIN.** She types her second PIN, the one she gives a robber.
 2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
-3. **Silent freeze.** At the same moment the phone's freeze-only key freezes her real wallet, and her guardian is alerted. Nothing can leave it except a rescue.
+3. **Silent freeze.** In the same tap, the phone sends a freeze signed by its freeze-only key, and her guardian is alerted. Online, it's confirmed on-chain in seconds; offline, the phone keeps retrying until the chain says frozen. Once frozen, nothing can leave except a rescue.
 4. **Guardian veto.** Big transfers wait. Her son in London, her guardian, vetoes the pending transfer with an ML-DSA-65 signature.
 5. **Rescue goes only to your own vault.** He moves everything to the vault she committed at setup. A guardian can never choose where your money goes ([one exception](#what-lifeboat-guarantees): owner recovery). Check it: [a v0.3.1 vault made by onboarding on the live site](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ).
 
@@ -26,9 +28,9 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 >
 > | Claim | Contract | Transaction |
 > |---|---|---|
-> | **Vetoed:** the guardian stopped a forced transfer with an ML-DSA-65 signature, checked on-chain by Protocol 30's post-quantum verifier. No money moved | Mum's Lifeboat [`CBETDKL5…KSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ) | [`e179c5aa…`](https://stellar.expert/explorer/testnet/tx/52d1663a65f01c1a0f9bbbe43c3e0dedd081ab7521b4f2529e74e150c1548148) (4,473,868 CPU instructions) |
-> | **Duress:** the decoy really paid the robber, while the freeze-only key silently froze the real Lifeboat | decoy [`CBYC465R…3NWT`](https://stellar.expert/explorer/testnet/contract/CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT); Mum's Lifeboat | pay [`6acc7055…`](https://stellar.expert/explorer/testnet/tx/e2ac78939f713d48c157c5ea2fd0f80db928ae35317edbf3a730d56de57c713b), freeze [`762828f8…`](https://stellar.expert/explorer/testnet/tx/0a089167b873dece572c7baef667c8b9b715061d5176c3ea45fb0ab9beeca33c) |
-> | **Rescued only to the vault:** the guardian's rescue sent everything to Mum's own vault and nowhere else | Mum's Lifeboat → vault [`CAACMK5M…SE7F`](https://stellar.expert/explorer/testnet/contract/CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F) | [`79f71447…`](https://stellar.expert/explorer/testnet/tx/04dba6ea1a0306e1a419f375547cecee93c5f3f8cd79206e1f8885e2798f1478) |
+> | **Vetoed:** the guardian stopped a forced transfer with an ML-DSA-65 signature, checked on-chain by Protocol 30's post-quantum verifier. No money moved | Mum's Lifeboat [`CBETDKL5…KSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ) | [`52d1663a…`](https://stellar.expert/explorer/testnet/tx/52d1663a65f01c1a0f9bbbe43c3e0dedd081ab7521b4f2529e74e150c1548148) (4,473,868 CPU instructions) |
+> | **Duress:** the decoy really paid the robber, while the freeze-only key silently froze the real Lifeboat | decoy [`CBYC465R…3NWT`](https://stellar.expert/explorer/testnet/contract/CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT); Mum's Lifeboat | pay [`e2ac7893…`](https://stellar.expert/explorer/testnet/tx/e2ac78939f713d48c157c5ea2fd0f80db928ae35317edbf3a730d56de57c713b), freeze [`0a089167…`](https://stellar.expert/explorer/testnet/tx/0a089167b873dece572c7baef667c8b9b715061d5176c3ea45fb0ab9beeca33c) |
+> | **Rescued only to the vault:** every asset the guardian's rescue moved went to Mum's own vault and nowhere else | Mum's Lifeboat → vault [`CAACMK5M…SE7F`](https://stellar.expert/explorer/testnet/contract/CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F) | [`04dba6ea…`](https://stellar.expert/explorer/testnet/tx/04dba6ea1a0306e1a419f375547cecee93c5f3f8cd79206e1f8885e2798f1478) |
 >
 > The [proof page](https://lifeboat-theta.vercel.app/proof) re-checks all three in your browser: what each transaction called and where every unit of money went.
 >
@@ -61,8 +63,8 @@ Spending limits, timelocks and guardians are old ideas: Argent shipped them on E
 
 1. **A duress PIN with a believable decoy.**
    - Under threat, the PIN opens a *real*, funded second account. It looks identical and really pays.
-   - At the same moment, the phone signs `freeze()` with a freeze-only key.
-   - The robber sees a normal wallet, and the real money can't move.
+   - In the same tap, the phone signs `freeze()` with a freeze-only key and sends it (retried until confirmed if the network is down).
+   - The robber sees a normal wallet. Once the freeze lands, the real money can't move; before that, only the instant cap can.
    - The contract never knows about "duress". It's purely a choice of which account the app opens.
 2. **Rescue that can only go to your own vault.**
    - A guardian can veto, freeze, rescue or release, but **never choose a destination or an amount**.
@@ -72,7 +74,7 @@ Spending limits, timelocks and guardians are old ideas: Argent shipped them on E
    - "Approve it now, it's urgent" is exactly what a robber or scammer forces, so early release is **blocked for 24 hours after any freeze or unfreeze**, and above $1,000 it **needs two guardians**.
    - Loosening any rule waits 48 hours and can be vetoed; tightening is instant.
 
-The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). Rescue is the most powerful path, so it uses the signature that's hardest to forge.
+Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-87): they veto, rescue, and must co-sign any code upgrade. Rescue is the most powerful path, so it uses the signature that's hardest to forge. The rest is conventional: the owner's passkey is P-256 (it proposes rule changes, which wait 48h and any ML-DSA guardian can veto), the freeze-only key is Ed25519 (it can only freeze), and every Stellar transaction is still Ed25519-signed.
 
 ### How it compares (checked Dec 17, 2026)
 
@@ -124,15 +126,17 @@ Lifeboat gives that money three things: a pause, a person who can say "stop", an
   - **Rivers State, May 2026:** police report two groups of officers. One, at unlawful stop-and-searches, abducted victims, forcefully opened their **banking and crypto apps** and extorted millions of naira (three arrested, three at large). A separate five were dismissed and face prosecution over unlawful transfers from victims' **bank and crypto accounts**.
   - **Kano, Dec 2026:** armed men invade a home in Gwazaye Quarters and force the occupant to transfer ₦1.9m from his bank account (police statement of Dec 24; five suspects arrested, others still sought).
 
-**What it costs us to serve one family** (measured on testnet from the 15 demo transactions; see `bun run proof`):
+**What it costs us to serve one family** (the fees Horizon recorded for the 19 transactions of the Dec 29 testnet demo, at the XLM price the run recorded, $0.109; rerun with `bun run fees`):
 
 | Action | Network fee paid by our relayer |
 |---|---|
-| Create a Lifeboat (passkey-signed, deterministic deploy) | 0.98 XLM (≈ $0.11) |
-| Guardian ML-DSA-65 veto | 0.11 XLM (≈ $0.012) |
-| Silent freeze | 0.17 XLM (≈ $0.019) |
-| Rescue everything to the vault | 0.002 XLM (≈ $0.0002) |
-| **The whole robbery story, all 15 transactions** | **2.98 XLM (≈ $0.34)** |
+| Create a Lifeboat (passkey-signed, deterministic deploy) | 0.412 XLM (≈ $0.045) |
+| Guardian ML-DSA-65 veto | 0.046 XLM (≈ $0.005) |
+| Silent freeze | 0.045 XLM (≈ $0.005) |
+| Rescue to the vault | 0.020 XLM (≈ $0.002) |
+| **The whole demo, all 19 transactions** | **1.887 XLM (≈ $0.21)** |
+
+Fees vary between runs: a transaction that creates new storage (the first spend, a new proposal) pays rent for it, and the network's fee rates move. Earlier runs cost 3.07 XLM (Dec 16, 15 transactions) and 0.85 XLM (Dec 26, 16 transactions).
 
 **Pricing hypothesis, not yet tested with customers:**
 - **The SDK is free (MIT).**
@@ -446,6 +450,10 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
 - **The v0.3.2 rules apply to Lifeboats deployed from v0.3.2 on** (freeze revokes allowances; a freeze, unfreeze or recovery voids older pending changes; the exact 24-hour cap). Older accounts keep their rules unless the owner upgrades them (48h, a guardian's ML-DSA approval, vetoable). Transfers queued before a freeze are not voided: guardians veto them.
+  - **Versions in circulation (testnet):** accounts made by the earlier factories (v0.1.0 to v0.3.0, before Dec 29) and by the v0.3.2 factory (Dec 29 on). v0.3.1 changed only the vault. Every test account so far was made by us (see /stats).
+  - **What an older account lacks:** the three v0.3.2 rules above. It still has everything else in this README (waits, veto, freeze, vault-only rescue, the 48h rule-change path).
+  - **How to tell which one you have:** open the account on stellar.expert, read its Wasm hash, and compare it with `SHA256SUMS` in each release; `bun run proof` does exactly this for the demo accounts. The app doesn't show the version yet.
+  - **Upgrading** an older account is the vetoable 48h upgrade path, co-signed by a guardian's ML-DSA key. The app has no upgrade button yet, so in practice a new account is the way to get v0.3.2.
 - **Owner recovery is the one way a guardian can end up choosing destinations.** A guardian's recovery proposal waits 7 days and only the owner can cancel it, so an owner who can't respond for 7 days (in hospital, say) loses control to whoever holds the proposed keys. Other guardians can't veto a recovery today; we chose that so a rogue second guardian can't block a real owner who lost every phone. A recovery doesn't unfreeze a frozen account. Letting a second guardian veto, or making the wait longer, is a contract change we haven't made.
 - **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault into your Lifeboat, and since v0.3.1 that is the only place this path can pay (tested on testnet: `recovery:e2e` step 7 also checks that kit + guardian paying anyone else is refused). A guardian alone can never open it. Vaults made before Dec 25 don't have that path, and the shared demo vault (redeployed Dec 29 on v0.3.2) doesn't turn it on. To check v0.3.1 on-chain: a vault made by onboarding on the live site, [`CACLYXND…YIEZ`](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ) ([deploy tx](https://stellar.expert/explorer/testnet/tx/84a68c14862ef89c3f69bba7a7cd0105057c1e3820c56e471ddf0e43cc7fd1e5)), runs code hashing to `4666c40d…`, the v0.3.1 release. The step-7 refusal of kit + guardian paying a stranger ([that check](https://github.com/codemagician1949/lifeboat/blob/1f0daed/scripts/recovery-e2e.ts#L134)) fails in simulation, so it was never submitted and has no transaction hash. Your own two keys, the kit plus your passkey, still pay anywhere at once.
 - **The vault keeps its own heir, but shares the account's clock.** The app links every new vault to its account during setup, so any owner-signed action in your Lifeboat also keeps the vault's 180-day switch off. A link can only hold the switch back, never bring it forward, and an unreadable account falls back to the vault's own clock. The app warns, with a one-tap fix, when the vault's heir differs from the account's or the vault isn't linked. The shared demo vault runs v0.3.0 and is linked ([link tx](https://stellar.expert/explorer/testnet/tx/30aaea8a49e488d9e7d637b674b1af2cfcf2128f66b11d76c8cb5cd62ec3bc2b)). Vaults made before Dec 26 run the older contract, which can't link: for them, "I'm still here" resets both clocks.

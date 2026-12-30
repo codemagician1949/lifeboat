@@ -125,14 +125,14 @@ const promises = [
     icon: Undo2,
     tone: "wait",
     title: "An undo window",
-    body: "Coffee goes through instantly. Anything over your daily limit waits 24 to 72 hours, and your guardian, say your son in London, can veto it with one tap.",
+    body: "Coffee goes through instantly, and that payment is final. Anything over your daily limit waits 24 to 72 hours, and while it waits your guardian, say your son in London, can veto it with one tap.",
     foot: "Catches robbery, scams and wallet drainers",
   },
   {
     icon: Siren,
     tone: "danger",
     title: "A duress PIN",
-    body: "Forced to open your wallet? Your duress PIN opens a real decoy wallet with a small balance, and silently freezes the real one and alerts your guardian.",
+    body: "Forced to open your wallet? Your duress PIN opens a real decoy wallet with a small balance, and silently sends a freeze for the real one (retried until it's confirmed on-chain) and alerts your guardian.",
     foot: "Hand over the decoy. Don't resist.",
   },
   {
@@ -254,7 +254,7 @@ function Security() {
           </p>
           <div className="mt-8 space-y-3 text-sm">
             {[
-              { icon: KeyRound, t: "Guardian and recovery keys are ML-DSA-65", d: "Post-quantum signatures, verified on-chain by Protocol 30's host function. The keys that can rescue or change the rules are the hardest to forge." },
+              { icon: KeyRound, t: "Guardian and recovery keys are ML-DSA-65", d: "Post-quantum signatures, verified on-chain by Protocol 30's host function. They veto, rescue and co-sign upgrades. Your passkey (P-256) and Stellar's own transaction signatures (Ed25519) are not post-quantum." },
               { icon: Clock, t: "Tighten instantly, loosen slowly", d: "Lowering limits or freezing is instant. Anything that weakens protection waits 24h-7d and can be vetoed." },
               { icon: Eye, t: "The relayer holds no keys", d: "Fees are sponsored, so nobody needs XLM. The worst a compromised relayer can do is refuse to help." },
             ].map((x) => (

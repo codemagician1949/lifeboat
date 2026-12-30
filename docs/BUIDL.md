@@ -27,7 +27,7 @@ A robber forces Mum to open her wallet. Every step below runs on Stellar testnet
 
 1. **Duress PIN.** She types her second PIN, the one she gives a robber.
 2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
-3. **Silent freeze.** At the same moment the phone's freeze-only key freezes her real wallet and alerts her guardian.
+3. **Silent freeze.** In the same tap, the phone sends a freeze signed by its freeze-only key and alerts her guardian. Online, it's confirmed on-chain in seconds; offline, it's retried until the chain says frozen.
 4. **Guardian veto.** Big transfers wait (24h, 48h or 72h by size; small ones are instant, within a rolling 24-hour USD cap). Her son in London, her guardian, vetoes the pending transfer.
 5. **Rescue goes only to your own vault.** A guardian can veto, freeze, rescue or release early, but can never choose a destination or an amount. The vault needs two keys to spend: the offline Recovery Kit plus the owner's passkey, or plus one guardian if the phone is gone. With a guardian as the second key, the vault pays only the owner's own Lifeboat (v0.3.1). The one exception is owner recovery: a guardian-started recovery waits 7 days and the owner can cancel it from any device; if nobody cancels, the new keys become the owner. The owner's own two keys (kit + passkey) pay anywhere, so the kit should be kept away from the phone.
 
@@ -38,8 +38,8 @@ A robber forces Mum to open her wallet. Every step below runs on Stellar testnet
   - Nigeria received about $22bn in remittances in 2025 (CBN about $21.8bn; World Bank about $22.8bn).
   - Sending $200 to Sub-Saharan Africa costs about 8.5% on average (World Bank, Q3 2025).
 - **Cost to serve, measured on testnet:**
-  - The whole robbery story (15 transactions: deploy, transfers, veto, freeze, rescue, vault withdrawal) cost 2.98 XLM in fees, about $0.34.
-  - A veto is about $0.012; a rescue about $0.0002.
+  - The whole Dec 29 demo (19 transactions: deploy, transfers, veto, freeze, rescue, vault withdrawal and more) cost 1.887 XLM in fees, about $0.21, recomputed from Horizon with `bun run fees`. Fees vary between runs (0.85–3.07 XLM so far).
+  - A veto is about $0.005; a rescue about $0.002.
 - **Price hypothesis:** about $1.99 a month per protected parent, roughly an eighth of the fee on one $200 transfer.
   - It's untested. We have no paying users yet and say so.
 
@@ -51,7 +51,7 @@ Spending limits, timelocks and guardians are old ideas (Argent, 2019). What's ne
 2. **Vault-only rescue**, so a guardian can never redirect money.
 3. **Guardian powers that hold up under pressure.** Early release is blocked for 24 hours after any freeze or unfreeze, and above $1,000 it needs two guardians, because "approve it now, it's urgent" is exactly what a robber or scammer forces.
 
-The keys that can rescue or change the rules are **ML-DSA-65** (Protocol 30, CAP-87). We don't pitch "quantum-safe": rescue is simply the most powerful action, so it uses the hardest key to forge.
+Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-87): they veto, rescue, and must co-sign any code upgrade. We don't pitch "quantum-safe": rescue is simply the most powerful action, so it uses the hardest key to forge. The owner's passkey (P-256), the freeze-only key (Ed25519) and Stellar transaction signatures (Ed25519) are not post-quantum.
 
 ## Features by tier (each feature's status is in the README)
 
