@@ -208,7 +208,7 @@ Status labels:
 | Factory with no authority; front-running-proof deploy | Live: /proof (factory interface); Rust test |
 | Verified build: on-chain code = attested release | Live: /proof (6 contracts) |
 | "Protected mode" for any Stellar wallet (`@lifeboat/sdk`) | Live: `example:protected` |
-| Parent mode (big text; Send / Receive / Help), 5 languages | Live: `web:e2e` (Yorùbá). Non-English text reviewed by native speakers |
+| Parent mode (big text; Send / Receive / Help), 5 languages | Live: `web:e2e` (Yorùbá). Translated: the home, send, PIN and Parent-mode screens (42 strings) and the Copilot's explanations; the rest of the app (settings, guardian tools, proof) is English. Non-English text reviewed by native speakers (Dec 25), except the two newest home lines about guardians (Dec 30), which show in English for now |
 | Practice drills (robbery, phone theft) | Live: `web:e2e` |
 
 ## More features
@@ -409,6 +409,7 @@ Limits we know about:
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 35 of 35 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535), and a spend stays counted for a full 24 hours, so no exact 24-hour period can exceed the cap. Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
 | TypeScript (`bun test`) | **117 passed** in 17 files |
 | Testnet e2e | demo 29/29 · recovery 8/8 · services 22/22 · MCP 8/8 · browser 27/27 · zk 4/4 (Dec 29, v0.3.2) · anchor 6/6 · air-gap, deposit, CCTP and protected-mode PASS |
+| UX and accessibility | `bun run ux:audit`: 24 screens at 320–1440 px (no sideways scroll, no clipped text, touch targets ≥ 24 px, axe-core WCAG 2.2 AA, keyboard focus, Parent mode at 200% text, slow and offline network): 55 passed, 0 failed, 5 translation warnings. Details and what still needs real phones: [FINAL-REVIEW.md](FINAL-REVIEW.md) |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,473,868** CPU instructions (the network limit is 100,000,000) |
 | Instant $5 XLM transfer: `__check_auth` with a WebAuthn (passkey-format) signature plus the oracle median | 7,937,372 CPU instructions |
 | Anonymous scam report: Groth16 verification of a Semaphore proof (4 public inputs, BN254 pairing), measured on testnet | **32,681,227** CPU instructions ([tx](https://stellar.expert/explorer/testnet/tx/89e102006aacca55979fcc85ff39abfd2e573e8830e64cca0267bd12092e2969)). In Rust tests the whole `report_anon` is 30.8M and `join` (Poseidon tree insert + ML-DSA) is 6.2M |

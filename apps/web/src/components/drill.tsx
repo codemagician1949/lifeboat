@@ -127,7 +127,7 @@ export function DrillCoach({ wallet, mode }: { wallet: Wallet; mode: "owner" | "
                 ))}
               </div>
             </div>
-            <button onClick={stopDrill} className="text-muted-foreground hover:text-foreground" aria-label="End drill">
+            <button onClick={stopDrill} className="-m-2 grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground" aria-label="End drill">
               <X className="size-4" />
             </button>
           </div>

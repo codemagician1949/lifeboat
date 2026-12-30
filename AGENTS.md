@@ -22,6 +22,7 @@ Offline:
 | `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props` | `test result: ok. 3 passed; 0 failed` (the 3 property invariants, 10,000 random cases each; CI runs 500) | ~15 min (860 s on our laptop) |
 | `bun run proof` | 24 lines starting `✔`, then `PASS: 24/24 claims checked` (reads testnet RPC, Horizon, GitHub and the live API; no keys. GitHub allows 60 unauthenticated API calls an hour: set `GITHUB_TOKEN` if you run it often. If that limit is used up, the GitHub-based checks print `–` with `not checked: GitHub rate limit, set GITHUB_TOKEN` and the summary reads `PASS: 16/24 claims checked, 8 skipped`, exit code 0: skipped isn't failed) | ~20 s |
 | `bun run fees` | One line per demo transaction with the fee Horizon recorded, then `TOTAL: 19 transactions, 1.8873729 XLM (≈ $0.2066)` for the Dec 29 demo (reads Horizon only; no keys) |
+| `bun run ux:audit` | Needs `bun run api` and the web preview (as `web:e2e`). One line per check, ending `PASS: 55 checks passed, 0 failures, 5 warnings` (the warnings are untranslated strings). Writes `.lifeboat/ux-audit.json` and screenshots in `.lifeboat/ux/` |
 | `cargo kani -p policy-proofs -j 4 --output-format terse` | `Complete - 35 successfully verified harnesses, 0 failures, 35 total.` | ~10 min with 5 threads; the slowest, `rolling_cap_slot_00`, ~5 min |
 
 Testnet (each run deploys fresh Lifeboats and prints stellar.expert links):

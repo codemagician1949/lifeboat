@@ -140,7 +140,7 @@ ok("passkey created; vault, Lifeboat and decoy deployed via relayer; faucet fund
 await shot(page, "recovery-kit");
 for (const label of ["I wrote it down or printed it", "It is not stored only on this phone", "Nobody else has seen it"]) await page.getByText(label).click();
 await page.getByRole("button", { name: /Continue/ }).click();
-await page.getByText("You're protected.").waitFor();
+await page.getByText("Your Lifeboat is live.").waitFor();
 await shot(page, "protected");
 await page.getByRole("button", { name: /Open my wallet/ }).click();
 

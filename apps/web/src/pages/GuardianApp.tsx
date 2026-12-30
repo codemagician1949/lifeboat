@@ -141,7 +141,7 @@ export function GuardianJoin() {
             <p className="text-sm text-muted-foreground">They paste or scan it in Rules → Guardians. You become a guardian 48 hours later (their other guardians can veto it).</p>
             <div className="glass flex flex-col items-center gap-4 rounded-3xl p-5">
               <div className="rounded-2xl bg-white p-3">
-                <QRCodeSVG value={vault.keyHash} size={170} />
+                <QRCodeSVG value={vault.keyHash} size={170} title="Guardian key QR code" role="img" />
               </div>
               <div className="break-all text-center font-mono text-xs">{vault.keyHash}</div>
               <Button

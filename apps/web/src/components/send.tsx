@@ -258,7 +258,7 @@ export function ReceiveSheet({ open, onOpenChange, account }: { open: boolean; o
             ))}
           </div>
           <motion.div key={shown} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-2 rounded-3xl bg-white p-4">
-            <QRCodeSVG value={shown} size={200} />
+            <QRCodeSVG value={shown} size={200} title="Receive address QR code" role="img" />
           </motion.div>
           <div data-testid="receive-address" className="mt-5 break-all rounded-xl bg-white/5 p-3 font-mono text-xs">{shown}</div>
           <Button

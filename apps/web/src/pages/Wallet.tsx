@@ -30,7 +30,7 @@ import { AnyChainSheet, CashOutSheet, MONEY_ACTIONS, TopUpSheet } from "@/compon
 import { MoveInSheet } from "@/components/movein";
 import Guardian from "./Guardian";
 import Settings from "./Settings";
-import { client, freezeKey, snapshot, usePoll, API, type HistoryEvent, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { client, freezeKey, snapshot, usePoll, useGuardianStatus, API, type HistoryEvent, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { countdown, explorer, ngn, ngnRateLabel, short, usd, usd7, useFx, xlm } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/errors";
@@ -109,6 +109,7 @@ export default function WalletApp({ wallet, session, onLock, onReset, onWallet }
             transition={{ duration: 0.22 }}
             className="flex-1 px-5"
           >
+            <OfflineNotice stale={!!snap.error && !!snap.data} />
             {tab === "home" && parent && <ParentHome session={session} wallet={wallet} snap={snap.data} onSend={() => setSend(true)} onReceive={() => setReceive(true)} refresh={refresh} />}
             {tab === "home" && !parent && <HomeTab session={session} snap={snap.data} error={snap.error} hist={hist.data ?? []} onSend={() => setSend(true)} onReceive={() => setReceive(true)} onMoney={setMoney} refresh={refresh} wallet={wallet} />}
             {tab === "activity" && <ActivityTab account={session.account} hist={hist.data ?? []} />}
@@ -194,6 +195,7 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
   const fxNow = useFx();
   const [robbed, setRobbed] = useState(false);
   const { t } = useI18n();
+  const guardians = useGuardianStatus(session, wallet);
   const frozen = snap?.status.frozen;
   const left = usd7(snap?.status.instant_left) ?? 0;
 
@@ -237,6 +239,11 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
         <div className="flex items-center gap-2 text-xs text-safe">
           <ShieldCheck className="size-4" /> {t("home.protected")}
         </div>
+        {(guardians === "practice" || guardians === "none") && (
+          <div className="mt-2 text-[11px] leading-snug text-wait" data-testid="guardian-status">
+            {t(guardians === "practice" ? "home.practiceGuardian" : "home.noGuardian")}
+          </div>
+        )}
         <div className="mt-5 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{t("home.balance")}</div>
         {snap ? (
           <>
@@ -282,9 +289,9 @@ function HomeTab({ session, wallet, snap, error, hist, onSend, onReceive, onMone
         ))}
       </div>
 
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
         {MONEY_ACTIONS.map((a) => (
-          <motion.button key={a.k} whileTap={{ scale: 0.95 }} onClick={() => onMoney(a.k)} className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/[0.04] px-2 py-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.07]">
+          <motion.button key={a.k} whileTap={{ scale: 0.95 }} onClick={() => onMoney(a.k)} className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/[0.04] px-2 py-2.5 text-xs ring-1 ring-white/10 hover:bg-white/[0.07]">
             <a.icon className="size-4 text-safe" /> {a.l}
           </motion.button>
         ))}
@@ -458,6 +465,28 @@ function ActivityTab({ account, hist }: { account: string; hist: HistoryEvent[] 
       <h2 className="font-display text-3xl">Activity</h2>
       <p className="text-sm text-muted-foreground">Every state change of your Lifeboat, read from the chain by the indexer. Tap to see it on the explorer.</p>
       <EventList account={account} hist={hist} />
+    </div>
+  );
+}
+
+/** Says so when the phone is offline or the network can't be reached; clears itself on reconnect.
+ * Neutral wording: it's the same in the real wallet and the decoy. */
+function OfflineNotice({ stale }: { stale: boolean }) {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  if (online && !stale) return null;
+  return (
+    <div role="status" className="mb-3 rounded-xl bg-wait/10 px-3 py-2 text-xs text-wait ring-1 ring-wait/30" data-testid="offline-notice">
+      {online ? "Can't reach the network right now." : "You're offline."} The balance shown may be out of date until you reconnect.
     </div>
   );
 }

@@ -137,7 +137,7 @@ export function RecoverFlow({ onDone, onBack }: { onDone: (w: Wallet) => void; o
 
   return (
     <motion.div initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} className="flex flex-1 flex-col" data-testid="recover-flow">
-      <button onClick={onBack} className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground">
+      <button onClick={onBack} className="flex min-h-11 items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Back
       </button>
       <h1 className="mt-6 font-display text-4xl leading-tight">Recover your Lifeboat</h1>
@@ -160,7 +160,7 @@ export function RecoverFlow({ onDone, onBack }: { onDone: (w: Wallet) => void; o
               <KeyRound className="size-4 text-safe" /> Your recovery code
             </div>
             <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
-              <QRCodeSVG value={code} size={168} />
+              <QRCodeSVG value={code} size={168} title="Recovery code QR code" role="img" />
             </div>
             <div className="mt-3 break-all rounded-xl bg-black/30 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground" data-testid="recovery-code">
               {code}

@@ -7,9 +7,9 @@ import { toast } from "sonner";
 import { scval as sv } from "@lifeboat/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { client, env, freezeKeyActive, guardianKey, isPractice, leavePractice, rearmDuress, vaultClient, xlmFor, type RearmStep, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { ACCOUNT_WASM_V032, contractCodeHash, client, env, freezeKeyActive, usePoll, guardianKey, isPractice, leavePractice, rearmDuress, vaultClient, xlmFor, type RearmStep, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { passkeySigner } from "@/lib/passkey";
-import { explorer, short, usd, xlm } from "@/lib/format";
+import { contractLink, explorer, short, usd, xlm } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { LANGS, setLang, setParentMode, useI18n } from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
@@ -115,7 +115,7 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
             <div className="text-sm">{t("settings.parent")}</div>
             <div className="text-[11px] text-muted-foreground">{t("settings.parentDesc")}</div>
           </div>
-          <Switch checked={parent} onCheckedChange={(v: boolean) => setParentMode(v)} />
+          <Switch aria-label={t("settings.parent")} checked={parent} onCheckedChange={(v: boolean) => setParentMode(v)} />
         </div>
       </Row>
 
@@ -244,6 +244,8 @@ export default function Settings({ session, wallet, snap, refresh, onReset, onWa
         </Row>
       )}
 
+      {session.mode === "owner" && <VersionRow account={session.account} />}
+
       <GuardiansSection session={session} refresh={refresh} retired={wallet.retiredGuardians} />
 
       <SchedulesSection session={session} snap={snap} refresh={refresh} />
@@ -333,5 +335,33 @@ function FreezeKeyState({ wallet }: { wallet: Wallet }) {
     <div data-testid="freeze-key-pending" className="mt-1 text-xs text-wait">
       This phone's freeze-only key is waiting its 48h (see "Changes waiting", then Apply). Until then the duress PIN opens the decoy but can't freeze the real wallet.
     </div>
+  );
+}
+
+/** Read-only: which account code this Lifeboat runs, and what that means. No upgrade button. */
+function VersionRow({ account }: { account: string }) {
+  const code = usePoll(() => contractCodeHash(account), [account], 600_000);
+  const current = code.data === ACCOUNT_WASM_V032;
+  return (
+    <Row
+      icon={ShieldCheck}
+      tone={code.data && !current ? "wait" : "safe"}
+      title="Contract version"
+      desc={
+        !code.data
+          ? code.error
+            ? "Couldn't read the contract version right now."
+            : "Reading the contract version…"
+          : current
+            ? "v0.3.2 (current, Dec 29): includes every protection in this app, including the Dec 29 fixes (a freeze cancels allowances; a freeze, unfreeze or recovery voids older pending changes; the daily limit holds over any exact 24 hours)."
+            : "An older version (made before Dec 29). Waits, guardian veto, freeze and vault-only rescue all work, but it lacks the Dec 29 fixes: a freeze doesn't cancel allowances, older pending changes aren't voided by a freeze or recovery, and the daily limit is approximate. A new Lifeboat gets v0.3.2."
+      }
+    >
+      {code.data && (
+        <a href={contractLink(account)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-mono text-[11px] text-muted-foreground underline-offset-4 hover:underline" data-testid="contract-version">
+          code {code.data.slice(0, 8)}…{code.data.slice(-6)} · check on stellar.expert
+        </a>
+      )}
+    </Row>
   );
 }

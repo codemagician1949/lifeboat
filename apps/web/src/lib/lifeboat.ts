@@ -23,7 +23,8 @@ import { practiceExitBlocker, storable } from "./practice";
 
 import { API, type Config } from "./api";
 export { API, type Config } from "./api";
-export { usePoll } from "./hooks";
+import { usePoll } from "./hooks";
+export { usePoll };
 
 /**
  * Our own phones and test runs mark themselves with ?team=1 (once; ?team=0 undoes it), so the
@@ -136,6 +137,31 @@ export function sessionFor(w: Wallet, mode: "owner" | "decoy"): Session {
 }
 
 export const guardianKey = guardianFrom;
+
+/** Account code of the attested v0.3.2 release (SHA256SUMS), the first with the Dec 29 fixes. */
+export const ACCOUNT_WASM_V032 = "b35929e7c523decf537b97074ae90a46b02e70e3c96d22eebbefc7e0a1385c6e";
+
+/** SHA-256 of the Wasm a contract runs, fetched from the chain (read-only; same check as /proof). */
+export async function contractCodeHash(id: string): Promise<string> {
+  const { chain } = await env();
+  const wasm = await chain.server.getContractWasmByContractId(id);
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(wasm))));
+}
+
+/**
+ * Whether anyone other than this phone can veto or rescue. Practice mode keeps the
+ * guardian key here; after leaving it, a deleted practice guardian stays on-chain for
+ * 7 days and protects nothing. The decoy never shows this (it must look normal).
+ */
+export function useGuardianStatus(session: Session, wallet: Wallet): "independent" | "practice" | "none" | undefined {
+  const cfg = usePoll(async () => (await client(session.account)).config() as Promise<{ guardians: Uint8Array[] }>, [session.account], 30000);
+  if (session.mode !== "owner" || !cfg.data) return undefined;
+  const mine = Array.from(session.guardian.keyHash, (x) => x.toString(16).padStart(2, "0")).join("");
+  const retired = wallet.retiredGuardians ?? [];
+  const gs = cfg.data.guardians.map((g) => Array.from(g instanceof Uint8Array ? g : new Uint8Array(g as ArrayLike<number>), (x) => x.toString(16).padStart(2, "0")).join(""));
+  if (gs.some((g) => g !== mine && !retired.includes(g))) return "independent";
+  return isPractice(wallet) ? "practice" : "none";
+}
 
 /**
  * Leaves practice mode. Enforced, not just labelled:

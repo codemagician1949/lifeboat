@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Ban, Clock, FastForward, Radar, Scale, Snowflake, Timer, Users, Vault } from "lucide-react";
 import { Wordmark } from "@/components/brand";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { API } from "@/lib/api";
 import { usePoll } from "@/lib/hooks";
 import { usd } from "@/lib/format";
@@ -42,7 +42,7 @@ export default function StatsPage() {
       <div className="mx-auto max-w-5xl px-5 py-8">
         <div className="flex items-center justify-between">
           <Link to="/"><Wordmark /></Link>
-          <Link to="/"><Button variant="ghost"><ArrowLeft /> Home</Button></Link>
+          <Link to="/" className={buttonVariants({ variant: "ghost" })}><ArrowLeft /> Home</Link>
         </div>
         <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-14 font-display text-5xl md:text-6xl">
           Every veto, counted.

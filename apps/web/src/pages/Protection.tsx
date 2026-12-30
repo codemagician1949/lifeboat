@@ -108,7 +108,7 @@ export function GuardiansSection({ session, refresh, retired = [] }: { session: 
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-3 overflow-hidden">
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-black/20 p-4 text-center">
             <div className="rounded-2xl bg-white p-3">
-              <QRCodeSVG value={link} size={150} />
+              <QRCodeSVG value={link} size={150} title="Guardian invite QR code" role="img" />
             </div>
             <div className="text-xs text-muted-foreground">Your guardian opens this on their own phone. Their key is made there and never leaves it; they send you back its fingerprint.</div>
             <Button
@@ -164,10 +164,10 @@ export function SchedulesSection({ session, snap, refresh }: { session: Session;
         ))}
         {list.data?.length === 0 && <div className="text-xs text-muted-foreground">None yet.</div>}
       </div>
-      <div className="mt-3 grid grid-cols-[1fr_88px_64px] gap-2">
-        <Input value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="Pay to (G…/C…)" className="h-10 rounded-xl font-mono text-[11px]" />
-        <Input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="XLM" className="h-10 rounded-xl" />
-        <Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, ""))} placeholder="days" className="h-10 rounded-xl" />
+      <div className="mt-3 grid grid-cols-2 gap-2 min-[400px]:grid-cols-[1fr_88px_64px]">
+        <Input aria-label="Pay to (Stellar address)" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="Pay to (G…/C…)" className="col-span-2 h-10 rounded-xl font-mono text-[11px] min-[400px]:col-span-1" />
+        <Input aria-label="Amount in XLM" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="XLM" className="h-10 rounded-xl" />
+        <Input aria-label="Every how many days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, ""))} placeholder="days" className="h-10 rounded-xl" />
       </div>
       <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
         <span>{usdAmt != null && `≈ ${usd(usdAmt)} each time`}</span>
@@ -327,7 +327,7 @@ export function AlertsSection({ session, role = "owner" }: { session: Session; r
           <BellRing className="size-4 text-safe" /> Push on this device
         </span>
         {pushSupported() && health?.push !== false ? (
-          <Switch checked={!!push} disabled={busy || push == null} onCheckedChange={toggle} />
+          <Switch aria-label="Push on this device" checked={!!push} disabled={busy || push == null} onCheckedChange={toggle} />
         ) : (
           <span className="text-[11px] text-muted-foreground">not supported here</span>
         )}
@@ -394,13 +394,13 @@ export function FreezeBotSection({ session, wallet }: { session: Session; wallet
           <span className="flex items-center gap-2">
             <MessageCircle className="size-4 text-danger" /> /freeze from Telegram or WhatsApp
           </span>
-          <Switch checked={!!st?.chatFreeze} disabled={busy || !st} onCheckedChange={(v: boolean) => set(v, v ? !!st?.copilotAutoFreeze : false)} />
+          <Switch aria-label="/freeze from Telegram or WhatsApp" checked={!!st?.chatFreeze} disabled={busy || !st} onCheckedChange={(v: boolean) => set(v, v ? !!st?.copilotAutoFreeze : false)} />
         </div>
         <div className="flex items-center justify-between rounded-xl bg-black/20 px-3 py-2.5 text-sm">
           <span className="flex items-center gap-2">
             <Bot className="size-4 text-danger" /> Copilot freezes at risk ≥ 85
           </span>
-          <Switch checked={!!st?.copilotAutoFreeze} disabled={busy || !st} onCheckedChange={(v: boolean) => set(v || !!st?.chatFreeze, v)} />
+          <Switch aria-label="Copilot freezes at risk 85 or more" checked={!!st?.copilotAutoFreeze} disabled={busy || !st} onCheckedChange={(v: boolean) => set(v || !!st?.chatFreeze, v)} />
         </div>
         {st?.chatFreeze && (
           <div className="rounded-xl bg-black/20 px-3 py-2.5 text-xs">
@@ -439,6 +439,7 @@ export function KeeperSwitch({ account, wallet }: { account: string; wallet: Wal
   }, [account]);
   return (
     <Switch
+      aria-label="Auto-execute transfers whose wait is over (keeper)"
       checked={!!on}
       disabled={on == null}
       onCheckedChange={async (v: boolean) => {
@@ -490,7 +491,7 @@ export function DecoyActivity({ wallet }: { wallet: Wallet }) {
         <span className="flex items-center gap-2">
           <Wand2 className="size-4 text-danger" /> Make the decoy look lived-in
         </span>
-        <Switch checked={!!on} disabled={busy || on == null} onCheckedChange={set} />
+        <Switch aria-label="Make the decoy look lived-in" checked={!!on} disabled={busy || on == null} onCheckedChange={set} />
       </div>
       <div className={cn("mt-1 text-[11px] text-muted-foreground")}>
         An empty history looks fake. The keeper tops it up from its own source (not your main account, so there's no on-chain link) and makes small spends.

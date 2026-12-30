@@ -32,6 +32,8 @@ const en = {
   "home.frozen": "Frozen",
   "home.frozenDesc": "Nothing can leave except a rescue to your own vault. Unfreezing needs you plus a guardian.",
   "home.robbedDone": "Account frozen. Your guardian has been alerted.",
+  "home.practiceGuardian": "Practice mode: the guardian key is on this phone too, so nobody else can veto or rescue yet. Invite someone you trust in Rules → Guardians.",
+  "home.noGuardian": "No independent guardian yet: nobody else can veto or rescue. Invite someone you trust in Rules → Guardians.",
   "lock.welcome": "Welcome back",
   "lock.enterPin": "Enter your PIN",
   "send.title": "Send",

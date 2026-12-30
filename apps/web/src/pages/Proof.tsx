@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, CheckCircle2, CircleDashed, ExternalLink, Loader2, RotateCw, XCircle } from "lucide-react";
 import { runProof, type ProofCheck } from "@lifeboat/sdk";
 import { Wordmark } from "@/components/brand";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { API } from "@/lib/api";
 import deployments from "../../../../deployments/testnet.json";
 import demo from "../../../../deployments/testnet-demo.json";
@@ -84,7 +84,7 @@ export default function ProofPage() {
       <div className="mx-auto max-w-4xl px-5 py-8">
         <div className="flex items-center justify-between">
           <Link to="/"><Wordmark /></Link>
-          <Link to="/"><Button variant="ghost"><ArrowLeft /> Home</Button></Link>
+          <Link to="/" className={buttonVariants({ variant: "ghost" })}><ArrowLeft /> Home</Link>
         </div>
         <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-14 font-display text-5xl md:text-6xl">
           Don't trust us. Check.
@@ -126,7 +126,7 @@ export default function ProofPage() {
                     <div className="mt-0.5 break-words font-mono text-xs text-muted-foreground">{c.evidence}</div>
                   </div>
                   {c.link && (
-                    <a href={c.link} target="_blank" rel="noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground" aria-label="Open the evidence">
+                    <a href={c.link} target="_blank" rel="noreferrer" className="-m-2 grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground" aria-label="Open the evidence">
                       <ExternalLink className="size-4" />
                     </a>
                   )}

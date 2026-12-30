@@ -223,7 +223,7 @@ function TransferCard({ session, t, refresh, anonMember }: { session: Session; t
               <span className="text-muted-foreground">Warns every Lifeboat. Advice only; it never blocks anyone.</span>
             </span>
           </span>
-          <Switch checked={scam} onCheckedChange={(v: boolean) => setScam(v)} />
+          <Switch aria-label="Veto and report as a scam" checked={scam} onCheckedChange={(v: boolean) => setScam(v)} />
         </label>
         {scam && anonMember && (
           <label className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] px-3 py-2.5 text-xs ring-1 ring-white/5">
@@ -234,7 +234,7 @@ function TransferCard({ session, t, refresh, anonMember }: { session: Session; t
                 <span className="text-muted-foreground">A zero-knowledge proof made on this phone. Counts a quarter of a full report.</span>
               </span>
             </span>
-            <Switch checked={anonymous} onCheckedChange={(v: boolean) => setAnonymous(v)} />
+            <Switch aria-label="Report anonymously" checked={anonymous} onCheckedChange={(v: boolean) => setAnonymous(v)} />
           </label>
         )}
       </div>

@@ -117,12 +117,12 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
               ))}
             </div>
             <div className="mt-auto pt-8">
-              <label className="text-xs text-muted-foreground">What should we call the owner?</label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-2 h-12 rounded-xl text-base" />
+              <label htmlFor="owner-name" className="text-xs text-muted-foreground">What should we call the owner?</label>
+              <Input id="owner-name" value={name} onChange={(e) => setName(e.target.value)} className="mt-2 h-12 rounded-xl text-base" />
               <Button className="mt-4 h-12 w-full rounded-2xl text-base" onClick={() => setI(1)} disabled={!name.trim()}>
                 Begin <ArrowRight data-icon="inline-end" />
               </Button>
-              <button className="mt-3 w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setRecovering(true)}>
+              <button className="mt-1 min-h-11 w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setRecovering(true)}>
                 Lost your phone? Recover your Lifeboat
               </button>
             </div>
@@ -169,7 +169,7 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
             <div className="mt-8 space-y-6">
               <div>
                 <div className="mb-2 text-sm">Everyday PIN</div>
-                <InputOTP maxLength={4} value={pin} onChange={setPin}>
+                <InputOTP aria-label="Everyday PIN" maxLength={4} value={pin} onChange={setPin}>
                   <InputOTPGroup className="gap-3">
                     {[0, 1, 2, 3].map((k) => <InputOTPSlot key={k} index={k} className="size-14 rounded-xl border text-2xl" />)}
                   </InputOTPGroup>
@@ -177,7 +177,7 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
               </div>
               <div>
                 <div className="mb-2 flex items-center gap-2 text-sm"><Siren className="size-4 text-danger" /> Duress PIN</div>
-                <InputOTP maxLength={4} value={duress} onChange={setDuress}>
+                <InputOTP aria-label="Duress PIN" maxLength={4} value={duress} onChange={setDuress}>
                   <InputOTPGroup className="gap-3">
                     {[0, 1, 2, 3].map((k) => <InputOTPSlot key={k} index={k} className="size-14 rounded-xl border text-2xl" />)}
                   </InputOTPGroup>
@@ -266,7 +266,7 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
             </p>
             <div className="glass mt-6 flex items-center gap-5 rounded-3xl p-5">
               <div className="rounded-xl bg-white p-2">
-                <QRCodeSVG value={`lifeboat-recovery:${wallet.vault}:${wallet.recoverySeed}`} size={112} />
+                <QRCodeSVG value={`lifeboat-recovery:${wallet.vault}:${wallet.recoverySeed}`} size={112} title="Recovery Kit QR code" role="img" />
               </div>
               <div className="min-w-0 font-mono text-xs leading-relaxed text-white/70">
                 {wallet.recoverySeed.match(/.{1,8}/g)!.map((g, k) => (
@@ -293,8 +293,8 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
             <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 200, damping: 12 }} className="mt-6 grid size-24 place-items-center rounded-full bg-safe/15 ring-1 ring-safe/40">
               <ShieldCheck className="size-12 text-safe" />
             </motion.div>
-            <h1 className="mt-8 font-display text-5xl">You're protected.</h1>
-            <p className="mt-3 text-muted-foreground">Your Lifeboat is live on Stellar testnet.</p>
+            <h1 className="mt-8 font-display text-5xl">Your Lifeboat is live.</h1>
+            <p className="mt-3 text-muted-foreground">It's on Stellar testnet. Big transfers already wait. For now you are also your own guardian: the guardian key is on this phone, so nobody else can veto or rescue yet. Invite someone you trust in Rules → Guardians.</p>
             <div className="glass mt-8 w-full space-y-2 rounded-2xl p-4 text-left text-sm">
               {[
                 ["Lifeboat", wallet.txs.deploy, wallet.account],

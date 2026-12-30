@@ -31,12 +31,14 @@
     "recovery:e2e": "bun run scripts/recovery-e2e.ts",
     "proof": "bun run scripts/proof.ts",
     "fees": "bun run scripts/fees.ts",
+    "ux:audit": "bun run scripts/ux-audit.ts",
     "zk:fixture": "node scripts/zk-fixture.ts",
     "zk:live": "bun run scripts/zk-live.ts",
     "zk:browser": "bun run scripts/zk-browser.ts",
     "zk:report": "node --experimental-transform-types --no-warnings scripts/zk-report-live.ts"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "bun-types": "^1.4.5",
     "playwright-core": "1.66.0",
     "typescript": "^7.0.2",

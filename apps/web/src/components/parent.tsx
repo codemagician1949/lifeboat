@@ -7,7 +7,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowDownLeft, ArrowUpRight, Check, LifeBuoy, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { client, freezeKey, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
+import { client, freezeKey, useGuardianStatus, type Session, type Snapshot, type Wallet } from "@/lib/lifeboat";
 import { ngn, usd } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { setParentMode, useI18n } from "@/lib/i18n";
@@ -17,6 +17,7 @@ export function ParentHome({ session, wallet, snap, onSend, onReceive, refresh }
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const frozen = snap?.status.frozen;
+  const guardians = useGuardianStatus(session, wallet);
 
   const help = async () => {
     setBusy(true);
@@ -32,15 +33,20 @@ export function ParentHome({ session, wallet, snap, onSend, onReceive, refresh }
     }
   };
 
-  const big = "flex w-full items-center gap-5 rounded-[28px] px-6 py-7 text-left text-3xl font-medium ring-1 active:scale-[0.98] transition-transform";
+  const big = "flex w-full min-w-0 items-center gap-3 rounded-[28px] px-4 py-6 text-left text-3xl [overflow-wrap:anywhere] min-[400px]:gap-5 min-[400px]:px-6 min-[400px]:py-7 [&>svg]:shrink-0 font-medium ring-1 active:scale-[0.98] transition-transform";
   return (
     <div className="space-y-5 pb-10 pt-2">
-      <div className="glass rounded-[32px] p-7">
+      <div className="glass rounded-[32px] p-5 [overflow-wrap:anywhere] min-[400px]:p-7">
         <div className="flex items-center gap-2 text-lg text-safe">
           <ShieldCheck className="size-6" /> {t("home.protected")}
         </div>
+        {(guardians === "practice" || guardians === "none") && (
+          <div className="mt-3 text-base leading-snug text-wait" data-testid="guardian-status">
+            {t(guardians === "practice" ? "home.practiceGuardian" : "home.noGuardian")}
+          </div>
+        )}
         <div className="mt-5 text-xl text-muted-foreground">{t("parent.youHave")}</div>
-        <div className="font-display text-6xl leading-tight tabular">{snap ? usd(snap.balanceUsd) : "…"}</div>
+        <div className="font-display text-[min(3.75rem,16vw)] leading-tight tabular break-all">{snap ? usd(snap.balanceUsd) : "…"}</div>
         <div className="mt-1 text-2xl text-muted-foreground tabular">{snap ? ngn(snap.balanceUsd) : ""}</div>
         <div className="mt-5 text-lg leading-snug text-muted-foreground">{frozen ? t("home.frozenDesc") : t("parent.safeLine")}</div>
       </div>

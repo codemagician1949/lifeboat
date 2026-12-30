@@ -18,11 +18,11 @@ import {
   Siren,
   Sparkles,
   Undo2,
-  Users,
   Vault,
   Wallet,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Github, Glow, Logo, Waves, Wordmark } from "@/components/brand";
 import { PhoneDemo } from "@/components/phone-demo";
@@ -45,7 +45,7 @@ function Nav() {
         <Link to="/">
           <Wordmark />
         </Link>
-        <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+        <nav className="hidden items-center gap-4 text-sm text-muted-foreground md:flex [&>a]:inline-block [&>a]:px-1 [&>a]:py-2.5">
           <a href="#promises" className="hover:text-foreground">How it works</a>
           <a href="#story" className="hover:text-foreground">One chance</a>
           <a href="#security" className="hover:text-foreground">Security</a>
@@ -54,16 +54,12 @@ function Nav() {
           <Link to="/proof" className="hover:text-foreground">Proof</Link>
         </nav>
         <div className="flex items-center gap-2">
-          <a href={GITHUB} target="_blank" rel="noreferrer" className="hidden sm:block">
-            <Button variant="ghost" size="icon" aria-label="GitHub">
+          <a href={GITHUB} target="_blank" rel="noreferrer" aria-label="GitHub" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hidden sm:inline-flex")}>
               <Github />
-            </Button>
-          </a>
-          <Link to="/app">
-            <Button className="h-9 rounded-xl px-4">
+            </a>
+          <Link to="/app" className={cn(buttonVariants(), "h-9 rounded-xl px-4")}>
               Try it <ArrowRight data-icon="inline-end" />
-            </Button>
-          </Link>
+            </Link>
         </div>
       </div>
     </header>
@@ -94,22 +90,28 @@ function Hero() {
             believable decoy. And if the worst happens, your money can only be rescued to <em>your own</em> vault.
           </motion.p>
           <motion.div {...fade} transition={{ ...fade.transition, delay: 0.18 }} className="mt-9 flex flex-wrap items-center gap-3">
-            <Link to="/app">
-              <Button className="h-12 rounded-2xl px-6 text-base shadow-[0_10px_40px_-10px_oklch(0.84_0.13_188/0.7)]">
+            <Link to="/app" className={cn(buttonVariants(), "h-12 rounded-2xl px-6 text-base shadow-[0_10px_40px_-10px_oklch(0.84_0.13_188/0.7)]")}>
                 Try the 2-minute practice <ArrowRight data-icon="inline-end" />
-              </Button>
-            </Link>
-            <Link to="/proof">
-              <Button variant="outline" className="h-12 rounded-2xl px-6 text-base">
+              </Link>
+            <Link to="/proof" className={cn(buttonVariants({ variant: "outline" }), "h-12 rounded-2xl px-6 text-base")}>
                 Check every claim on-chain
-              </Button>
-            </Link>
+              </Link>
           </motion.div>
-          <motion.div {...fade} transition={{ ...fade.transition, delay: 0.24 }} className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <span className="flex items-center gap-2"><KeyRound className="size-4 text-safe" /> Passkey sign-in</span>
-            <span className="flex items-center gap-2"><Users className="size-4 text-safe" /> Family guardians</span>
-            <span className="flex items-center gap-2"><Sparkles className="size-4 text-safe" /> No seed phrase, no gas</span>
-          </motion.div>
+          <motion.ol {...fade} transition={{ ...fade.transition, delay: 0.24 }} aria-label="The whole story" className="mt-10 grid max-w-xl gap-x-6 gap-y-1.5 text-sm text-muted-foreground sm:grid-cols-2" data-testid="core-story">
+            {[
+              "A big transfer waits (24–72h)",
+              "Your guardian can veto it",
+              "A duress PIN opens a funded decoy",
+              "…and freezes the real wallet, confirmed on-chain",
+              "Rescue pays only your own vault",
+              <>You can check every step on <Link to="/proof" className="underline underline-offset-4 hover:text-foreground">/proof</Link></>,
+            ].map((t, i) => (
+              <li key={i} className="flex items-baseline gap-2">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-safe/15 text-[11px] text-safe tabular">{i + 1}</span>
+                <span>{t}</span>
+              </li>
+            ))}
+          </motion.ol>
         </div>
         <motion.div style={{ y }} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
           <PhoneDemo />
@@ -383,7 +385,7 @@ function SDK() {
             entries, signs with a passkey, builds guardian payloads byte-for-byte like the contract, and tells you before sending whether a transfer goes instantly or waits.
           </p>
         </motion.div>
-        <motion.pre {...fade} transition={{ ...fade.transition, delay: 0.1 }} className="glass overflow-x-auto rounded-3xl p-6 font-mono text-[13px] leading-relaxed">
+        <motion.pre tabIndex={0} aria-label="Code sample: using the Lifeboat SDK" {...fade} transition={{ ...fade.transition, delay: 0.1 }} className="glass overflow-x-auto rounded-3xl p-6 font-mono text-[13px] leading-relaxed">
           <code>
             <span className="text-white/40">{"// Will this go now, or wait for the guardian?"}</span>
             {"\n"}<span className="text-safe">const</span> acct = <span className="text-safe">new</span> LifeboatClient(chain, id, relay);
@@ -411,11 +413,9 @@ function CTA() {
           <p className="mx-auto mt-5 max-w-xl text-muted-foreground">
             Try the whole story in two minutes: create a passkey, become your own guardian, get robbed, and watch the undo window work.
           </p>
-          <Link to="/app">
-            <Button className="mt-9 h-12 rounded-2xl px-7 text-base">
+          <Link to="/app" className={cn(buttonVariants(), "mt-9 h-12 rounded-2xl px-7 text-base")}>
               Start practice mode <ArrowRight data-icon="inline-end" />
-            </Button>
-          </Link>
+            </Link>
           <div className="mt-4 text-xs text-muted-foreground">Testnet only. Fake money, real contracts.</div>
         </motion.div>
       </div>
@@ -444,7 +444,7 @@ function Footer() {
         <div className="space-y-2">
           <div className="text-foreground">Credits</div>
           <div>ML-DSA signature format shared with Starseal, Perch and nido.</div>
-          <a href={GITHUB} className="flex items-center gap-2 hover:text-foreground" target="_blank" rel="noreferrer">
+          <a href={GITHUB} className="flex min-h-11 items-center gap-2 hover:text-foreground" target="_blank" rel="noreferrer">
             <Github className="size-4" /> Source on GitHub
           </a>
         </div>
