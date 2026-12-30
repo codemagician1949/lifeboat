@@ -13,7 +13,7 @@ Lifeboat
 Lifeboat protects people who can be forced to hand over their wallet.
 
 ## Check every claim first (no install)
-**https://lifeboat-theta.vercel.app/proof**: your browser checks 25 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 23 that don't need a browser).
+**https://lifeboat-theta.vercel.app/proof**: your browser checks 25 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 24 that don't need a browser).
 
 ## Links
 - Live app (testnet): https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (creates a real testnet Lifeboat with a passkey; no wallet needed)
