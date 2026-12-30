@@ -65,7 +65,7 @@ None of these is the main flow.
 - **A helper for the guardian, not the innovation:** the Guardian Copilot explains each held transfer with a 0–100 risk score and reasons in English, Pidgin, Yorùbá, Hausa or Igbo. Its rules engine works with no AI key; an LLM only rewords it. It advises only and holds no spending key.
 - **Also built, live:** USDC in from Ethereum Sepolia via Circle CCTP ([burn](https://sepolia.etherscan.io/tx/0x3e7019904719b60a3b64a2f656d4f8f93e5eb623927e420f18b7b97f54e23647), [mint](https://stellar.expert/explorer/testnet/tx/c0e3f8a132d595be7f5e6498b29544db436765d3655485c038393ff140697e95); in the app: home screen → Any chain), SEP-24/45 naira cash-out (SDF test anchor), muxed exchange deposits, scam radar (with anonymous zero-knowledge reports, run live; see Proof below), air-gapped QR signing, keeper, Web Push, Telegram bot [@UseLifeBoat_bot](https://t.me/UseLifeBoat_bot).
 - **Agents (MCP):** an AI agent can read status and request a transfer, and that's all. A request waits like any big send, so an agent can't move money or change a rule.
-- **In the contracts, proven by tests (not in the app):** scheduled payments and the inheritance switch (Rust tests, linked from the [threat model](https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md)); Kani proofs of the policy math (33/33 verified, including the rolling cap).
+- **In the contracts, proven by tests (not in the app):** scheduled payments and the inheritance switch (Rust tests, linked from the [threat model](https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md)); Kani proofs of the policy math (35/35 verified, including the rolling cap over any exact 24 hours).
 
 ## How it's built
 
@@ -84,12 +84,10 @@ None of these is the main flow.
 
 ## Proof
 
-*(Refresh these from docs/STATUS.md before submitting.)*
-
-- Testnet replay of 22 demo scenes, with tx hashes in `deployments/testnet-demo.json`.
+- Testnet replay of 29 demo scenes (Dec 29, v0.3.2), with tx hashes in `deployments/testnet-demo.json`.
 - `/proof`: 25 claims checked in your browser against public sources only (`bun run proof`: the 24 that don't need a browser).
-- 56 attacks in the threat model, each with the test that proves the defence.
-- Anonymous scam report run live on testnet: guardian [join](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f), then a [report with a zero-knowledge proof](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) that doesn't reveal which Lifeboat sent it (Dec 24, on the previous radar contract; the Dec 26 redeploy started a new, empty group).
+- 63 attacks in the threat model, each with the test that proves the defence. The last seven came from an outside security review on Dec 29; all were fixed in release v0.3.2 and the testnet contracts redeployed from it.
+- Anonymous scam report run live on testnet: guardian [join](https://stellar.expert/explorer/testnet/tx/8202f1afc701c272b727d59b96c1369324ecd9359e2a0abf483f0cf8dd2b490f), then a [report with a zero-knowledge proof](https://stellar.expert/explorer/testnet/tx/ba85e5fa58a392c3c4309d46b6e15644b3cd02cc86a8b9a1ecb16e4e7b9f2a3e) that doesn't reveal which Lifeboat sent it (Dec 24, on the previous radar contract; the Dec 29 redeploy started a new, empty group).
 - Rust unit, property and fuzz tests; Kani proofs of the policy math.
 - Browser e2e with a real WebAuthn passkey: 27/27 against the live site, including Move in with every request and all storage searched for the phrase. Backend and MCP e2e against the live API.
 - Contracts built twice in CI, byte-identical, and released with build attestations. The testnet contracts are deployed from those release files.
