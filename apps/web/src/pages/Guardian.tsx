@@ -279,8 +279,8 @@ export default function Guardian({ session, snap, refresh, standalone = false }:
     try {
       const { cfg } = await env();
       const c = await client(session.account);
-      const r = what === "freeze" ? await c.freezeAsGuardian(session.guardian) : await c.rescue(session.guardian, [cfg.assets.XLM]);
-      toast.success(what === "freeze" ? "Frozen. Only a rescue can move money now." : "Everything moved to the owner's vault.", {
+      const r = what === "freeze" ? await c.freezeAsGuardian(session.guardian) : await c.rescue(session.guardian, Object.values(cfg.assets));
+      toast.success(what === "freeze" ? "Frozen. Only a rescue can move money now." : `Rescued ${Object.keys(cfg.assets).join(" and ")} to the owner's vault (any other token stays: rescue it from the CLI by listing it).`, {
         action: { label: "Explorer", onClick: () => window.open(explorer(r.hash)) },
       });
       refresh();
@@ -327,11 +327,11 @@ export default function Guardian({ session, snap, refresh, standalone = false }:
             <div className="text-[11px] text-muted-foreground">Stops every outflow</div>
           </div>
         </motion.button>
-        <motion.button whileTap={{ scale: 0.96 }} onClick={() => emergency("rescue")} disabled={!!busy || !snap || snap.balance === 0n} className="glass flex items-center gap-3 rounded-2xl p-4 text-left disabled:opacity-50">
+        <motion.button whileTap={{ scale: 0.96 }} onClick={() => emergency("rescue")} disabled={!!busy || !snap} className="glass flex items-center gap-3 rounded-2xl p-4 text-left disabled:opacity-50">
           {busy === "rescue" ? <Loader2 className="size-5 animate-spin text-safe" /> : <Vault className="size-5 text-safe" />}
           <div>
             <div className="text-sm font-medium">Rescue</div>
-            <div className="text-[11px] text-muted-foreground">Only to the owner's vault</div>
+            <div className="text-[11px] text-muted-foreground">XLM and USDC, only to the owner's vault</div>
           </div>
         </motion.button>
       </div>

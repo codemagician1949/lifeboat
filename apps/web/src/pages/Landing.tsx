@@ -262,9 +262,9 @@ function Security() {
           </p>
           <div className="mt-8 space-y-3 text-sm">
             {[
-              { icon: KeyRound, t: "Guardian and recovery keys are ML-DSA-65", d: "Post-quantum signatures, verified on-chain by Protocol 30's host function. They veto, rescue and co-sign upgrades. Your passkey (P-256) and Stellar's own transaction signatures (Ed25519) are not post-quantum." },
-              { icon: Clock, t: "Tighten instantly, loosen slowly", d: "Lowering limits or freezing is instant. Anything that weakens protection waits 24h-7d and can be vetoed." },
-              { icon: Eye, t: "The relayer holds no keys", d: "Fees are sponsored, so nobody needs XLM. The worst a compromised relayer can do is refuse to help." },
+              { icon: KeyRound, t: "Guardian and recovery keys are ML-DSA-65", d: "Post-quantum signatures, verified on-chain by Protocol 30's host function. Guardians veto, freeze, rescue and co-sign upgrades; the offline recovery key only helps open the vault. Your passkey (P-256) and Stellar's own transaction signatures (Ed25519) are not post-quantum." },
+              { icon: Clock, t: "Tighten instantly, loosen slowly", d: "Lowering limits or freezing has no waiting period: it holds as soon as Stellar confirms it, in seconds. Anything that weakens protection waits 24h-7d and can be vetoed." },
+              { icon: Eye, t: "No spending keys on our servers", d: "Fees are sponsored, so nobody needs XLM. The relayer holds no user keys; the worst it can do is refuse to help. Chat /freeze and auto-freeze are opt-in and get a freeze-only key, which can't move money." },
             ].map((x) => (
               <div key={x.t} className="flex gap-4 rounded-2xl p-3 hover:bg-white/[0.03]">
                 <x.icon className="mt-0.5 size-5 shrink-0 text-safe" />

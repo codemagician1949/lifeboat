@@ -36,7 +36,7 @@ It's an undo window, not a time machine: a big transfer waits, and while it wait
 2. **Vault-only rescue**, so a guardian can never redirect money.
 3. **Guardian powers that hold up under pressure.** Early release is blocked for 24 hours after any freeze or unfreeze, and above $1,000 it needs two guardians, because "approve it now, it's urgent" is exactly what a robber or scammer forces.
 
-Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-87): they veto, rescue, and must co-sign any code upgrade. We don't pitch "quantum-safe": rescue is simply the most powerful action, so it uses the hardest key to forge. The owner's passkey (P-256), the freeze-only key (Ed25519) and Stellar transaction signatures (Ed25519) are not post-quantum.
+Guardian keys are **ML-DSA-65** (Protocol 30, CAP-87): a guardian vetoes, freezes, rescues to the vault, and co-signs any code upgrade. The vault's offline recovery key is ML-DSA-65 too, but it does none of that: it is one of the two keys that open the vault (with the owner's passkey). We don't pitch "quantum-safe": rescue is simply the most powerful action, so it uses the hardest key to forge. The owner's passkey (P-256), the freeze-only key (Ed25519) and Stellar transaction signatures (Ed25519) are not post-quantum.
 
 ## Key features
 
@@ -56,7 +56,7 @@ Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-8
   - `lifeboat-account`: custom account; default-deny `__check_auth`; queue/veto/freeze/rescue; a 48h vetoable admin queue; scheduled payments; inheritance switch.
   - `lifeboat-vault`, `lifeboat-factory` (front-running-proof deploy, no authority afterwards), `price-guard` (Reflector + RedStone median), `scam-radar`.
 - **Money in and out:** muxed `W…` exchange deposit addresses (CAP-84); USDC from Ethereum Sepolia via Circle CCTP V2 (run live, on /proof); naira top-up and cash-out through a SEP-24 anchor with SEP-45 contract-account sign-in. A cash-out is a transfer, so a big one waits.
-- **Backend** (Railway, holds no user keys):
+- **Backend** (Railway; holds no spending keys. If you turn on chat /freeze or Copilot auto-freeze, it holds a freeze-only key, which can't move money):
   - a relayer that sponsors fees;
   - an indexer;
   - alerts via Web Push and a Telegram bot (both live);
@@ -79,7 +79,7 @@ Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-8
 - **Key demo transactions:** [guardian veto](https://stellar.expert/explorer/testnet/tx/52d1663a65f01c1a0f9bbbe43c3e0dedd081ab7521b4f2529e74e150c1548148), [decoy pays the robber](https://stellar.expert/explorer/testnet/tx/e2ac78939f713d48c157c5ea2fd0f80db928ae35317edbf3a730d56de57c713b), [silent freeze](https://stellar.expert/explorer/testnet/tx/0a089167b873dece572c7baef667c8b9b715061d5176c3ea45fb0ab9beeca33c), [rescue to the vault](https://stellar.expert/explorer/testnet/tx/04dba6ea1a0306e1a419f375547cecee93c5f3f8cd79206e1f8885e2798f1478). All 19 are in `deployments/testnet-demo.json`.
 - **How to run:** `bun install && bun run demo` starts the app and API against the deployed testnet contracts. `bun run demo:e2e` replays all 29 scenes on testnet in about 2 minutes.
 - **Live app (testnet):** https://lifeboat-theta.vercel.app → "Try the 2-minute practice" (a real testnet Lifeboat with a passkey; no wallet needed).
-- **Video (3 min):** https://youtu.be/LJv958fR5mw
+- **Video (3 min):** https://youtu.be/LJv958fR5mw (the video was recorded on Dec 26 with the v0.3.0 build: its proof page shows 24 checks and an XLM rescue; the live proof page now checks 25 claims against the v0.3.2 contracts)
 - **Threat model:** https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md
 
 **Check the claims first (no install).** **https://lifeboat-theta.vercel.app/proof**: your browser checks 25 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 24 that don't need a browser).
@@ -108,7 +108,7 @@ Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-8
 
 ## Traction (honest)
 
-No one outside the team has used Lifeboat yet. Every Lifeboat and transaction so far comes from our test runs, scripts and our own devices. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats by who made them, counted so outside use can only be understated. We're running 2-minute practice sessions with real people now (plan: `docs/USER-INTERVIEWS.md`) and will add only what they actually say, with consent.
+No outside users we can confirm. Almost every Lifeboat so far comes from our test runs, scripts and devices; 4 came from unlabelled browsers (Dec 31), which may be reviewers, so we don't count them. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats by who made them, counted so outside use can only be understated. We're running 2-minute practice sessions with real people now (plan: `docs/USER-INTERVIEWS.md`) and will add only what they actually say, with consent.
 
 ## Honest limits
 

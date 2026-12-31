@@ -6,13 +6,15 @@ It's an undo window, not a time machine: a big transfer waits, and while it wait
 
 **[Watch the 3-minute demo video](https://youtu.be/LJv958fR5mw)** · [Live app (testnet)](https://lifeboat-theta.vercel.app) · [Check the 25 demo claims in your browser](https://lifeboat-theta.vercel.app/proof)
 
+<sub>The video was recorded on Dec 26 with the v0.3.0 build: its proof page shows 24 checks and an XLM rescue. The live proof page now checks 25 claims against the v0.3.2 contracts.</sub>
+
 A robber forces Mum to open her wallet. This is the whole flow, and every step runs on Stellar testnet. The recorded run (`demo:e2e`) plays these as separate scenes in a different order: the veto stops a phone thief's transfer first, then the duress scene runs the decoy and the freeze, then the rescue.
 
 1. **Duress PIN.** She types her second PIN, the one she gives a robber.
 2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
 3. **Silent freeze.** In the same tap, the phone sends a freeze signed by its freeze-only key, and her guardian is alerted. Online, it's confirmed on-chain in seconds; offline, the phone keeps retrying until the chain says frozen. Once frozen, nothing can leave except a rescue.
 4. **Guardian veto.** Big transfers wait. Her son in London, her guardian, vetoes the pending transfer with an ML-DSA-65 signature.
-5. **Rescue goes only to your own vault.** He moves everything to the vault she committed at setup. A guardian can never choose where your money goes ([one exception](#what-lifeboat-guarantees): owner recovery). Check it: [a v0.3.1 vault made by onboarding on the live site](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ).
+5. **Rescue goes only to your own vault.** He moves her XLM and USDC (the assets the app lists; the contract rescues any token named in the call) to the vault she committed at setup. A guardian can never choose where your money goes ([one exception](#what-lifeboat-guarantees): owner recovery). Check it: [a v0.3.1 vault made by onboarding on the live site](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ).
 
 **Who pays:** wallets and remittance apps that pay out USDC to families like Mum's. They add "Protected mode" with about 10 lines of `@lifeboat/sdk` ([example](examples/protected-wallet)) and pay per protected account. Mum is the user; [details](#who-pays-and-why).
 
@@ -53,7 +55,7 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 | **Working product (30)** | [/proof](https://lifeboat-theta.vercel.app/proof): 25 claims re-checked live in your browser from testnet and GitHub. [Live app](https://lifeboat-theta.vercel.app) → *Try the 2-minute practice*. Every feature's status, with its test or transaction, is in the [features tables](#features-the-core-loop-first-then-everything-around-it); `web:e2e` passes 27/27 against the live site |
 | **Innovation (25)** | [What's new](#whats-new): three guarantees the contract enforces (real funded decoy plus silent freeze, vault-only rescue, early release blocked 24h after any freeze), with tx links: [decoy pays](https://stellar.expert/explorer/testnet/tx/e2ac78939f713d48c157c5ea2fd0f80db928ae35317edbf3a730d56de57c713b), [silent freeze](https://stellar.expert/explorer/testnet/tx/0a089167b873dece572c7baef667c8b9b715061d5176c3ea45fb0ab9beeca33c), [rescue to vault](https://stellar.expert/explorer/testnet/tx/04dba6ea1a0306e1a419f375547cecee93c5f3f8cd79206e1f8885e2798f1478) |
 | **Market fit (25)** | [Who pays, and why](#who-pays-and-why): cited remittance figures, measured cost to serve, the first buyer. Honest traction: [/stats](https://lifeboat-theta.vercel.app/stats) splits outside users from ours |
-| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 63 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 117 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
+| **Code quality (20)** | [Threat model](docs/THREAT-MODEL.md): 63 attacks, each with the test that stops it. [Tests and costs](#tests-and-costs): Rust unit, property, fuzz and Kani; 120 TS tests; reproducible, attested contract builds. [AGENTS.md](AGENTS.md): every command with its expected output |
 
 ---
 
@@ -74,7 +76,7 @@ Spending limits, timelocks and guardians are old ideas: Argent shipped them on E
    - "Approve it now, it's urgent" is exactly what a robber or scammer forces, so early release is **blocked for 24 hours after any freeze or unfreeze**, and above $1,000 it **needs two guardians**.
    - Loosening any rule waits 48 hours and can be vetoed; tightening is instant.
 
-Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-87): they veto, rescue, and must co-sign any code upgrade. Rescue is the most powerful path, so it uses the signature that's hardest to forge. The rest is conventional: the owner's passkey is P-256 (it proposes rule changes, which wait 48h and any ML-DSA guardian can veto), the freeze-only key is Ed25519 (it can only freeze), and every Stellar transaction is still Ed25519-signed.
+Guardian keys are **ML-DSA-65** (Protocol 30, CAP-87): a guardian vetoes, freezes, rescues to the vault, and co-signs any code upgrade. The vault's offline recovery key is ML-DSA-65 too, but it does none of that: it is one of the two keys that open the vault (with the owner's passkey). Rescue is the most powerful path, so it uses the signature that's hardest to forge. The rest is conventional: the owner's passkey is P-256 (it proposes rule changes, which wait 48h and any ML-DSA guardian can veto), the freeze-only key is Ed25519 (it can only freeze), and every Stellar transaction is still Ed25519-signed.
 
 ### How it compares (checked Dec 17, 2026)
 
@@ -145,7 +147,7 @@ Fees vary between runs: a transaction that creates new storage (the first spend,
 
 We have no paying users and no partner yet. This section states who we will ask first, not who has agreed.
 
-**Usage:** testnet only so far, all of it ours; [/stats](https://lifeboat-theta.vercel.app/stats) separates outside visitors from our own tests.
+**Usage:** testnet only so far. 4 Lifeboats on [/stats](https://lifeboat-theta.vercel.app/stats) came from unlabelled browsers (Dec 31; 253 are ours). That label can't tell a real user from a reviewer or one of our own unmarked devices, so we don't count them as users.
 
 Sources:
 - [CBN 2025 inflows via Vanguard](https://www.vanguardngr.com/?p=2883411)
@@ -323,7 +325,7 @@ flowchart LR
     PIN[duress PIN → decoy]
   end
   G["Guardian (PWA / CLI, air-gapped QR)<br/>ML-DSA-65 key"]
-  subgraph API["API on Railway (one Bun server, holds no user keys)"]
+  subgraph API["API on Railway (one Bun server, holds no spending keys; at most an opt-in freeze-only key)"]
     R[relayer: pays fees] --- I[indexer → SQLite]
     A[alerts: Web Push and Telegram live · WhatsApp needs a token] --- K[keeper: TTL, opt-in execute]
     C[Copilot: rules + optional Claude] --- M[MCP: read, queue, propose]
@@ -409,7 +411,7 @@ Limits we know about:
 | Property tests (proptest) | 3 invariants: owner-chosen exits only, per-bucket caps, admin delays and vetoes. **10,000 random cases each passed** (Dec 26, 860 s: `LIFEBOAT_PROPTEST_CASES=10000 cargo test -p lifeboat-account --release test_props`); CI runs 500 each on every push, plain `cargo test` 48 |
 | Fuzz targets (`cargo fuzz`) | `check_auth_contexts`, `check_auth_signature` |
 | Kani proofs (`contracts/policy-proofs`, on the same `policy.rs` the contract compiles) | 35 of 35 harnesses verified. The rolling cap: for every ring the contract can hold, a spend that succeeds keeps the 24h total ≤ cap, adds exactly the amount and touches only the current hour's bucket; a refused spend changes nothing (one harness per hour slot at a fixed time, amounts up to 255 units, caps up to 65,535), and a spend stays counted for a full 24 hours, so no exact 24-hour period can exceed the cap. Also: negative amounts, window total, tiers, early-release guardian count, tightening, delays, overflow. [Details](docs/THREAT-MODEL.md#formal-checks-kani) |
-| TypeScript (`bun test`) | **117 passed** in 17 files |
+| TypeScript (`bun test`) | **120 passed** in 17 files |
 | Testnet e2e | demo 29/29 · recovery 8/8 · services 22/22 · MCP 8/8 · browser 27/27 · zk 4/4 (Dec 29, v0.3.2) · anchor 6/6 · air-gap, deposit, CCTP and protected-mode PASS |
 | UX and accessibility | `bun run ux:audit`: 24 screens at 320–1440 px (no sideways scroll, no clipped text, touch targets ≥ 24 px, axe-core WCAG 2.2 AA, keyboard focus, Parent mode at 200% text, slow and offline network): 55 passed, 0 failed, 5 translation warnings. Details and what still needs real phones: [FINAL-REVIEW.md](FINAL-REVIEW.md) |
 | Guardian ML-DSA-65 veto, measured on testnet | **4,473,868** CPU instructions (the network limit is 100,000,000) |
@@ -444,7 +446,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 
 **Not done:**
 - **Mainnet:** not deployed. It needs the owner's explicit approval.
-- **Outside users:** none yet; see the split on [/stats](https://lifeboat-theta.vercel.app/stats).
+- **Outside users:** none we can confirm. 4 Lifeboats on [/stats](https://lifeboat-theta.vercel.app/stats) came from unlabelled browsers (Dec 31; 253 are ours). That label can't tell a real user from a reviewer or one of our own unmarked devices, so we don't count them as users.
 - **Real-user quotes:** none yet. We'll add them only once real people have tried it and agreed to be quoted ([interview script](docs/USER-INTERVIEWS.md)).
 
 **Honest limits of the design:**
@@ -453,7 +455,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
 - **The v0.3.2 rules apply to Lifeboats deployed from v0.3.2 on** (freeze revokes allowances; a freeze, unfreeze or recovery voids older pending changes; the exact 24-hour cap). Older accounts keep their rules unless the owner upgrades them (48h, a guardian's ML-DSA approval, vetoable). Transfers queued before a freeze are not voided: guardians veto them.
-  - **Versions in circulation (testnet):** accounts made by the earlier factories (v0.1.0 to v0.3.0, before Dec 29) and by the v0.3.2 factory (Dec 29 on). v0.3.1 changed only the vault. Every test account so far was made by us (see /stats).
+  - **Versions in circulation (testnet):** accounts made by the earlier factories (v0.1.0 to v0.3.0, before Dec 29) and by the v0.3.2 factory (Dec 29 on). v0.3.1 changed only the vault. Almost every account so far is ours; /stats shows 4 from unlabelled browsers, which may be reviewers.
   - **What an older account lacks:** the three v0.3.2 rules above. It still has everything else in this README (waits, veto, freeze, vault-only rescue, the 48h rule-change path).
   - **How to tell which one you have:** open the account on stellar.expert, read its Wasm hash, and compare it with `SHA256SUMS` in each release; `bun run proof` does exactly this for the demo accounts. In the app, Settings shows your account's contract version (read-only, from its on-chain Wasm hash).
   - **Upgrading** an older account is the vetoable 48h upgrade path, co-signed by a guardian's ML-DSA key. The app has no upgrade button yet, so in practice a new account is the way to get v0.3.2.
