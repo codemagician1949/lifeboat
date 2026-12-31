@@ -86,6 +86,33 @@ export function contractErrorsIn(events: unknown[] | undefined): string[] {
   return [...new Set([...text.matchAll(/"error":\{"contract":(\d+)\}/g)].map((m) => `Error(Contract, #${m[1]})`))];
 }
 
+/** The network refused a submission in a way that a rebuild with a fresh sequence number can fix. */
+export class RetryableSendError extends Error {}
+
+// One queue per signing account, shared by every Chain in this process: two transactions from the
+// same account built at once get the same sequence number, and the network refuses the second.
+const queues = new Map<string, Promise<unknown>>();
+export function serialBySource<T>(source: string, f: () => Promise<T>): Promise<T> {
+  const prev = queues.get(source) ?? Promise.resolve();
+  const run = prev.then(f, f);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  queues.set(source, tail);
+  void tail.then(() => {
+    if (queues.get(source) === tail) queues.delete(source);
+  });
+  return run;
+}
+
+/** The result code of a refused transaction ("tx_bad_seq" in stellar-sdk 17, "txBadSeq" in older XDR). */
+function resultCode(r: unknown): string | undefined {
+  const res = (r as { result?: unknown } | undefined)?.result;
+  if (typeof res === "function") return (res.call(r) as { switch(): { name: string } }).switch().name;
+  return (res as { type?: string } | undefined)?.type;
+}
+
 export class Chain {
   readonly server: rpc.Server;
   constructor(readonly rpcUrl = TESTNET.rpcUrl, readonly passphrase = TESTNET.passphrase) {
@@ -239,10 +266,20 @@ export class Chain {
     label: string,
     presigned = false,
   ): Promise<InvokeResult> {
-    const { tx, sim } = await this.prepare(source.publicKey(), op, signers, label, presigned);
-    const ready = rpc.assembleTransaction(tx, sim).build();
-    ready.sign(source);
-    return this.send(ready, label, Number(sim.transactionData.build().resources.instructions));
+    return serialBySource(source.publicKey(), async () => {
+      for (let attempt = 0; ; attempt++) {
+        const { tx, sim } = await this.prepare(source.publicKey(), op, signers, label, presigned);
+        const ready = rpc.assembleTransaction(tx, sim).build();
+        ready.sign(source);
+        try {
+          return await this.send(ready, label, Number(sim.transactionData.build().resources.instructions));
+        } catch (e) {
+          // Rebuild with a fresh sequence number and resubmit, with backoff.
+          if (!(e instanceof RetryableSendError) || attempt >= 4) throw e;
+          await new Promise((res) => setTimeout(res, 1000 * 2 ** attempt));
+        }
+      }
+    });
   }
 
   /** Submit a transaction someone else signed (e.g. a browser wallet) and wait for it. */
@@ -252,7 +289,13 @@ export class Chain {
 
   private async send(ready: Transaction, label: string, instructions: number): Promise<InvokeResult> {
     const sent = await this.server.sendTransaction(ready);
-    if (sent.status === "ERROR") throw new ContractError(`${label} rejected`, JSON.stringify(sent.errorResult?.toXDR("base64")));
+    if (sent.status === "TRY_AGAIN_LATER") throw new RetryableSendError(`${label}: the network said TRY_AGAIN_LATER (${sent.hash})`);
+    if (sent.status === "DUPLICATE") throw new Error(`${label}: the network said DUPLICATE (${sent.hash})`);
+    if (sent.status === "ERROR") {
+      const code = resultCode(sent.errorResult);
+      if (code === "txBadSeq" || code === "tx_bad_seq") throw new RetryableSendError(`${label}: stale sequence number (${sent.hash})`);
+      throw new ContractError(`${label} rejected${code ? ` (${code})` : ""}`, JSON.stringify(sent.errorResult?.toXDR("base64")));
+    }
     for (let i = 0; i < 60; i++) {
       const got = await this.server.getTransaction(sent.hash);
       if (got.status === rpc.Api.GetTransactionStatus.SUCCESS) {

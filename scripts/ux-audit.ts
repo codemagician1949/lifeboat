@@ -361,6 +361,8 @@ await keyboard(page, "rules", 20);
   else note({ screen: "rules", kind: "guardian honesty", severity: "FAIL", detail: `retired label ${label ? "shown" : "MISSING"}, warning ${still ? "shown" : "MISSING"}` });
   await page.screenshot({ path: `${SHOTS}rules-retired-guardian-390.png`, fullPage: true }).catch(() => {});
   await navTo(page, "Home");
+  // The guardian line loads the account's config from RPC: wait for it instead of reading too early.
+  await page.getByTestId("guardian-status").waitFor({ timeout: 30_000 }).catch(() => {});
   const homeTxt = await page.locator("body").innerText();
   if (/no independent guardian|invite/i.test(homeTxt)) pass("home after leaving practice: still says there's no independent guardian");
   else note({ screen: "home", kind: "guardian honesty", severity: "FAIL", detail: "after leaving practice with no other guardian, home doesn't say so" });

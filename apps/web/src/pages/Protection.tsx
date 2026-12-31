@@ -341,7 +341,7 @@ export function AlertsSection({ session, role = "owner" }: { session: Session; r
           {bot ? (
             <>
               Send it to{" "}
-              <a className="text-safe" href={`https://t.me/${bot}?start=${encodeURIComponent(cmd.replace(" ", "_"))}`} target="_blank" rel="noreferrer">
+              <a className="inline-flex min-h-6 items-center px-0.5 text-safe" href={`https://t.me/${bot}?start=${encodeURIComponent(cmd.replace(" ", "_"))}`} target="_blank" rel="noreferrer">
                 @{bot}
               </a>
               {health?.whatsapp ? " or to the Lifeboat WhatsApp number." : "."}
