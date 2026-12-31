@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:vercel": "VITE_API_URL=https://api-production-49a0475c.up.railway.app tsc -b && VITE_API_URL=https://api-production-49a0475c.up.railway.app vite build && cp vercel.json dist/vercel.json && ! grep -q localhost:8787 dist/assets/*.js",
     "lint": "oxlint",
     "preview": "vite preview"
   },
