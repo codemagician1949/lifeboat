@@ -20,7 +20,7 @@ Remittance families are the most exposed. A son in London sends dollars home; hi
 
 ## How it works
 
-A robber forces Mum to open her wallet. Every step below runs on Stellar testnet, and every step is on the proof page:
+A robber forces Mum to open her wallet. Every step below runs on Stellar testnet, and every step is on the proof page. The recorded run (`demo:e2e`) plays these as separate scenes in a different order: the veto stops a phone thief's transfer first, then the duress scene runs the decoy and the freeze, then the rescue.
 
 1. **Duress PIN.** She types her second PIN, the one she gives a robber.
 2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
@@ -70,7 +70,8 @@ Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-8
 - **Public repo with an honest README:** https://github.com/codemagician1949/lifeboat (what's done, partial and not done is listed in the README; MIT licence).
 - **Runs on Stellar testnet.** Contracts, deployed from the attested v0.3.2 release:
   - Factory: `CAAZSQYFGEJUH6SD2PSXZDRQJWGBVKBNIJHOLTOZIBGJEVZJKLHWLVQQ`
-  - Demo Lifeboat (Mum): `CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY`
+  - Demo Lifeboat (Mum, the recorded Dec 29 run; the key transactions below and /proof use it): `CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ`
+  - A second account made by the deploy script (same v0.3.2 Wasm): `CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY`
   - Decoy: `CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT`
   - Vault: `CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F`
   - Price guard: `CCYEL5IEJXRRRHW5T3OJ62ADXPLRA2QBNJO2EIOVAN3W5TLNMW4SCZKQ`
@@ -81,7 +82,7 @@ Guardian keys and the vault's recovery key are **ML-DSA-65** (Protocol 30, CAP-8
 - **Video (3 min):** https://youtu.be/LJv958fR5mw
 - **Threat model:** https://github.com/codemagician1949/lifeboat/blob/main/docs/THREAT-MODEL.md
 
-**Check every claim first (no install).** **https://lifeboat-theta.vercel.app/proof**: your browser checks 25 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 24 that don't need a browser).
+**Check the claims first (no install).** **https://lifeboat-theta.vercel.app/proof**: your browser checks 25 claims straight from Stellar testnet and GitHub. The deployed code is the attested release, the rescue paid only the vault, the factory has no admin function, the vetoed transfer can't be executed, and this page can't send your data to unlisted servers. From a terminal: `bun run proof` (the 24 that don't need a browser).
 
 **Proof**
 

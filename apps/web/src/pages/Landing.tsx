@@ -28,6 +28,8 @@ import { Github, Glow, Logo, Waves, Wordmark } from "@/components/brand";
 import { PhoneDemo } from "@/components/phone-demo";
 import { API, type Config } from "@/lib/api";
 import { contractLink, short } from "@/lib/format";
+// The recorded demo run: the same accounts /proof checks and the demo transactions use.
+import demoRun from "../../../../deployments/testnet-demo.json";
 
 const GITHUB = "https://github.com/codemagician1949/lifeboat";
 
@@ -37,6 +39,10 @@ const fade = {
   viewport: { once: true, margin: "-80px" },
   transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const },
 };
+
+// First-screen items animate on load: whileInView with a negative margin left the
+// hero buttons invisible on short screens (iPhone Safari) until the user scrolled.
+const heroFade = { initial: fade.initial, animate: fade.whileInView, transition: fade.transition };
 
 function Nav() {
   return (
@@ -70,34 +76,34 @@ function Hero() {
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 600], [0, 120]);
   return (
-    <section className="relative overflow-hidden pb-28 pt-36 md:pt-44">
+    <section className="relative overflow-hidden pb-28 pt-28 sm:pt-36 md:pt-44">
       <Glow className="-left-40 top-10 h-[420px] w-[420px] bg-[oklch(0.5_0.15_200/0.25)]" />
       <Glow className="-right-20 top-40 h-[380px] w-[380px] bg-[oklch(0.55_0.13_70/0.15)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-16 px-5 md:grid-cols-[1.15fr_1fr]">
         <div>
-          <motion.div {...fade}>
+          <motion.div {...heroFade}>
             <Badge variant="outline" className="mb-6 gap-1.5 rounded-full border-safe/30 bg-safe/10 px-3 py-1 text-safe">
               <span className="size-1.5 animate-pulse rounded-full bg-safe" /> Live on Stellar testnet
             </Badge>
           </motion.div>
-          <motion.h1 {...fade} transition={{ ...fade.transition, delay: 0.05 }} className="font-display text-5xl leading-[1.02] tracking-tight sm:text-6xl md:text-7xl">
+          <motion.h1 {...heroFade} transition={{ ...heroFade.transition, delay: 0.05 }} className="font-display text-[2.75rem] leading-[1.02] tracking-tight sm:text-6xl md:text-7xl">
             Crypto has no <span className="italic text-white/60">undo</span> button.
             <br />
             <span className="text-gradient">Lifeboat adds one.</span>
           </motion.h1>
-          <motion.p {...fade} transition={{ ...fade.transition, delay: 0.12 }} className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+          <motion.p {...heroFade} transition={{ ...heroFade.transition, delay: 0.12 }} className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
             A Stellar smart wallet for families. Big transfers wait, and someone you trust can stop them. A duress PIN opens a
             believable decoy. And if the worst happens, your money can only be rescued to <em>your own</em> vault.
           </motion.p>
-          <motion.div {...fade} transition={{ ...fade.transition, delay: 0.18 }} className="mt-9 flex flex-wrap items-center gap-3">
+          <motion.div {...heroFade} transition={{ ...heroFade.transition, delay: 0.18 }} className="mt-9 flex flex-wrap items-center gap-3">
             <Link to="/app" className={cn(buttonVariants(), "h-12 rounded-2xl px-6 text-base shadow-[0_10px_40px_-10px_oklch(0.84_0.13_188/0.7)]")}>
                 Try the 2-minute practice <ArrowRight data-icon="inline-end" />
               </Link>
             <Link to="/proof" className={cn(buttonVariants({ variant: "outline" }), "h-12 rounded-2xl px-6 text-base")}>
-                Check every claim on-chain
+                Check the claims on-chain
               </Link>
           </motion.div>
-          <motion.ol {...fade} transition={{ ...fade.transition, delay: 0.24 }} aria-label="The whole story" className="mt-10 grid max-w-xl gap-x-6 gap-y-1.5 text-sm text-muted-foreground sm:grid-cols-2" data-testid="core-story">
+          <motion.ol {...heroFade} transition={{ ...heroFade.transition, delay: 0.24 }} aria-label="The whole story" className="mt-10 grid max-w-xl gap-x-6 gap-y-1.5 text-sm text-muted-foreground sm:grid-cols-2" data-testid="core-story">
             {[
               "A big transfer waits (24–72h)",
               "Your guardian can veto it",
@@ -316,9 +322,9 @@ function Live() {
   const ids = cfg
     ? [
         { l: "Factory (no admin power)", v: cfg.factory },
-        { l: "Mum's Lifeboat (demo)", v: cfg.demo.account },
-        { l: "Decoy wallet (demo)", v: cfg.demo.decoy },
-        { l: "Vault (demo)", v: cfg.vault },
+        { l: "Mum's Lifeboat (recorded demo)", v: demoRun.account },
+        { l: "Decoy wallet (recorded demo)", v: demoRun.decoy },
+        { l: "Vault (recorded demo)", v: demoRun.vault },
         { l: "Price guard (Reflector + RedStone)", v: cfg.priceGuard },
       ]
     : [];
@@ -332,12 +338,12 @@ function Live() {
             <h2 className="mt-3 font-display text-4xl">Real contracts. Real transactions.</h2>
             <p className="mt-4 text-muted-foreground">
               Everything runs on Stellar testnet. Every scene of the demo is replayed end to end by a script, and{" "}
-              <Link to="/proof" className="text-safe underline underline-offset-4">the proof page</Link> re-checks each claim from your browser against the chain and GitHub.
+              <Link to="/proof" className="text-safe underline underline-offset-4">the proof page</Link> re-checks the 25 demo claims from your browser against the chain and GitHub.
             </p>
             <div className="mt-6 rounded-2xl bg-black/30 p-4 font-mono text-sm">
               <div className="text-white/40"># one command replays every scene</div>
               <div><span className="text-safe">$</span> bun run demo:e2e</div>
-              <div className="mt-2 text-white/40"># check every claim against testnet + GitHub</div>
+              <div className="mt-2 text-white/40"># check 25 claims against testnet + GitHub</div>
               <div><span className="text-safe">$</span> bun run proof</div>
             </div>
             {stats && (

@@ -4,9 +4,9 @@
 
 It's an undo window, not a time machine: a big transfer waits, and while it waits a guardian can stop it. A payment that already went through, such as an instant one within the daily limit, is final.
 
-**[Watch the 3-minute demo video](https://youtu.be/LJv958fR5mw)** · [Live app (testnet)](https://lifeboat-theta.vercel.app) · [Check every claim in your browser](https://lifeboat-theta.vercel.app/proof)
+**[Watch the 3-minute demo video](https://youtu.be/LJv958fR5mw)** · [Live app (testnet)](https://lifeboat-theta.vercel.app) · [Check the 25 demo claims in your browser](https://lifeboat-theta.vercel.app/proof)
 
-A robber forces Mum to open her wallet. This is the whole flow, and every step runs on Stellar testnet:
+A robber forces Mum to open her wallet. This is the whole flow, and every step runs on Stellar testnet. The recorded run (`demo:e2e`) plays these as separate scenes in a different order: the veto stops a phone thief's transfer first, then the duress scene runs the decoy and the freeze, then the rescue.
 
 1. **Duress PIN.** She types her second PIN, the one she gives a robber.
 2. **Decoy.** It opens a real, funded decoy wallet that looks identical and really pays.
@@ -16,7 +16,7 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 
 **Who pays:** wallets and remittance apps that pay out USDC to families like Mum's. They add "Protected mode" with about 10 lines of `@lifeboat/sdk` ([example](examples/protected-wallet)) and pay per protected account. Mum is the user; [details](#who-pays-and-why).
 
-**Every claim checks itself:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 25 claims live in your browser. Everything else Lifeboat does is under [More features](#more-features).
+**The key claims check themselves:** [/proof](https://lifeboat-theta.vercel.app/proof) verifies 25 claims live in your browser. Everything else Lifeboat does is under [More features](#more-features).
 
 <p align="center">
   <img src="docs/lifeboat.gif" width="720" alt="Lifeboat in 20 seconds: a big transfer waits, the guardian's Copilot explains it, a duress PIN opens a decoy that really pays, and /proof checks every claim on testnet" />
@@ -24,7 +24,7 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 <p align="center"><sub>Real screens from the live app, captured by <code>web:e2e</code>; rebuild with <code>python3 scripts/make-gif.py</code>.</sub></p>
 
 > ### Check it in 2 minutes
-> **The three strongest claims, each one transaction on testnet** (from the Dec 26 `demo:e2e` run; Mum's Lifeboat is [`CBETDKL5…KSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ)):
+> **The three strongest claims, each one transaction on testnet** (from the Dec 29 `demo:e2e` run; Mum's Lifeboat is [`CBETDKL5…KSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ)):
 >
 > | Claim | Contract | Transaction |
 > |---|---|---|
@@ -34,7 +34,7 @@ A robber forces Mum to open her wallet. This is the whole flow, and every step r
 >
 > The [proof page](https://lifeboat-theta.vercel.app/proof) re-checks all three in your browser: what each transaction called and where every unit of money went.
 >
-> - **Check every claim yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
+> - **Check the 25 claims yourself, nothing to install:** https://lifeboat-theta.vercel.app/proof
 >   - Your browser checks 25 claims directly against the Stellar testnet (RPC and Horizon) and GitHub. Examples: the on-chain code is byte-for-byte the attested release; the rescue paid the vault and nobody else; the factory has no admin function; the vetoed transfer can't be executed; the scam radar accepts a real zero-knowledge proof only for the address it was made for; the page itself can't send data to unlisted servers.
 >   - Same checks from a terminal: `bun run proof` (**24/24**, exit code 0; the browser-lock check needs a browser).
 > - **Live app (testnet):** https://lifeboat-theta.vercel.app → *Try the 2-minute practice*.
@@ -193,7 +193,7 @@ Status labels:
 | **A big send waits** (24h / 48h / 72h by size); the owner sees a countdown and can cancel | Live: `demo:e2e`, `web:e2e` |
 | **Guardian veto** signed with ML-DSA-65 | Live: [/proof](https://lifeboat-theta.vercel.app/proof) (veto tx, no money moved), `web:e2e` |
 | **Rescue, only to the owner's vault** | Live: /proof (every unit went to the vault, nothing elsewhere) |
-| **Duress PIN**: opens a real decoy that really pays, while the freeze-only key silently freezes the real wallet | Live: /proof (decoy paid the robber; freeze tx), `web:e2e` |
+| **Duress PIN**: opens a real decoy that really pays, and in the same tap sends a freeze signed by the freeze-only key (confirmed on-chain in seconds; retried until confirmed if offline) | Live: /proof (decoy paid the robber; freeze tx), `web:e2e` |
 
 ### Key supporting features
 
@@ -286,7 +286,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | Web app (Vercel) | https://lifeboat-theta.vercel.app |
 | API (Railway: relayer, indexer, alerts, keeper, Copilot, MCP) | https://api-production-49a0475c.up.railway.app/health |
 | Public stats (testnet) | https://lifeboat-theta.vercel.app/stats |
-| Proof: every claim, checked live from your browser | https://lifeboat-theta.vercel.app/proof |
+| Proof: 25 claims, checked live from your browser | https://lifeboat-theta.vercel.app/proof |
 
 ## Testnet contracts
 
@@ -298,7 +298,8 @@ Every contract was deployed from the attested [v0.3.2](https://github.com/codema
 | `price-guard` (Reflector + RedStone median) | [`CCYEL5IEJXRRRHW5T3OJ62ADXPLRA2QBNJO2EIOVAN3W5TLNMW4SCZKQ`](https://stellar.expert/explorer/testnet/contract/CCYEL5IEJXRRRHW5T3OJ62ADXPLRA2QBNJO2EIOVAN3W5TLNMW4SCZKQ) |
 | `scam-radar` (advisory; named and anonymous reports) | [`CAOGLKY6DVC4E4D4VZ54IGE4KTY7VH5Z73AYRHLIIO7IUYEKHQP4TNVI`](https://stellar.expert/explorer/testnet/contract/CAOGLKY6DVC4E4D4VZ54IGE4KTY7VH5Z73AYRHLIIO7IUYEKHQP4TNVI) |
 | `lifeboat-vault` (demo) | [`CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F`](https://stellar.expert/explorer/testnet/contract/CAACMK5MPGPLR3BKOI47REEZWCWPART67MC4IEQFYAV45UQVGOIISE7F) |
-| `lifeboat-account` (from the deploy script) | [`CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY`](https://stellar.expert/explorer/testnet/contract/CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY) |
+| **Mum's Lifeboat in the recorded Dec 29 demo** (`demo:e2e`; every demo tx and /proof use this one; the demo vault is linked to it) | [`CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ`](https://stellar.expert/explorer/testnet/contract/CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ) |
+| `lifeboat-account` made by the deploy script (a second account on the same v0.3.2 Wasm; the live API's `/config` reports it) | [`CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY`](https://stellar.expert/explorer/testnet/contract/CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY) |
 | decoy account (same Wasm, decoy config) | [`CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT`](https://stellar.expert/explorer/testnet/contract/CBYC465RI5KFPVUKOHSI4VHOOAKALC33RT2RHQ63W3WKYKXTVCLW3NWT) |
 
 More records:
@@ -309,7 +310,8 @@ More records:
 ```bash
 gh release download v0.3.2 -R codemagician1949/lifeboat
 gh attestation verify lifeboat-account_v0.3.2.wasm -R codemagician1949/lifeboat
-stellar contract fetch --id CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY --network testnet | shasum -a 256   # 219d61b7… = the line in SHA256SUMS
+stellar contract fetch --id CBJPK2WCE6EC6BZYUDWFR3PQJHAQT3CXYQBZLTT3I3H775KEYAB7M6NY --network testnet | shasum -a 256   # b35929e7… = the lifeboat-account line in SHA256SUMS
+stellar contract fetch --id CBETDKL5ALV2VXCIA4EDRIM36MY2NJWGMREM7SNYE53KMHCNTD5MKSQJ --network testnet | shasum -a 256   # the demo account: same b35929e7…
 ```
 
 ## Architecture
@@ -453,7 +455,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - **The v0.3.2 rules apply to Lifeboats deployed from v0.3.2 on** (freeze revokes allowances; a freeze, unfreeze or recovery voids older pending changes; the exact 24-hour cap). Older accounts keep their rules unless the owner upgrades them (48h, a guardian's ML-DSA approval, vetoable). Transfers queued before a freeze are not voided: guardians veto them.
   - **Versions in circulation (testnet):** accounts made by the earlier factories (v0.1.0 to v0.3.0, before Dec 29) and by the v0.3.2 factory (Dec 29 on). v0.3.1 changed only the vault. Every test account so far was made by us (see /stats).
   - **What an older account lacks:** the three v0.3.2 rules above. It still has everything else in this README (waits, veto, freeze, vault-only rescue, the 48h rule-change path).
-  - **How to tell which one you have:** open the account on stellar.expert, read its Wasm hash, and compare it with `SHA256SUMS` in each release; `bun run proof` does exactly this for the demo accounts. The app doesn't show the version yet.
+  - **How to tell which one you have:** open the account on stellar.expert, read its Wasm hash, and compare it with `SHA256SUMS` in each release; `bun run proof` does exactly this for the demo accounts. In the app, Settings shows your account's contract version (read-only, from its on-chain Wasm hash).
   - **Upgrading** an older account is the vetoable 48h upgrade path, co-signed by a guardian's ML-DSA key. The app has no upgrade button yet, so in practice a new account is the way to get v0.3.2.
 - **Owner recovery is the one way a guardian can end up choosing destinations.** A guardian's recovery proposal waits 7 days and only the owner can cancel it, so an owner who can't respond for 7 days (in hospital, say) loses control to whoever holds the proposed keys. Other guardians can't veto a recovery today; we chose that so a rogue second guardian can't block a real owner who lost every phone. A recovery doesn't unfreeze a frozen account. Letting a second guardian veto, or making the wait longer, is a contract change we haven't made.
 - **The vault's owner key is fixed at setup.** An owner recovery changes the account's keys, not the vault's. So the app sets every new vault up to open with **the Recovery Kit plus one guardian** as well as the Recovery Kit plus your passkey: if the robber kept the phone and the passkey wasn't synced, the kit and your guardian can still empty the vault into your Lifeboat, and since v0.3.1 that is the only place this path can pay (tested on testnet: `recovery:e2e` step 7 also checks that kit + guardian paying anyone else is refused). A guardian alone can never open it. Vaults made before Dec 25 don't have that path, and the shared demo vault (redeployed Dec 29 on v0.3.2) doesn't turn it on. To check v0.3.1 on-chain: a vault made by onboarding on the live site, [`CACLYXND…YIEZ`](https://stellar.expert/explorer/testnet/contract/CACLYXNDNZVSTGPXYJVJAVNKJL6T5RBHRHWIP7PCCXVT3MOW5GW2YIEZ) ([deploy tx](https://stellar.expert/explorer/testnet/tx/84a68c14862ef89c3f69bba7a7cd0105057c1e3820c56e471ddf0e43cc7fd1e5)), runs code hashing to `4666c40d…`, the v0.3.1 release. The step-7 refusal of kit + guardian paying a stranger ([that check](https://github.com/codemagician1949/lifeboat/blob/1f0daed/scripts/recovery-e2e.ts#L134)) fails in simulation, so it was never submitted and has no transaction hash. Your own two keys, the kit plus your passkey, still pay anywhere at once.
