@@ -108,7 +108,7 @@ function Hero() {
               "A big transfer waits (24–72h)",
               "Your guardian can veto it",
               "A duress PIN opens a funded decoy",
-              "…and freezes the real wallet, confirmed on-chain",
+              "…and sends a freeze for the real wallet (confirmed on-chain in seconds)",
               "Rescue pays only your own vault",
               <>You can check every step on <Link to="/proof" className="underline underline-offset-4 hover:text-foreground">/proof</Link></>,
             ].map((t, i) => (
@@ -190,7 +190,7 @@ function Promises() {
 const story = [
   { t: "21:47", icon: Siren, tone: "danger", title: "A \"one chance\" robbery", body: "Mum is forced to open her wallet and send everything." },
   { t: "21:48", icon: Lock, tone: "wait", title: "She enters her duress PIN", body: "A real decoy wallet opens. Real money lands. The robber leaves." },
-  { t: "21:48", icon: ShieldAlert, tone: "danger", title: "The real wallet freezes, silently", body: "Her freeze-only key fires in the background. Nothing on screen gives it away." },
+  { t: "21:48", icon: ShieldAlert, tone: "danger", title: "The real wallet freezes, silently", body: "Her freeze-only key sends a freeze in the background, confirmed on Stellar seconds later. Nothing on screen gives it away." },
   { t: "21:49", icon: Sparkles, tone: "safe", title: "Tunde's phone buzzes in London", body: "The Copilot explains: new recipient, late night, 90% of savings. Risk 75/100." },
   { t: "21:52", icon: ShieldCheck, tone: "safe", title: "Veto, then rescue to the vault", body: "He signs with his guardian key. Funds can only go to Mum's own vault." },
 ] as const;

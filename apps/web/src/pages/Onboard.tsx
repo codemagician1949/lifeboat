@@ -133,7 +133,7 @@ export default function Onboard({ onDone }: { onDone: (w: Wallet) => void }) {
           <motion.div key="1" {...slide} className="flex flex-1 flex-col">
             <div className="text-sm uppercase tracking-[0.2em] text-safe">Step 1 · Your limit</div>
             <h1 className="mt-3 font-display text-4xl">How much can go out instantly each day?</h1>
-            <p className="mt-3 text-muted-foreground">Anything above this waits 24 hours, and your guardian is told. For practice we keep it small.</p>
+            <p className="mt-3 text-muted-foreground">Anything above this waits 24 to 72 hours, depending on the amount, and your guardian is told. For practice we keep it small.</p>
             <div className="mt-8 grid grid-cols-3 gap-3">
               {caps.map((c) => (
                 <button

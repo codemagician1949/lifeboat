@@ -364,6 +364,8 @@ async function route(req: Request, ip: string): Promise<Response> {
 }
 
 await relayer.ensureFunded().catch((e) => console.error("relayer funding:", e.message));
+// Also every 10 minutes, so a long-running server never runs dry between restarts (the faucet checks before each payout too).
+setInterval(() => relayer.ensureFunded().catch((e) => console.error("relayer funding:", e.message)), 10 * 60 * 1000);
 indexer.run();
 alerts.run();
 keeper.run();

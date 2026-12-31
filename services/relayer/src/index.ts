@@ -51,6 +51,10 @@ export class RateLimiter {
     this.hits.set(key, list);
     return true;
   }
+  /** Gives back the most recent hit, for a request that failed on our side. */
+  refund(key: string): void {
+    this.hits.get(key)?.pop();
+  }
 }
 
 export class RelayError extends Error {
@@ -65,6 +69,8 @@ export class Relayer {
   private perIp = new RateLimiter(200, 60 * 60 * 1000);
   private faucetIp = new RateLimiter(10, 60 * 60 * 1000);
   private fauceted = new Set<string>();
+  private faucetPending = new Set<string>();
+  private refilling: Promise<void> | null = null;
   /** Accounts the relayer has seen (deployed or used): the indexer follows them. */
   readonly onAccount = new Set<(id: string) => void>();
 
@@ -209,28 +215,51 @@ export class Relayer {
     if (!this.chain.passphrase.startsWith("Test SDF")) throw new RelayError(403, "faucet is testnet-only");
     if ((await this.kind(account)) !== "account") throw new RelayError(403, "not a Lifeboat account");
     if (this.fauceted.has(account)) throw new RelayError(429, "already topped up");
+    if (this.faucetPending.has(account)) throw new RelayError(429, "top-up already in progress");
     if (!this.faucetIp.allow(ip)) throw new RelayError(429, "rate limit (faucet)");
-    this.fauceted.add(account);
+    // Marked as topped up only once the payment lands, so a failed payout can be retried.
+    this.faucetPending.add(account);
+    try {
+      const XLM = this.d.assets.XLM!;
+      const units = amountXlm * 10_000_000n;
+      if ((await this.sponsorBalance()) < units + 100n * 10_000_000n) await this.refill();
+      if ((await this.sponsorBalance()) < units) throw new RelayError(503, "practice money is being refilled; try again in a minute");
+      const r = await this.chain.invoke(this.key, XLM, "transfer", [sv.addr(this.key.publicKey()), sv.addr(account), sv.i128(units)]);
+      this.fauceted.add(account);
+      for (const f of this.onAccount) f(account);
+      return { hash: r.hash, amount: amountXlm.toString() };
+    } catch (e) {
+      this.faucetIp.refund(ip);
+      throw e;
+    } finally {
+      this.faucetPending.delete(account);
+    }
+  }
+
+  private async sponsorBalance(): Promise<bigint> {
     const XLM = this.d.assets.XLM!;
-    const r = await this.chain.invoke(this.key, XLM, "transfer", [
-      sv.addr(this.key.publicKey()),
-      sv.addr(account),
-      sv.i128(amountXlm * 10_000_000n),
-    ]);
-    for (const f of this.onAccount) f(account);
-    return { hash: r.hash, amount: amountXlm.toString() };
+    return BigInt((await this.chain.read(this.key.publicKey(), XLM, "balance", [sv.addr(this.key.publicKey())])) as bigint);
+  }
+
+  /** One friendbot refill at a time: a fresh account gets 10,000 test XLM and sends 9,900 to the sponsor. */
+  private refill(): Promise<void> {
+    this.refilling ??= (async () => {
+      const XLM = this.d.assets.XLM!;
+      const helper = Keypair.random();
+      await this.chain.fund(helper.publicKey());
+      await this.chain.invoke(helper, XLM, "transfer", [sv.addr(helper.publicKey()), sv.addr(this.key.publicKey()), sv.i128(9_900n * 10_000_000n)]);
+    })().finally(() => {
+      this.refilling = null;
+    });
+    return this.refilling;
   }
 
   /** Keeps the sponsor funded on testnet: friendbot tops up a fresh account and merges it in. */
   async ensureFunded(minXlm = 2_000n) {
     if (!this.chain.passphrase.startsWith("Test SDF")) return;
     await this.chain.fund(this.key.publicKey());
-    const XLM = this.d.assets.XLM!;
-    const bal = BigInt((await this.chain.read(this.key.publicKey(), XLM, "balance", [sv.addr(this.key.publicKey())])) as bigint);
-    if (bal >= minXlm * 10_000_000n) return;
-    const helper = Keypair.random();
-    await this.chain.fund(helper.publicKey());
-    await this.chain.invoke(helper, XLM, "transfer", [sv.addr(helper.publicKey()), sv.addr(this.key.publicKey()), sv.i128(9_900n * 10_000_000n)]);
+    if ((await this.sponsorBalance()) >= minXlm * 10_000_000n) return;
+    await this.refill();
   }
 }
 

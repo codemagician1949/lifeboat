@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Keypair, xdr } from "@stellar/stellar-sdk";
+import { Keypair, StrKey, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { CCTP_TESTNET, scval as sv } from "@lifeboat/sdk";
 import { Relayer, RelayError, type Deployments } from "../src/index.ts";
 import fx from "../../../packages/sdk/test/fixtures/cctp.json";
@@ -86,5 +86,53 @@ describe("relayer: scam radar", () => {
     const e = await r.relay(call("appeal", [sv.addr(LIFEBOAT), sv.str("x")]), "1.1.1.1").catch((x) => x);
     expect((e as RelayError).status).toBe(403);
     expect(r.sent).toEqual([]);
+  });
+});
+
+describe("relayer: practice faucet", () => {
+  const cid = () => StrKey.encodeContract(Buffer.from(crypto.getRandomValues(new Uint8Array(32))));
+  const XLM_SAC = cid();
+  const fd = { factory: "CF", assets: { XLM: XLM_SAC }, wasm: {} } as unknown as Deployments;
+  const make = (opts: { balance: bigint; failFirst?: boolean }) => {
+    const log: string[] = [];
+    let balance = opts.balance;
+    let fails = opts.failFirst ? 1 : 0;
+    const chain = {
+      passphrase: "Test SDF Network ; September 2015",
+      read: async () => balance,
+      fund: async () => void log.push("friendbot"),
+      invoke: async (_k: unknown, _c: string, _f: string, args: xdr.ScVal[]) => {
+        const amount = BigInt(scValToNative(args[2]!) as bigint);
+        if (amount === 9_900n * 10_000_000n) { balance += amount; log.push("refill"); return { hash: "r" }; }
+        if (fails-- > 0) throw new Error("transfer failed in simulation");
+        balance -= amount; log.push("payout"); return { hash: "p" };
+      },
+    };
+    class R extends Relayer {
+      override async kind() { return "account" as const; }
+    }
+    return { r: new R(chain as never, Keypair.random(), fd), log };
+  };
+
+  test("a failed payout is not marked as topped up, so Try again works", async () => {
+    const { r, log } = make({ balance: 5_000n * 10_000_000n, failFirst: true });
+    await expect(r.faucet(LIFEBOAT, "1.1.1.1")).rejects.toThrow("simulation");
+    const ok = await r.faucet(LIFEBOAT, "1.1.1.1");
+    expect(ok.hash).toBe("p");
+    expect(log).toEqual(["payout"]);
+    await expect(r.faucet(LIFEBOAT, "1.1.1.1")).rejects.toThrow("already topped up");
+  });
+
+  test("a low sponsor balance is refilled before paying out", async () => {
+    const { r, log } = make({ balance: 102n * 10_000_000n });
+    await r.faucet(LIFEBOAT, "2.2.2.2");
+    expect(log).toEqual(["friendbot", "refill", "payout"]);
+  });
+
+  test("failed payouts give back the IP's rate-limit slot", async () => {
+    const { r } = make({ balance: 5_000n * 10_000_000n, failFirst: true });
+    await expect(r.faucet(cid(), "3.3.3.3")).rejects.toThrow();
+    for (let i = 0; i < 10; i++) await r.faucet(cid(), "3.3.3.3");
+    await expect(r.faucet(cid(), "3.3.3.3")).rejects.toThrow("rate limit");
   });
 });
