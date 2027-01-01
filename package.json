@@ -31,6 +31,7 @@
     "recovery:e2e": "bun run scripts/recovery-e2e.ts",
     "proof": "bun run scripts/proof.ts",
     "fees": "bun run scripts/fees.ts",
+    "web:concurrent": "bun run scripts/concurrent-signup.ts",
     "ux:audit": "bun run scripts/ux-audit.ts",
     "zk:fixture": "node scripts/zk-fixture.ts",
     "zk:live": "bun run scripts/zk-live.ts",

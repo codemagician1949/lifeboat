@@ -270,6 +270,7 @@ Every command and its expected output is in [`AGENTS.md`](AGENTS.md). The main o
 | `bun run example:protected` | "Protected mode" added to an ordinary wallet | PASS |
 | `API_URL=… bun run services:e2e` | relayer, indexer, alerts, keeper, Copilot, scam radar, push | **22/22** against the live API |
 | `API_URL=… bun run mcp:e2e` | MCP server: read tools; writes can only queue or propose | **8/8** against the live API |
+| `bun run web:concurrent` | two signups pressing "Create" at the same moment against the live site (both must reach the Recovery Kit; the sponsor key's transactions go out one at a time) | **2/2** live, Jan 1 (57 s and 61 s) |
 | `bun run web:e2e` | real Chrome with a virtual WebAuthn passkey, from onboarding to duress, plus the live naira rate and /proof | **27/27** against the live Vercel + Railway deployment (Dec 26; includes the vault link made at onboarding, Move in, "kept nothing", the browser lock and the /stats split) |
 | `cargo kani -p policy-proofs -j 4 --output-format terse` | formal proofs of the policy math | **35/35** harnesses verified (~10 min on 5 threads) |
 | `bun run zk:live` | real Semaphore proofs sent to the testnet radar's `verify_anon` (right address accepted, other address refused) | **4/4** |
