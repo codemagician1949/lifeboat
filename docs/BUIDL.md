@@ -108,7 +108,7 @@ Guardian keys are **ML-DSA-65** (Protocol 30, CAP-87): a guardian vetoes, freeze
 
 ## Traction (honest)
 
-No one outside the team has used Lifeboat yet. Every Lifeboat so far comes from our test runs, scripts and devices. /stats lists 4 as unlabelled (Dec 31): those are our own review's test signups, not users. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats by who made them, counted so outside use can only be understated. We're running 2-minute practice sessions with real people now (plan: `docs/USER-INTERVIEWS.md`) and will add only what they actually say, with consent.
+No outside users we can confirm. Almost every Lifeboat so far comes from our test runs, scripts and devices; 4 came from unlabelled browsers (Dec 31), which may be reviewers, so we don't count them. [/stats](https://lifeboat-theta.vercel.app/stats) splits Lifeboats by who made them, counted so outside use can only be understated. We're running 2-minute practice sessions with real people now (plan: `docs/USER-INTERVIEWS.md`) and will add only what they actually say, with consent.
 
 ## Honest limits
 

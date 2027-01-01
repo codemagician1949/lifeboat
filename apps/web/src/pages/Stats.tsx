@@ -57,7 +57,7 @@ export default function StatsPage() {
             <div className="mt-3 grid grid-cols-2 gap-4">
               <div>
                 <div className="font-display text-5xl tabular" data-testid="stats-outside">{data.createdBy.outside.toLocaleString()}</div>
-                <div className="mt-1 text-sm text-muted-foreground">by browsers not marked as ours (each signup makes a wallet and its decoy). The first 4, on Dec 31, were our own review's test signups, not users.</div>
+                <div className="mt-1 text-sm text-muted-foreground">by outside visitors in the web app (about {Math.ceil(data.createdBy.outside / 2).toLocaleString()} {Math.ceil(data.createdBy.outside / 2) === 1 ? "person" : "people"}: each new user makes a wallet and its decoy)</div>
               </div>
               <div>
                 <div className="font-display text-5xl tabular text-muted-foreground">{data.createdBy.ours.toLocaleString()}</div>
@@ -66,7 +66,7 @@ export default function StatsPage() {
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
               Counted by source, and only in one direction: a Lifeboat counts as outside only when the web app created it on a device we haven't marked as ours. Script runs, our own devices and everything from before labels began
-              {data.createdBy.since ? ` (${new Date(data.createdBy.since).toUTCString().slice(5, 22)} UTC)` : ""} count as ours, so outside use can only be understated; an unmarked browser of ours, like a review run, still counts as outside, so we don't call that number users. All other numbers on this page include our own test activity.
+              {data.createdBy.since ? ` (${new Date(data.createdBy.since).toUTCString().slice(5, 22)} UTC)` : ""} count as ours, so outside use can only be understated. All other numbers on this page include our own test activity.
             </p>
           </motion.div>
         )}

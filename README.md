@@ -147,7 +147,7 @@ Fees vary between runs: a transaction that creates new storage (the first spend,
 
 We have no paying users and no partner yet. This section states who we will ask first, not who has agreed.
 
-**Usage:** testnet only so far. No outside users yet. [/stats](https://lifeboat-theta.vercel.app/stats) shows 4 Lifeboats from unlabelled browsers (Dec 31): those are our own review's test signups (two onboardings, each with its decoy), not users.
+**Usage:** testnet only so far. 4 Lifeboats on [/stats](https://lifeboat-theta.vercel.app/stats) came from unlabelled browsers (Dec 31; 253 are ours). That label can't tell a real user from a reviewer or one of our own unmarked devices, so we don't count them as users.
 
 Sources:
 - [CBN 2025 inflows via Vanguard](https://www.vanguardngr.com/?p=2883411)
@@ -446,7 +446,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 
 **Not done:**
 - **Mainnet:** not deployed. It needs the owner's explicit approval.
-- **Outside users:** none yet. [/stats](https://lifeboat-theta.vercel.app/stats) shows 4 Lifeboats from unlabelled browsers (Dec 31): those are our own review's test signups, not users.
+- **Outside users:** none we can confirm. 4 Lifeboats on [/stats](https://lifeboat-theta.vercel.app/stats) came from unlabelled browsers (Dec 31; 253 are ours). That label can't tell a real user from a reviewer or one of our own unmarked devices, so we don't count them as users.
 - **Real-user quotes:** none yet. We'll add them only once real people have tried it and agreed to be quoted ([interview script](docs/USER-INTERVIEWS.md)).
 
 **Honest limits of the design:**
@@ -455,7 +455,7 @@ Full detail is in [`docs/STATUS.md`](docs/STATUS.md).
 - Urgent big payments need a contact or a guardian's approval.
 - Duress mode protects money, not people. Hand over the decoy; don't resist.
 - **The v0.3.2 rules apply to Lifeboats deployed from v0.3.2 on** (freeze revokes allowances; a freeze, unfreeze or recovery voids older pending changes; the exact 24-hour cap). Older accounts keep their rules unless the owner upgrades them (48h, a guardian's ML-DSA approval, vetoable). Transfers queued before a freeze are not voided: guardians veto them.
-  - **Versions in circulation (testnet):** accounts made by the earlier factories (v0.1.0 to v0.3.0, before Dec 29) and by the v0.3.2 factory (Dec 29 on). v0.3.1 changed only the vault. Every account so far is ours, including the 4 /stats lists as unlabelled (our own review's test signups on Dec 31).
+  - **Versions in circulation (testnet):** accounts made by the earlier factories (v0.1.0 to v0.3.0, before Dec 29) and by the v0.3.2 factory (Dec 29 on). v0.3.1 changed only the vault. Almost every account so far is ours; /stats shows 4 from unlabelled browsers, which may be reviewers.
   - **What an older account lacks:** the three v0.3.2 rules above. It still has everything else in this README (waits, veto, freeze, vault-only rescue, the 48h rule-change path).
   - **How to tell which one you have:** open the account on stellar.expert, read its Wasm hash, and compare it with `SHA256SUMS` in each release; `bun run proof` does exactly this for the demo accounts. In the app, Settings shows your account's contract version (read-only, from its on-chain Wasm hash).
   - **Upgrading** an older account is the vetoable 48h upgrade path, co-signed by a guardian's ML-DSA key. The app has no upgrade button yet, so in practice a new account is the way to get v0.3.2.

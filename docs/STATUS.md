@@ -69,7 +69,7 @@ Everything below is on **Stellar testnet**. Nothing has been deployed to mainnet
 ## Not done
 
 - **E4 mainnet:** not deployed; it needs the user's explicit approval.
-- **Outside users:** none yet (2026-12-31: /stats shows 4 by unlabelled browsers and 253 by us; the 4 are our own review's test signups, two onboardings each with its decoy). The split is counted by source: the web app labels a Lifeboat "visitor" unless the device is marked as ours (`?team=1`); our test runs mark themselves, scripts send no label, and unlabelled or pre-label Lifeboats count as ours, so outside use can only be understated. Unit-tested (`services/indexer/test/sources.test.ts`), and `web:e2e` checks that a test run counts as ours (live) and an unmarked visitor counts as outside (`AS_VISITOR=1`, local API only). Plan to reach 5–10 real people: `docs/USER-INTERVIEWS.md`.
+- **Outside users:** none we can confirm (2026-12-31: /stats shows 4 by unlabelled browsers, 253 by us; the 4 may be reviewers). The split is counted by source: the web app labels a Lifeboat "visitor" unless the device is marked as ours (`?team=1`); our test runs mark themselves, scripts send no label, and unlabelled or pre-label Lifeboats count as ours, so outside use can only be understated. Unit-tested (`services/indexer/test/sources.test.ts`), and `web:e2e` checks that a test run counts as ours (live) and an unmarked visitor counts as outside (`AS_VISITOR=1`, local API only). Plan to reach 5–10 real people: `docs/USER-INTERVIEWS.md`.
 - **Real-user quotes:** none yet. We won't add any until real people have tried it.
 
 ## How to run everything
